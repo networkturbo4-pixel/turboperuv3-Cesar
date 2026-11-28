@@ -48,6 +48,7 @@ import {
 import { SecurityService } from "./modules/security/security.service";
 import { scannerRoutes } from "./modules/scanner/scanner.routes";
 import { mobileRoutes } from "./modules/mobile/mobile.routes";
+import { startGt06TrackerServer, stopGt06TrackerServer } from "./modules/mobile/gt06-tracker.service";
 import { initWhatsAppQrEngineOnBoot } from "./modules/messages/whatsapp-qr-service";
 import { SecurityService } from "./modules/security/security.service";
 import { startWhatsAppSendQueueWorker } from "./modules/messages/send-queue";
@@ -667,10 +668,12 @@ async function start() {
     startWhatsAppSendQueueWorker();
     startBotEngine();
     startMailBackgroundWorkers();
+    startGt06TrackerServer();
 
     const gracefulShutdown = async (signal: string) => {
       console.log(`🛑 [TurboServer] Señal ${signal} recibida. Cerrando conexiones ordenadamente...`);
       try {
+        await stopGt06TrackerServer();
         await app.close();
         await queryClient.end({ timeout: 5 });
       } catch (closeErr) {

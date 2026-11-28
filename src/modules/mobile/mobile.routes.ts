@@ -2,6 +2,7 @@ import { FastifyInstance } from "fastify";
 import { z } from "zod";
 import { resolveTenantId } from "../tenants/tenants.service";
 import { MobilePushService } from "./push.service";
+import { getGt06ServerStatus } from "./gt06-tracker.service";
 import {
   loadJsonArray,
   saveJsonArray,
@@ -198,7 +199,7 @@ export async function mobileRoutes(fastify: FastifyInstance) {
       deviceId: z.string().min(6).max(120).optional(),
       platform: z.enum(["android", "ios", "web"]).optional(),
       deviceModel: z.string().max(120).optional(),
-      source: z.enum(["background_gps", "foreground_gps", "pwa_gps", "teltonika"]).default("background_gps"),
+      source: z.enum(["background_gps", "foreground_gps", "pwa_gps", "teltonika", "gt06_vl103m"]).default("background_gps"),
     });
 
     const parsed = schema.safeParse(request.body);
@@ -307,6 +308,19 @@ export async function mobileRoutes(fastify: FastifyInstance) {
         // ignore
       }
     });
+  });
+
+  // 5d. Estado del servidor TCP GT06 / Jimi VL103M y trackers conectados (filtrado por tenant)
+  fastify.get("/trackers/status", async (request, reply) => {
+    const user = request.authUser;
+    if (!user) {
+      return reply.status(401).send({ success: false, message: "Sesión requerida" });
+    }
+    const tenantId = resolveTenantId(request);
+    return {
+      success: true,
+      data: getGt06ServerStatus(tenantId),
+    };
   });
 
   // 6. Registrar detección de dispositivo cercano / Beacon BLE (almacén, vehículo, oficina)

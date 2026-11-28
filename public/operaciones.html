@@ -301,17 +301,24 @@
   <!-- FLOATING TOP COMMAND BAR -->
   <header class="fixed top-2.5 sm:top-3 left-2.5 right-2.5 sm:left-3 sm:right-3 z-30 pointer-events-none" style="padding-top: env(safe-area-inset-top)">
     <div class="ops-glass rounded-2xl px-2.5 sm:px-3 py-2 flex flex-wrap items-center justify-between gap-2 pointer-events-auto">
-      <!-- Brand -->
-      <div class="flex items-center gap-2.5 min-w-0">
+      <!-- Brand & Tenant Switcher -->
+      <div class="relative flex items-center gap-2.5 min-w-0">
         <div class="w-9 h-9 rounded-xl ops-badge-brand flex items-center justify-center flex-shrink-0">
           <i class="ri-radar-line text-lg"></i>
         </div>
         <div class="min-w-0">
           <div class="flex items-center gap-1.5">
             <h1 class="text-xs sm:text-sm font-extrabold tracking-tight truncate">Turbo</h1>
-            <span id="ops-tenant-badge" class="hidden sm:inline-flex px-1.5 py-0.5 rounded text-[9px] font-mono font-bold ops-badge-brand uppercase"></span>
+            <button type="button" id="ops-tenant-switcher-btn" onclick="toggleOpsTenantDropdown(event)" title="Empresa / Tenant activo" class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[9px] font-mono font-bold ops-badge-brand uppercase transition hover:brightness-110">
+              <span id="ops-tenant-badge">turbonetwork</span>
+              <i id="ops-tenant-chevron" class="ri-arrow-down-s-line hidden text-[11px]"></i>
+            </button>
           </div>
-          <p class="hidden xl:block text-[10px] text-slate-500 dark:text-slate-400 truncate">Control Operativo &amp; Mapa FTTH</p>
+          <p class="hidden xl:block text-[10px] text-slate-500 dark:text-slate-400 truncate">Control Operativo &amp; Rastreo GPS</p>
+        </div>
+        <div id="ops-tenant-dropdown" class="hidden ops-glass absolute left-0 top-full mt-2 w-64 rounded-2xl p-1.5 z-50 space-y-0.5">
+          <div class="px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">Cambiar Empresa (Tenant)</div>
+          <div id="ops-tenant-list" class="max-h-56 overflow-y-auto space-y-0.5"></div>
         </div>
       </div>
 
@@ -437,8 +444,19 @@
         <div class="pt-2 border-t border-slate-500/15 space-y-2.5">
           <div class="flex items-center justify-between gap-2">
             <h3 class="text-xs font-extrabold uppercase tracking-wider text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
+              <i class="ri-car-line text-blue-500"></i>
+              <span>GPS Vehicular (VL103M / GT06)</span>
+            </h3>
+            <span id="gt06-server-badge" class="text-[10px] font-mono font-bold px-2 py-0.5 rounded bg-blue-500/15 text-blue-400">TCP :5023</span>
+          </div>
+          <div id="crews-gt06-list" class="space-y-2"></div>
+        </div>
+
+        <div class="pt-2 border-t border-slate-500/15 space-y-2.5">
+          <div class="flex items-center justify-between gap-2">
+            <h3 class="text-xs font-extrabold uppercase tracking-wider text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
               <i class="ri-smartphone-line text-emerald-500"></i>
-              <span>Dispositivos GPS (Fase 1)</span>
+              <span>Celulares GPS (App / PWA)</span>
             </h3>
             <span id="live-gps-stream-badge" class="text-[10px] font-mono font-bold px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-500">EN VIVO</span>
           </div>
@@ -536,9 +554,6 @@
       </div>
 
       <div class="space-y-2">
-        <select id="ops-map-project" onchange="loadOpsMapData(this.value)" class="ops-input w-full px-2.5 py-1.5 text-xs outline-none">
-          <option value="">Mapa Principal</option>
-        </select>
         <select id="ops-map-style" onchange="changeOpsMapStyle(this.value)" class="ops-input w-full px-2.5 py-1.5 text-xs outline-none">
           <option value="dark">Oscuro (Mapa Nocturno)</option>
           <option value="satellite">Satélite (Híbrido)</option>
@@ -547,14 +562,6 @@
       </div>
 
       <div class="grid grid-cols-2 gap-2 pt-1 border-t border-slate-500/15 font-semibold text-[11px]">
-        <label class="inline-flex items-center gap-1.5 cursor-pointer">
-          <input type="checkbox" checked onchange="toggleOpsMapLayer('nodes', this.checked)" class="rounded text-amber-500">
-          <span>Nodos (<span id="map-count-nodes">0</span>)</span>
-        </label>
-        <label class="inline-flex items-center gap-1.5 cursor-pointer">
-          <input type="checkbox" checked onchange="toggleOpsMapLayer('lines', this.checked)" class="rounded text-blue-500">
-          <span>Fibra (<span id="map-count-lines">0</span>)</span>
-        </label>
         <label class="inline-flex items-center gap-1.5 cursor-pointer">
           <input type="checkbox" checked onchange="toggleOpsMapLayer('orders', this.checked)" class="rounded text-rose-500">
           <span>Órdenes (<span id="map-count-orders">0</span>)</span>
@@ -719,8 +726,8 @@
           </select>
         </div>
         <div>
-          <label class="block font-semibold mb-1">IMEI GPS Teltonika (Fase 2, opcional)</label>
-          <input id="cb-tracker-imei" type="text" placeholder="Ej. 352093081234567" class="ops-input w-full px-3 py-2 font-mono outline-none">
+          <label class="block font-semibold mb-1">IMEI GPS Vehicular VL103M / GT06 (opcional)</label>
+          <input id="cb-tracker-imei" type="text" placeholder="Ej. 865209051234567" class="ops-input w-full px-3 py-2 font-mono outline-none">
         </div>
       </div>
 
@@ -951,11 +958,116 @@
       }
     });
 
+    let activeOpsTenant = 'turbonetwork';
+    let availableOpsTenants = [];
+    let currentOpsUser = null;
+
+    function resolveInitialOpsTenant(user) {
+      // 1. Prioridad a la URL /t/:tenantSlug/operaciones si existe
+      const pathMatch = (window.location.pathname || '').match(/^\/t\/([^/]+)\/operaciones/i);
+      const urlTenant = pathMatch ? decodeURIComponent(pathMatch[1]).trim().toLowerCase() : '';
+      let candidate = urlTenant || (localStorage.getItem('turbonetwork_active_tenant') || '').trim().toLowerCase();
+
+      if (user && !user.isSuperAdmin) {
+        const allowed = Array.isArray(user.allowedTenants) ? user.allowedTenants.map(t => String(t).toLowerCase()) : [];
+        if (!allowed.includes('*')) {
+          const fallback = (user.assignedTenantId && user.assignedTenantId !== '*')
+            ? String(user.assignedTenantId).toLowerCase()
+            : (allowed[0] || 'turbonetwork');
+          if (!candidate || (allowed.length > 0 && !allowed.includes(candidate))) {
+            candidate = fallback;
+          }
+        }
+      } else if (!candidate && user && user.assignedTenantId && user.assignedTenantId !== '*') {
+        candidate = String(user.assignedTenantId).toLowerCase();
+      }
+
+      const resolved = candidate || 'turbonetwork';
+      localStorage.setItem('turbonetwork_active_tenant', resolved);
+      return resolved;
+    }
+
+    function toggleOpsTenantDropdown(ev) {
+      if (ev) ev.stopPropagation();
+      if (availableOpsTenants.length <= 1) return;
+      document.getElementById('ops-tenant-dropdown')?.classList.toggle('hidden');
+    }
+
+    document.addEventListener('click', () => {
+      document.getElementById('ops-tenant-dropdown')?.classList.add('hidden');
+    });
+
+    async function loadOpsTenants(user) {
+      try {
+        const res = await fetch('/api/tenants');
+        if (!res.ok) return;
+        const json = await res.json();
+        const all = Array.isArray(json.data) ? json.data : (Array.isArray(json) ? json : []);
+        const allowed = Array.isArray(user?.allowedTenants) ? user.allowedTenants.map(t => String(t).toLowerCase()) : [];
+        const isUnrestricted = Boolean(user?.isSuperAdmin || allowed.includes('*'));
+
+        availableOpsTenants = all.filter(t => {
+          if (!t || !t.id || t.active === false) return false;
+          if (isUnrestricted) return true;
+          if (allowed.length > 0) return allowed.includes(String(t.id).toLowerCase());
+          return String(t.id).toLowerCase() === activeOpsTenant;
+        });
+
+        const activeObj = availableOpsTenants.find(t => String(t.id).toLowerCase() === activeOpsTenant);
+        const badgeEl = document.getElementById('ops-tenant-badge');
+        if (badgeEl) badgeEl.textContent = activeObj?.name || activeOpsTenant;
+
+        const chev = document.getElementById('ops-tenant-chevron');
+        if (chev) chev.classList.toggle('hidden', availableOpsTenants.length <= 1);
+
+        const listEl = document.getElementById('ops-tenant-list');
+        if (listEl) {
+          listEl.innerHTML = availableOpsTenants.map(t => {
+            const isSel = String(t.id).toLowerCase() === activeOpsTenant;
+            return `
+              <button type="button" onclick="switchOpsTenant('${escapeHtml(t.id)}')" class="w-full text-left px-2.5 py-2 rounded-xl text-xs font-bold flex items-center justify-between gap-2 transition ${isSel ? 'ops-badge-brand' : 'hover:bg-slate-500/10'}">
+                <span class="truncate">${escapeHtml(t.name || t.id)}</span>
+                ${isSel ? '<i class="ri-check-line text-sm"></i>' : ''}
+              </button>
+            `;
+          }).join('');
+        }
+      } catch {}
+    }
+
+    async function switchOpsTenant(nextTenantId) {
+      const target = String(nextTenantId || '').trim().toLowerCase();
+      document.getElementById('ops-tenant-dropdown')?.classList.add('hidden');
+      if (!target || target === activeOpsTenant) return;
+
+      activeOpsTenant = target;
+      localStorage.setItem('turbonetwork_active_tenant', target);
+
+      // Limpiar estado y marcadores del tenant anterior para garantizar aislamiento total
+      liveTelemetryMap.clear();
+      liveGpsMarkers.forEach((entry) => {
+        if (entry.animId) cancelAnimationFrame(entry.animId);
+      });
+      liveGpsMarkers.clear();
+      liveDevicesList = [];
+      if (opsLiveGpsLayer) opsLiveGpsLayer.clearLayers();
+      if (opsRouteTrailLayer) opsRouteTrailLayer.clearLayers();
+      if (opsLayerGroup) opsLayerGroup.clearLayers();
+      clearSelectedDispatchPoint();
+
+      await loadOpsTenants(currentOpsUser);
+      await Promise.all([refreshOperationsData(), loadOpsMapData(), refreshLiveTrackersStatus()]);
+      initLiveTelemetryStream();
+      searchCizDiagnostic();
+      showToast(`Empresa cambiada a ${target}`);
+    }
+
     async function initOperationsApp() {
       try {
         const sessRaw = localStorage.getItem('turbonetwork_session');
         const user = sessRaw ? JSON.parse(sessRaw) : null;
-        const activeTenant = localStorage.getItem('turbonetwork_active_tenant') || (user && user.assignedTenantId !== '*' ? user.assignedTenantId : 'turbonetwork');
+        currentOpsUser = user;
+        activeOpsTenant = resolveInitialOpsTenant(user);
 
         if (user) {
           const nameEl = document.getElementById('ops-user-name');
@@ -968,7 +1080,7 @@
         }
 
         const tenantBadge = document.getElementById('ops-tenant-badge');
-        if (tenantBadge && activeTenant) tenantBadge.textContent = activeTenant;
+        if (tenantBadge && activeOpsTenant) tenantBadge.textContent = activeOpsTenant;
 
         const isDark = document.documentElement.classList.contains('dark');
         const themeIcon = document.getElementById('ops-theme-icon');
@@ -978,7 +1090,7 @@
 
         const userId = user?.id || 0;
         const roleId = user?.roleId || 0;
-        const accessRes = await fetch(`/api/apartados/my-access?userId=${encodeURIComponent(userId)}&roleId=${encodeURIComponent(roleId)}&tenantId=${encodeURIComponent(activeTenant)}&apartadoId=apt-operaciones&slug=operaciones`);
+        const accessRes = await fetch(`/api/apartados/my-access?userId=${encodeURIComponent(userId)}&roleId=${encodeURIComponent(roleId)}&tenantId=${encodeURIComponent(activeOpsTenant)}&apartadoId=apt-operaciones&slug=operaciones`);
         if (accessRes.ok) {
           opsAccess = await accessRes.json();
           const enabledApps = new Set(opsAccess?.apartado?.enabledApps || []);
@@ -991,7 +1103,7 @@
         }
 
         initLeafletMap();
-        await Promise.all([refreshOperationsData(), loadOpsMapData()]);
+        await Promise.all([loadOpsTenants(user), refreshOperationsData(), loadOpsMapData(), refreshLiveTrackersStatus()]);
         initLiveTelemetryStream();
         searchCizDiagnostic();
       } catch (err) {
@@ -1740,8 +1852,6 @@
     let liveStreamReconnectTimer = null;
 
     const opsMapLayersVisible = {
-      nodes: true,
-      lines: true,
       orders: true,
       crews: true,
       customers: false,
@@ -1811,29 +1921,27 @@
       }
     }
 
-    async function loadOpsMapData(mapId) {
+    async function loadOpsMapData() {
       try {
-        const url = mapId ? `/api/maps/data?mapId=${encodeURIComponent(mapId)}` : '/api/maps/data';
-        const res = await fetch(url);
+        // Un solo mapa operativo por tenant: solo usamos centro geográfico y clientes del tenant (sin cajas NAP ni fibra)
+        const res = await fetch('/api/maps/data');
         const json = await res.json();
         if (!json.success) return;
-        opsMapPayload = json;
+        opsMapPayload = {
+          tenantId: json.tenantId,
+          center: json.data?.center,
+          zoom: json.data?.zoom,
+          customers: Array.isArray(json.customers) ? json.customers : [],
+        };
 
-        const projSel = document.getElementById('ops-map-project');
-        if (projSel && Array.isArray(json.maps)) {
-          projSel.innerHTML = json.maps.map(m =>
-            `<option value="${escapeHtml(m.id)}" ${m.id === json.activeMapId ? 'selected' : ''}>${escapeHtml(m.name || m.id)}</option>`
-          ).join('');
-        }
-
-        const center = json.data?.center;
+        const center = opsMapPayload.center;
         if (opsMap && Array.isArray(center) && center.length === 2) {
           // center en maps.json viene como [lng, lat]
-          opsMap.setView([Number(center[1]), Number(center[0])], json.data?.zoom || 14);
+          opsMap.setView([Number(center[1]), Number(center[0])], opsMapPayload.zoom || 13);
         }
         renderOpsMapLayers();
       } catch {
-        showToast('Error cargando capas del mapa');
+        showToast('Error cargando mapa operativo');
       }
     }
 
@@ -1977,57 +2085,17 @@
       opsLayerGroup.clearLayers();
       opsBoundsPoints = [];
 
-      const mapData = opsMapPayload?.data || {};
-      const nodes = Array.isArray(mapData.nodes) ? mapData.nodes : [];
-      const lines = Array.isArray(mapData.lines) ? mapData.lines : [];
-      const areas = Array.isArray(mapData.areas) ? mapData.areas : [];
+      // Mapa único operativo del tenant: NO se dibujan cajas NAP, fibra ni polígonos del módulo Mapas
       const customers = Array.isArray(opsMapPayload?.customers) ? opsMapPayload.customers : [];
       const orders = Array.isArray(opsData?.installations) ? opsData.installations : [];
       const crews = Array.isArray(opsData?.todayAttendance) ? opsData.todayAttendance : [];
 
-      document.getElementById('map-count-nodes').textContent = nodes.length;
-      document.getElementById('map-count-lines').textContent = lines.length;
-      document.getElementById('map-count-orders').textContent = orders.length;
-      document.getElementById('map-count-crews').textContent = crews.length;
-      document.getElementById('map-count-customers').textContent = customers.length;
-
-      // Áreas de cobertura ([lng, lat] -> [lat, lng])
-      areas.forEach(a => {
-        if (!Array.isArray(a.coordinates) || a.coordinates.length < 3) return;
-        const latLngs = a.coordinates.map(c => [Number(c[1]), Number(c[0])]);
-        L.polygon(latLngs, {
-          color: a.color || '#f59e0b',
-          weight: 2,
-          fillOpacity: 0.14,
-        }).bindPopup(`<div style="color:#0f172a;font-size:12px"><strong>${escapeHtml(a.name || 'Zona')}</strong></div>`).addTo(opsLayerGroup);
-      });
-
-      // Trazado de fibra
-      if (opsMapLayersVisible.lines) {
-        lines.forEach(l => {
-          if (!Array.isArray(l.coordinates) || l.coordinates.length < 2) return;
-          const latLngs = l.coordinates.map(c => [Number(c[1]), Number(c[0])]);
-          L.polyline(latLngs, {
-            color: l.color || '#3b82f6',
-            weight: 3,
-          }).bindPopup(`<div style="color:#0f172a;font-size:12px"><strong>${escapeHtml(l.name || 'Fibra')}</strong></div>`).addTo(opsLayerGroup);
-        });
-      }
-
-      // Nodos FTTH
-      if (opsMapLayersVisible.nodes) {
-        nodes.forEach(n => {
-          addLeafletMarker(
-            n.lat,
-            n.lng,
-            n.color || '#f59e0b',
-            'ri-router-line',
-            `<div style="color:#0f172a;font-size:12px"><strong>${escapeHtml(n.name || 'Nodo')}</strong><br/>Tipo: ${escapeHtml(n.type || 'NAP')}</div>`,
-            '',
-            () => openDispatchWithPoint({ kind: 'node', data: n })
-          );
-        });
-      }
+      const countOrdersEl = document.getElementById('map-count-orders');
+      const countCrewsEl = document.getElementById('map-count-crews');
+      const countCustomersEl = document.getElementById('map-count-customers');
+      if (countOrdersEl) countOrdersEl.textContent = orders.length;
+      if (countCrewsEl) countCrewsEl.textContent = crews.length;
+      if (countCustomersEl) countCustomersEl.textContent = customers.length;
 
       // Órdenes de campo
       if (opsMapLayersVisible.orders) {
@@ -2168,7 +2236,14 @@
     function buildLivePopupHtml(record) {
       const speedKmh = typeof record.speed === 'number' && isFinite(record.speed) ? (record.speed * 3.6).toFixed(1) : '0.0';
       const updated = record.updatedAt ? new Date(record.updatedAt).toLocaleTimeString('es-PE', { hour: '2-digit', minute: '2-digit', second: '2-digit' }) : '--';
-      const sourceLabel = record.source === 'teltonika' ? 'GPS Teltonika' : (record.source === 'background_gps' ? 'APK 2do Plano' : 'PWA Navegador');
+      const sourceLabel =
+        record.source === 'gt06_vl103m'
+          ? 'GPS VL103M'
+          : record.source === 'teltonika'
+          ? 'GPS Teltonika'
+          : record.source === 'background_gps'
+          ? 'APK 2do Plano'
+          : 'PWA Navegador';
       const initials = escapeHtml(getUserInitials(record.userName || 'Técnico'));
       const avatarThumb = record.avatar
         ? `<img src="${escapeHtml(record.avatar)}" alt="" style="width:34px;height:34px;border-radius:999px;object-fit:cover;border:2px solid #10b981;flex-shrink:0;" onerror="this.style.display='none'" />`
@@ -2183,6 +2258,7 @@
             </div>
           </div>
           ${record.vehiclePlate || record.vehicleName ? `<div style="font-size:11px;color:#334155">Vehículo: <b>${escapeHtml([record.vehiclePlate, record.vehicleName].filter(Boolean).join(' • '))}</b></div>` : ''}
+          ${record.trackerImei ? `<div style="font-size:10px;color:#64748b;font-family:monospace">IMEI: ${escapeHtml(record.trackerImei)}</div>` : ''}
           <div style="margin-top:6px;padding-top:5px;border-top:1px solid #e2e8f0;font-size:11px;display:grid;grid-template-columns:1fr 1fr;gap:4px">
             <span>Vel: <b>${speedKmh} km/h</b></span>
             <span>Bat: <b>${record.batteryLevel != null ? record.batteryLevel + '%' : '--'}</b></span>
@@ -2375,15 +2451,57 @@
       }
     }
 
+    async function refreshLiveTrackersStatus() {
+      const container = document.getElementById('crews-gt06-list');
+      const badge = document.getElementById('gt06-server-badge');
+      if (!container) return;
+      try {
+        const res = await fetch('/api/mobile/trackers/status');
+        if (!res.ok) return;
+        const json = await res.json();
+        const st = json.data || {};
+        if (badge) {
+          badge.textContent = st.running ? `TCP :${st.port || 5023}` : 'INACTIVO';
+          badge.className = st.running
+            ? 'text-[10px] font-mono font-bold px-2 py-0.5 rounded bg-blue-500/15 text-blue-400'
+            : 'text-[10px] font-mono font-bold px-2 py-0.5 rounded bg-slate-500/15 text-slate-400';
+        }
+        const list = Array.isArray(st.trackers) ? st.trackers : [];
+        if (list.length === 0) {
+          container.innerHTML = `<div class="ops-card p-3 text-[11px] text-slate-500 text-center">Sin rastreadores VL103M conectados aún.<br/><span class="font-mono text-[10px] text-blue-400">SMS: SERVER,1,tu-dominio,${st.port || 5023},0#</span></div>`;
+          return;
+        }
+        container.innerHTML = list.map((t) => `
+          <div class="ops-card p-2.5 flex items-center justify-between gap-2">
+            <div class="min-w-0">
+              <div class="flex items-center gap-1.5 flex-wrap">
+                <span class="text-xs font-extrabold truncate">${escapeHtml(t.crewName || 'VL103M sin asignar')}</span>
+                <span class="px-1.5 py-0.5 rounded text-[10px] font-bold ${t.online ? 'bg-emerald-500/15 text-emerald-500' : 'bg-slate-500/15 text-slate-400'}">${t.online ? 'En línea' : 'Offline'}</span>
+              </div>
+              <div class="text-[10px] font-mono text-slate-400 truncate">
+                IMEI: ${escapeHtml(t.imei)}${t.vehiclePlate ? ` · ${escapeHtml(t.vehiclePlate)}` : ''}${t.satellites != null ? ` · Sat: ${t.satellites}` : ''}
+              </div>
+            </div>
+            <div class="flex items-center gap-1 flex-shrink-0">
+              ${Number.isFinite(t.lastLat) && Number.isFinite(t.lastLng) ? `<button onclick="focusMapPoint(${Number(t.lastLat)}, ${Number(t.lastLng)})" title="Ubicar en mapa" class="w-7 h-7 rounded-lg bg-blue-500/15 hover:bg-blue-500/25 text-blue-400 flex items-center justify-center"><i class="ri-map-pin-2-fill text-xs"></i></button>` : ''}
+              <button onclick="navigator.clipboard?.writeText('${escapeHtml(t.imei)}'); showToast('IMEI copiado')" title="Copiar IMEI" class="w-7 h-7 rounded-lg bg-slate-500/10 hover:bg-slate-500/20 text-slate-400 flex items-center justify-center"><i class="ri-file-copy-line text-xs"></i></button>
+            </div>
+          </div>
+        `).join('');
+      } catch {}
+    }
+
     function initLiveTelemetryStream() {
       refreshLiveDevicesAndLocations();
+      refreshLiveTrackersStatus();
       if (typeof EventSource === 'undefined') return;
       if (liveEventSource) {
         try { liveEventSource.close(); } catch {}
       }
 
       const badge = document.getElementById('live-gps-stream-badge');
-      liveEventSource = new EventSource('/api/mobile/telemetry/stream');
+      const streamUrl = `/api/mobile/telemetry/stream?tenantId=${encodeURIComponent(activeOpsTenant)}`;
+      liveEventSource = new EventSource(streamUrl);
 
       liveEventSource.addEventListener('snapshot', (ev) => {
         try {
@@ -2432,8 +2550,15 @@
     }
 
     function fitOpsMapBounds() {
-      if (!opsMap || opsBoundsPoints.length === 0) return;
-      opsMap.fitBounds(opsBoundsPoints, { padding: [70, 70], maxZoom: 16 });
+      if (!opsMap) return;
+      const pts = [...opsBoundsPoints];
+      liveGpsMarkers.forEach((entry) => {
+        if (Number.isFinite(entry.lat) && Number.isFinite(entry.lng)) {
+          pts.push([entry.lat, entry.lng]);
+        }
+      });
+      if (pts.length === 0) return;
+      opsMap.fitBounds(pts, { padding: [70, 70], maxZoom: 16 });
     }
 
     initOperationsApp();

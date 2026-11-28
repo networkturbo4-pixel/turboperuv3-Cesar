@@ -3,7 +3,7 @@ import path from "path";
 import { getTenantFilePath } from "../tenants/tenants.service";
 
 export type DeviceAuthStatus = "authorized" | "pending" | "revoked";
-export type TelemetrySource = "background_gps" | "foreground_gps" | "pwa_gps" | "teltonika";
+export type TelemetrySource = "background_gps" | "foreground_gps" | "pwa_gps" | "teltonika" | "gt06_vl103m";
 
 export interface MobileDeviceRecord {
   deviceId: string;
@@ -436,9 +436,127 @@ export function recordTechnicianLocation(
   return { record: nextRecord, deviceStatus, blocked: false };
 }
 
+export function getTrackerSyntheticUserId(imei: string): number {
+  const digits = imei.replace(/\D/g, "");
+  const suffix = Number.parseInt(digits.slice(-6) || "1", 10);
+  return -(1000000 + (Number.isFinite(suffix) ? suffix : 1));
+}
+
+export function recordHardwareTrackerLocation(
+  tenantId: string,
+  input: {
+    imei: string;
+    crewId: string;
+    crewName: string;
+    vehicleName?: string;
+    vehiclePlate?: string;
+    vehicleType?: "auto" | "moto" | "camioneta";
+    latitude: number;
+    longitude: number;
+    speed?: number;
+    heading?: number;
+    batteryLevel?: number;
+    isMoving?: boolean;
+    source?: TelemetrySource;
+  }
+): TechnicianTelemetryRecord {
+  const now = new Date().toISOString();
+  const syntheticUserId = getTrackerSyntheticUserId(input.imei);
+  const displayName = input.vehiclePlate
+    ? `${input.crewName} (${input.vehiclePlate})`
+    : input.crewName;
+
+  const nextRecord: TechnicianTelemetryRecord = {
+    userId: syntheticUserId,
+    userName: displayName,
+    roleName: "GPS Vehicular VL103M",
+    deviceId: `imei:${input.imei}`,
+    deviceStatus: "authorized",
+    crewId: input.crewId,
+    crewName: input.crewName,
+    vehicleName: input.vehicleName,
+    vehiclePlate: input.vehiclePlate,
+    vehicleType: input.vehicleType || "auto",
+    trackerImei: input.imei,
+    latitude: input.latitude,
+    longitude: input.longitude,
+    speed: input.speed,
+    heading: input.heading,
+    batteryLevel: input.batteryLevel,
+    isMoving: input.isMoving ?? (typeof input.speed === "number" ? input.speed > 0.8 : undefined),
+    source: input.source || "gt06_vl103m",
+    updatedAt: now,
+  };
+
+  const locations = loadJsonArray<TechnicianTelemetryRecord>(tenantId, "mobile_telemetry.json");
+  const idx = locations.findIndex(
+    (l) =>
+      (l.trackerImei && l.trackerImei === input.imei && Number(l.userId) < 0) ||
+      Number(l.userId) === syntheticUserId
+  );
+  if (idx >= 0) {
+    locations[idx] = nextRecord;
+  } else {
+    locations.unshift(nextRecord);
+  }
+  saveJsonArray(tenantId, "mobile_telemetry.json", locations);
+
+  const dateStr = getLimaDateString();
+  const histFile = `mobile_telemetry_history_${dateStr}.json`;
+  const history = loadJsonArray<TelemetryHistoryPoint>(tenantId, histFile);
+  let lastForTracker: TelemetryHistoryPoint | undefined;
+  for (let i = history.length - 1; i >= 0; i--) {
+    if (Number(history[i].userId) === syntheticUserId) {
+      lastForTracker = history[i];
+      break;
+    }
+  }
+
+  const shouldAppend =
+    !lastForTracker ||
+    haversineMeters(lastForTracker.lat, lastForTracker.lng, input.latitude, input.longitude) >= 10 ||
+    Date.now() - new Date(lastForTracker.ts).getTime() >= 60000;
+
+  if (shouldAppend) {
+    history.push({
+      userId: syntheticUserId,
+      deviceId: `imei:${input.imei}`,
+      crewId: input.crewId,
+      lat: input.latitude,
+      lng: input.longitude,
+      speed: input.speed,
+      heading: input.heading,
+      batteryLevel: input.batteryLevel,
+      source: nextRecord.source,
+      ts: now,
+    });
+    const trimmed = history.length > 5000 ? history.slice(history.length - 5000) : history;
+    saveJsonArray(tenantId, histFile, trimmed);
+  }
+
+  broadcastTelemetryEvent(tenantId, "location", nextRecord);
+  return nextRecord;
+}
+
 export function getLiveLocations(tenantId: string): TechnicianTelemetryRecord[] {
   const locations = loadJsonArray<TechnicianTelemetryRecord>(tenantId, "mobile_telemetry.json");
+  const crews = loadJsonArray<CrewSummary>(tenantId, "apartado_crews.json");
   return locations.map((loc) => {
+    if (Number(loc.userId) < 0 && loc.trackerImei) {
+      const imeiDigits = String(loc.trackerImei).replace(/\D/g, "");
+      const crewByImei = crews.find(
+        (c) => String(c.trackerImei || "").replace(/\D/g, "") === imeiDigits || (loc.crewId && c.id === loc.crewId)
+      );
+      return {
+        ...loc,
+        crewId: crewByImei?.id || loc.crewId,
+        crewName: crewByImei?.name || loc.crewName,
+        vehicleName: crewByImei?.vehicleName || loc.vehicleName,
+        vehiclePlate: crewByImei?.vehiclePlate || loc.vehiclePlate,
+        vehicleType: crewByImei?.vehicleType || loc.vehicleType,
+        trackerImei: crewByImei?.trackerImei || loc.trackerImei,
+      };
+    }
     const crew = findCrewForUser(tenantId, loc.userId, loc.userName);
     const avatar = findUserAvatar(tenantId, loc.userId, loc.userName) || loc.avatar;
     return {
