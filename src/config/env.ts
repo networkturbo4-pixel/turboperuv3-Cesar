@@ -60,6 +60,7 @@ const envSchema = z.object({
   MAIL_ENC_KEY: z.string().default(""),
   REDIS_URL: z.string().default("redis://127.0.0.1:6379"),
   ENABLE_BULLMQ: z.string().default("true"),
+  APIS_NET_PE_TOKEN: z.string().default(""),
 });
 
 const parsed = envSchema.safeParse(process.env);

@@ -1,0 +1,465 @@
+<!DOCTYPE html>
+<html lang="es" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#0b0f19" />
+  <title>Mi Portal de Cliente — TurboNetwork</title>
+  <link rel="manifest" href="/manifest.json" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg: #090d16;
+      --surface: #111827;
+      --elevated: #172033;
+      --border: rgba(148, 163, 184, 0.14);
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #3b82f6;
+      --ok: #10b981;
+      --warn: #f59e0b;
+      --crit: #ef4444;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: "Inter", system-ui, sans-serif;
+      min-height: 100dvh;
+      padding: 16px;
+      padding-bottom: max(24px, env(safe-area-inset-bottom));
+    }
+    .mono { font-family: "JetBrains Mono", monospace; font-variant-numeric: tabular-nums; }
+    .container { max-width: 780px; margin: 0 auto; }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 20px;
+      margin-bottom: 14px;
+    }
+    .header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 18px;
+    }
+    h1 { font-size: 20px; font-weight: 700; letter-spacing: -0.02em; }
+    h2 { font-size: 15px; font-weight: 600; margin-bottom: 12px; }
+    p.sub { font-size: 13px; color: var(--muted); }
+    label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 6px; font-weight: 500; }
+    input, select, textarea {
+      width: 100%;
+      background: var(--elevated);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 11px 13px;
+      font-size: 15px;
+      font-family: inherit;
+      margin-bottom: 12px;
+      outline: none;
+    }
+    input:focus, select:focus, textarea:focus { border-color: var(--accent); }
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      background: var(--accent);
+      color: #fff;
+      border: none;
+      border-radius: 10px;
+      padding: 11px 16px;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      width: 100%;
+    }
+    .btn.secondary {
+      background: var(--elevated);
+      border: 1px solid var(--border);
+      color: var(--text);
+      width: auto;
+      padding: 8px 13px;
+      font-size: 13px;
+    }
+    .btn:disabled { opacity: 0.55; cursor: not-allowed; }
+    .grid-2 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; }
+    @media (max-width: 600px) { .grid-2 { grid-template-columns: 1fr; } }
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      font-size: 11.5px;
+      font-weight: 600;
+      padding: 3px 9px;
+      border-radius: 999px;
+      background: rgba(148,163,184,0.14);
+      color: var(--muted);
+    }
+    .pill.ok { background: rgba(16,185,129,0.15); color: #34d399; }
+    .pill.warn { background: rgba(245,158,11,0.15); color: #fbbf24; }
+    .pill.crit { background: rgba(239,68,68,0.15); color: #f87171; }
+    .row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      padding: 12px;
+      background: var(--elevated);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      margin-bottom: 8px;
+    }
+    .tabs { display: flex; gap: 8px; margin-bottom: 14px; overflow-x: auto; }
+    .tab {
+      background: var(--elevated);
+      color: var(--muted);
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      padding: 8px 14px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .tab.active { background: var(--accent); color: #fff; border-color: var(--accent); }
+    .msg { font-size: 13px; padding: 10px 12px; border-radius: 9px; margin-bottom: 12px; display: none; }
+    .msg.show { display: block; }
+    .msg.err { background: rgba(239,68,68,0.14); color: #fca5a5; border: 1px solid rgba(239,68,68,0.3); }
+    .msg.ok { background: rgba(16,185,129,0.14); color: #6ee7b7; border: 1px solid rgba(16,185,129,0.3); }
+    .hidden { display: none !important; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <!-- Login View -->
+    <section id="loginView" class="card" style="max-width:440px; margin: 48px auto;">
+      <div style="margin-bottom: 18px;">
+        <h1>Portal del Abonado</h1>
+        <p class="sub" style="margin-top:4px;">Consulta tus recibos, reporta pagos Yape/Plin y abre tickets de soporte.</p>
+      </div>
+
+      <div id="loginMsg" class="msg"></div>
+
+      <div id="stepIdentifier">
+        <label for="inpIdentifier">DNI, RUC o Celular registrado</label>
+        <input id="inpIdentifier" type="text" inputmode="numeric" placeholder="Ej: 41657725 o 987654321" autocomplete="username" />
+        <button class="btn" id="btnRequestOtp">Enviar código OTP por WhatsApp</button>
+      </div>
+
+      <div id="stepOtp" class="hidden">
+        <label for="inpOtp">Código OTP de 6 dígitos</label>
+        <input id="inpOtp" type="text" inputmode="numeric" maxlength="6" placeholder="000000" class="mono" style="font-size:22px; text-align:center; letter-spacing:0.3em;" />
+        <button class="btn" id="btnVerifyOtp">Ingresar a mi cuenta</button>
+        <button class="btn secondary" id="btnBackLogin" style="width:100%; margin-top:8px;">Cambiar DNI / Teléfono</button>
+      </div>
+    </section>
+
+    <!-- Authenticated Dashboard -->
+    <section id="appView" class="hidden">
+      <div class="header">
+        <div>
+          <h1 id="companyTitle">Mi Servicio</h1>
+          <p id="customerSub" class="sub">Cargando...</p>
+        </div>
+        <button class="btn secondary" id="btnLogout">Cerrar sesión</button>
+      </div>
+
+      <div class="grid-2">
+        <div class="card">
+          <p class="sub">Estado del Servicio</p>
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-top:8px;">
+            <strong id="planName" style="font-size:17px;">—</strong>
+            <span id="statusBadge" class="pill ok">Activo</span>
+          </div>
+          <p id="addressText" class="sub" style="margin-top:8px;">—</p>
+        </div>
+
+        <div class="card">
+          <p class="sub">Saldo Pendiente</p>
+          <div id="balanceValue" class="mono" style="font-size:28px; font-weight:700; margin-top:4px;">S/ 0.00</div>
+          <p id="codeText" class="sub mono" style="margin-top:6px;">Código: —</p>
+        </div>
+      </div>
+
+      <div class="tabs">
+        <button class="tab active" data-tab="invoices">Mis Recibos</button>
+        <button class="tab" data-tab="pay">Reportar Pago</button>
+        <button class="tab" data-tab="tickets">Soporte / Tickets</button>
+        <button class="tab" data-tab="pause">Pausa Temporal</button>
+      </div>
+
+      <div id="actionMsg" class="msg"></div>
+
+      <!-- Tab: Invoices -->
+      <div id="tab-invoices" class="card">
+        <h2>Historial de Recibos y Boletas</h2>
+        <div id="invoicesList"><p class="sub">Cargando recibos...</p></div>
+      </div>
+
+      <!-- Tab: Payment Report -->
+      <div id="tab-pay" class="card hidden">
+        <h2>Reportar Pago (Yape / Plin / Transferencia)</h2>
+        <form id="payForm">
+          <label>Medio de pago</label>
+          <select id="payMethod">
+            <option value="yape">Yape</option>
+            <option value="plin">Plin</option>
+            <option value="bcp">BCP</option>
+            <option value="interbank">Interbank</option>
+            <option value="bbva">BBVA</option>
+            <option value="otro">Otro</option>
+          </select>
+          <label>Monto pagado</label>
+          <input id="payAmount" type="number" step="0.01" min="1" placeholder="Ej: 79.90" required />
+          <label>Número de operación / referencia</label>
+          <input id="payOp" type="text" placeholder="Ej: 04589211" required />
+          <button class="btn" type="submit">Enviar Comprobante para Validación</button>
+        </form>
+      </div>
+
+      <!-- Tab: Tickets -->
+      <div id="tab-tickets" class="card hidden">
+        <h2>Abrir Ticket de Soporte Técnico</h2>
+        <form id="ticketForm" style="margin-bottom:18px;">
+          <label>Tipo de consulta</label>
+          <select id="tktCategory">
+            <option value="sin_internet">Sin servicio de internet</option>
+            <option value="lentitud">Lentitud o cortes intermitentes</option>
+            <option value="wifi">Cambio de clave WiFi / Router</option>
+            <option value="facturacion">Consulta de facturación</option>
+            <option value="otro">Otro</option>
+          </select>
+          <label>Asunto</label>
+          <input id="tktSubject" type="text" placeholder="Ej: Luz roja LOS en mi módem" required />
+          <label>Detalle</label>
+          <textarea id="tktDesc" rows="3" placeholder="Describe brevemente el problema..." required></textarea>
+          <button class="btn" type="submit">Crear Ticket</button>
+        </form>
+        <h2>Mis Tickets Recientes</h2>
+        <div id="ticketsList"><p class="sub">Sin tickets registrados.</p></div>
+      </div>
+
+      <!-- Tab: Pause -->
+      <div id="tab-pause" class="card hidden">
+        <h2>Programar Suspensión Temporal (Viaje / Vacaciones)</h2>
+        <p class="sub" style="margin-bottom:12px;">Mantén tu instalación reservada con tarifa reducida mientras estás fuera.</p>
+        <form id="pauseForm">
+          <div class="grid-2">
+            <div>
+              <label>Fecha de inicio</label>
+              <input id="pauseStart" type="date" required />
+            </div>
+            <div>
+              <label>Fecha de reactivación</label>
+              <input id="pauseResume" type="date" required />
+            </div>
+          </div>
+          <label>Motivo</label>
+          <input id="pauseReason" type="text" placeholder="Viaje familiar / Vacaciones" />
+          <button class="btn" type="submit">Programar Suspensión Temporal</button>
+        </form>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    const TOKEN_KEY = "tn_portal_token";
+    let currentIdentifier = "";
+
+    function showMsg(elId, text, isError = false) {
+      const el = document.getElementById(elId);
+      el.textContent = text;
+      el.className = "msg show " + (isError ? "err" : "ok");
+    }
+
+    function escapeHtml(s) {
+      return String(s || "").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
+    }
+
+    async function apiPortal(path, opts = {}) {
+      const token = localStorage.getItem(TOKEN_KEY);
+      const headers = { "Content-Type": "application/json", ...(opts.headers || {}) };
+      if (token) headers["Authorization"] = "Bearer " + token;
+      const res = await fetch(path, { ...opts, headers });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.message || "Error en la solicitud");
+      return data;
+    }
+
+    async function loadProfile() {
+      try {
+        const res = await apiPortal("/api/portal/me");
+        const d = res.data;
+        const cur = d.currency || "S/";
+        document.getElementById("loginView").classList.add("hidden");
+        document.getElementById("appView").classList.remove("hidden");
+
+        document.getElementById("companyTitle").textContent = d.companyName;
+        document.getElementById("customerSub").textContent = `${d.customer.fullName} · ${d.customer.identification}`;
+        document.getElementById("planName").textContent = d.customer.serviceName;
+        document.getElementById("addressText").textContent = d.customer.address || "Dirección registrada";
+        document.getElementById("balanceValue").textContent = `${cur} ${Number(d.balance || 0).toFixed(2)}`;
+        document.getElementById("codeText").textContent = `Código: ${d.customer.code}`;
+
+        const st = d.customer.status;
+        const badge = document.getElementById("statusBadge");
+        badge.textContent = st === "active" ? "Activo" : st === "suspended" ? "Suspendido" : st;
+        badge.className = "pill " + (st === "active" ? "ok" : st === "suspended" ? "warn" : "crit");
+
+        const invEl = document.getElementById("invoicesList");
+        if (!d.invoices || d.invoices.length === 0) {
+          invEl.innerHTML = '<p class="sub">No tienes recibos registrados todavía.</p>';
+        } else {
+          invEl.innerHTML = d.invoices.map((i) => `
+            <div class="row">
+              <div>
+                <div style="font-weight:600; font-size:14px;">Recibo #${escapeHtml(i.invoiceNumber)}</div>
+                <div class="sub">Periodo ${escapeHtml(i.period)} · Vence: ${i.dueDate ? new Date(i.dueDate).toLocaleDateString("es-PE") : "—"}</div>
+              </div>
+              <div style="text-align:right;">
+                <div class="mono" style="font-weight:700;">${cur} ${Number(i.total).toFixed(2)}</div>
+                <span class="pill ${i.status === "paid" ? "ok" : i.status === "overdue" ? "crit" : "warn"}">${escapeHtml(i.status)}</span>
+              </div>
+            </div>
+          `).join("");
+        }
+
+        const tktEl = document.getElementById("ticketsList");
+        if (!d.tickets || d.tickets.length === 0) {
+          tktEl.innerHTML = '<p class="sub">Sin tickets registrados.</p>';
+        } else {
+          tktEl.innerHTML = d.tickets.map((t) => `
+            <div class="row">
+              <div>
+                <div style="font-weight:600; font-size:14px;">${escapeHtml(t.subject)}</div>
+                <div class="sub">${escapeHtml(t.id)} · ${escapeHtml(t.category)}</div>
+              </div>
+              <span class="pill warn">${escapeHtml(t.status)}</span>
+            </div>
+          `).join("");
+        }
+      } catch {
+        localStorage.removeItem(TOKEN_KEY);
+        document.getElementById("appView").classList.add("hidden");
+        document.getElementById("loginView").classList.remove("hidden");
+      }
+    }
+
+    document.getElementById("btnRequestOtp").addEventListener("click", async () => {
+      currentIdentifier = document.getElementById("inpIdentifier").value.trim();
+      if (!currentIdentifier) return showMsg("loginMsg", "Ingresa tu DNI, RUC o teléfono.", true);
+      try {
+        const res = await apiPortal("/api/portal/auth/request-otp", {
+          method: "POST",
+          body: JSON.stringify({ identifier: currentIdentifier })
+        });
+        document.getElementById("stepIdentifier").classList.add("hidden");
+        document.getElementById("stepOtp").classList.remove("hidden");
+        const hint = res.devOtp ? ` (Dev OTP: ${res.devOtp})` : "";
+        showMsg("loginMsg", res.message + hint, false);
+      } catch (e) {
+        showMsg("loginMsg", e.message, true);
+      }
+    });
+
+    document.getElementById("btnVerifyOtp").addEventListener("click", async () => {
+      const code = document.getElementById("inpOtp").value.trim();
+      try {
+        const res = await apiPortal("/api/portal/auth/verify-otp", {
+          method: "POST",
+          body: JSON.stringify({ identifier: currentIdentifier, code })
+        });
+        localStorage.setItem(TOKEN_KEY, res.token);
+        await loadProfile();
+      } catch (e) {
+        showMsg("loginMsg", e.message, true);
+      }
+    });
+
+    document.getElementById("btnBackLogin").addEventListener("click", () => {
+      document.getElementById("stepOtp").classList.add("hidden");
+      document.getElementById("stepIdentifier").classList.remove("hidden");
+    });
+
+    document.getElementById("btnLogout").addEventListener("click", () => {
+      localStorage.removeItem(TOKEN_KEY);
+      location.reload();
+    });
+
+    document.querySelectorAll(".tab").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".tab").forEach((b) => b.classList.remove("active"));
+        btn.classList.add("active");
+        const target = btn.dataset.tab;
+        ["invoices", "pay", "tickets", "pause"].forEach((t) => {
+          document.getElementById("tab-" + t).classList.toggle("hidden", t !== target);
+        });
+      });
+    });
+
+    document.getElementById("payForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      try {
+        const res = await apiPortal("/api/portal/payment-report", {
+          method: "POST",
+          body: JSON.stringify({
+            method: document.getElementById("payMethod").value,
+            amount: Number(document.getElementById("payAmount").value),
+            operationNumber: document.getElementById("payOp").value.trim(),
+          })
+        });
+        e.target.reset();
+        showMsg("actionMsg", res.message, false);
+      } catch (err) {
+        showMsg("actionMsg", err.message, true);
+      }
+    });
+
+    document.getElementById("ticketForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      try {
+        await apiPortal("/api/portal/tickets", {
+          method: "POST",
+          body: JSON.stringify({
+            category: document.getElementById("tktCategory").value,
+            subject: document.getElementById("tktSubject").value.trim(),
+            description: document.getElementById("tktDesc").value.trim(),
+          })
+        });
+        e.target.reset();
+        showMsg("actionMsg", "Ticket de soporte creado correctamente.", false);
+        await loadProfile();
+      } catch (err) {
+        showMsg("actionMsg", err.message, true);
+      }
+    });
+
+    document.getElementById("pauseForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      try {
+        const res = await apiPortal("/api/portal/request-pause", {
+          method: "POST",
+          body: JSON.stringify({
+            startDate: document.getElementById("pauseStart").value,
+            resumeDate: document.getElementById("pauseResume").value,
+            reason: document.getElementById("pauseReason").value.trim(),
+          })
+        });
+        e.target.reset();
+        showMsg("actionMsg", res.message, false);
+        await loadProfile();
+      } catch (err) {
+        showMsg("actionMsg", err.message, true);
+      }
+    });
+
+    if (localStorage.getItem(TOKEN_KEY)) {
+      loadProfile();
+    }
+  </script>
+</body>
+</html>

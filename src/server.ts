@@ -13,6 +13,8 @@ import { queryClient } from "./db";
 import { healthRoutes } from "./modules/health/health.routes";
 import { plansRoutes } from "./modules/plans/plans.routes";
 import { customersRoutes } from "./modules/customers/customers.routes";
+import { customerLifecycleRoutes } from "./modules/customers/customer-lifecycle.routes";
+import { portalRoutes } from "./modules/customers/portal.routes";
 import { invoicesRoutes } from "./modules/invoices/invoices.routes";
 import { networkRoutes } from "./modules/network/network.routes";
 import { dashboardRoutes } from "./modules/dashboard/dashboard.routes";
@@ -530,6 +532,8 @@ export async function buildApp() {
   await fastify.register(healthRoutes, { prefix: "/api" });
   await fastify.register(plansRoutes, { prefix: "/api" });
   await fastify.register(customersRoutes, { prefix: "/api" });
+  await fastify.register(customerLifecycleRoutes, { prefix: "/api" });
+  await fastify.register(portalRoutes, { prefix: "/api" });
   await fastify.register(invoicesRoutes, { prefix: "/api" });
   await fastify.register(networkRoutes, { prefix: "/api" });
   await fastify.register(dashboardRoutes, { prefix: "/api" });

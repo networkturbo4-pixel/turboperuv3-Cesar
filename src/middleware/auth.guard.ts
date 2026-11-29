@@ -73,6 +73,10 @@ function isPublicApiEndpoint(method: string, pathname: string, request: FastifyR
   // Firma pública de Actas de Instalación (/api/actas/public/:token/sign)
   if (pathname.startsWith("/api/actas/public/")) return true;
 
+  // Portal PWA del Abonado (autenticación propia por OTP + JWT subscriber_portal) y encuestas públicas CSAT/NPS
+  if (pathname.startsWith("/api/portal/")) return true;
+  if (pathname.startsWith("/api/public/csat/")) return true;
+
   // Consulta de trazabilidad desde el escáner móvil si presenta una sesión de escáner activa válida
   if (pathname.startsWith("/api/inventory/traceability/") && m === "GET") {
     const query = request.query as Record<string, any> | undefined;
