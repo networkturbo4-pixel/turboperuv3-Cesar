@@ -25,6 +25,7 @@ import { connectionsRoutes } from "./modules/settings/connections.routes";
 import { rrhhRoutes, zktecoIclockRoutes, getCredentialHtmlByToken, autoMigrateUnifiedIdentitiesOnStartup } from "./modules/rrhh/rrhh.routes";
 import { tenantsRoutes } from "./modules/tenants/tenants.routes";
 import { inventoryRoutes } from "./modules/inventory/inventory.routes";
+import { inventoryAdvancedRoutes } from "./modules/inventory/inventory-advanced.routes";
 import { messagesRoutes } from "./modules/messages/messages.routes";
 import { omnichannelRoutes } from "./modules/messages/omnichannel.routes";
 import { mailRoutes } from "./modules/mail/mail.routes";
@@ -548,6 +549,7 @@ export async function buildApp() {
   await fastify.register(maintenanceRoutes, { prefix: "/api" });
   await fastify.register(connectionsRoutes, { prefix: "/api" });
   await fastify.register(inventoryRoutes, { prefix: "/api" });
+  await fastify.register(inventoryAdvancedRoutes, { prefix: "/api" });
   await fastify.register(messagesRoutes, { prefix: "/api" });
   await fastify.register(omnichannelRoutes, { prefix: "/api" });
   await fastify.register(mailRoutes, { prefix: "/api" });
