@@ -890,6 +890,7 @@ button:active:not(:disabled),
   .fixed[role="dialog"] > div {
     width: 100% !important;
     max-width: 100% !important;
+    height: auto !important;
     max-height: 92dvh !important;
     margin: 0 !important;
     overflow-y: auto !important;
@@ -900,20 +901,38 @@ button:active:not(:disabled),
     border-bottom-right-radius: 0 !important;
     border-top-left-radius: 1.25rem !important;
     border-top-right-radius: 1.25rem !important;
-    padding-bottom: max(1rem, env(safe-area-inset-bottom)) !important;
+    padding-bottom: env(safe-area-inset-bottom, 0px) !important;
     animation: tnSheetIn 260ms var(--ease-drawer) both;
   }
 
-  /* Keep inner tables/scroll areas usable instead of crushing to 0px */
+  /* When a modal uses a flex-column layout with an internal scroll area,
+     let the scroll body fill the sheet cleanly with zero white gap at the bottom */
+  .fixed[id*="modal"] > .flex.flex-col,
+  .fixed[id^="modal-"] > .flex.flex-col,
+  .fixed[id$="-modal"] > .flex.flex-col,
+  .fixed[role="dialog"] > .flex.flex-col {
+    overflow: hidden !important;
+  }
+
   .fixed[id*="modal"] .flex-1.overflow-y-auto,
   .fixed[id^="modal-"] .flex-1.overflow-y-auto,
-  .fixed[id$="-modal"] .flex-1.overflow-y-auto {
-    flex: 0 0 auto !important;
-    min-height: 240px !important;
-    max-height: 55dvh !important;
+  .fixed[id$="-modal"] .flex-1.overflow-y-auto,
+  .fixed[role="dialog"] .flex-1.overflow-y-auto {
+    flex: 1 1 auto !important;
+    min-height: 0 !important;
+    max-height: none !important;
     overflow-x: auto !important;
     overflow-y: auto !important;
     -webkit-overflow-scrolling: touch;
+  }
+
+  .fixed[id*="modal"] form.flex.flex-col,
+  .fixed[id^="modal-"] form.flex.flex-col,
+  .fixed[id$="-modal"] form.flex.flex-col {
+    flex: 1 1 auto !important;
+    min-height: 0 !important;
+    max-height: 100% !important;
+    overflow: hidden !important;
   }
 
   /* Ensure dialog elements also respect safe areas & 92dvh */

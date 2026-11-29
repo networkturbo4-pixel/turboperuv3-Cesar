@@ -1937,5 +1937,9 @@
       }
     });
   </script>
+  <!-- Fase 3: Modo Offline IndexedDB + Speedtest + Botón SOS NOC -->
+  <div id="tn-offline-sync-badge" style="display:none; position:fixed; top:10px; left:50%; transform:translateX(-50%); z-index:9999; background:#f59e0b; color:#111827; font-size:11px; font-weight:700; padding:4px 12px; border-radius:999px; box-shadow:0 4px 12px rgba(0,0,0,0.35);"></div>
+  <button id="tn-tech-panic-btn" type="button" title="Botón de Pánico / Incidente al NOC" onclick="(async()=>{ if(!confirm('¿Enviar alerta de emergencia SOS al NOC con tu ubicación GPS actual?')) return; try { const r = await window.TurboFieldOffline.triggerPanicAlert('panic', 'Alerta SOS desde App Técnico'); alert(r.offlineQueued ? 'Sin señal: alerta SOS guardada y se enviará al recuperar conexión.' : '🚨 Alerta SOS enviada al NOC con tu ubicación.'); } catch(e) { alert(e.message || 'Error enviando alerta'); } })()" style="position:fixed; right:14px; bottom:calc(74px + env(safe-area-inset-bottom, 0px)); z-index:90; background:#dc2626; color:#fff; border:2px solid rgba(255,255,255,0.25); border-radius:999px; padding:9px 13px; font-size:12px; font-weight:700; box-shadow:0 8px 20px rgba(220,38,38,0.45); cursor:pointer;">SOS NOC</button>
+  <script src="/js/tech-offline-sync.js"></script>
 </body>
 </html>

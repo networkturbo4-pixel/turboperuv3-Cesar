@@ -35,6 +35,7 @@ import { whatsappRoutes } from "./modules/messages/whatsapp.routes";
 import { mapsRoutes } from "./modules/maps/maps.routes";
 import { databaseRoutes } from "./modules/database/database.routes";
 import { apartadosRoutes } from "./modules/apartados/apartados.routes";
+import { fieldOpsRoutes } from "./modules/apartados/field-ops.routes";
 import { actasRoutes } from "./modules/actas/actas.routes";
 import { findActaByPublicToken, renderPublicActaHtml } from "./modules/actas/actas.service";
 import {
@@ -555,6 +556,7 @@ export async function buildApp() {
   await fastify.register(mapsRoutes, { prefix: "/api" });
   await fastify.register(databaseRoutes, { prefix: "/api" });
   await fastify.register(apartadosRoutes, { prefix: "/api" });
+  await fastify.register(fieldOpsRoutes, { prefix: "/api" });
   await fastify.register(actasRoutes, { prefix: "/api" });
   await fastify.register(scannerRoutes, { prefix: "/api" });
   await fastify.register(mobileRoutes, { prefix: "/api/mobile" });

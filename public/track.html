@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="es" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#0b0f19" />
+  <title>Técnico en Camino — Seguimiento en Vivo</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { height: 100%; background: #090d16; color: #f8fafc; font-family: Inter, system-ui, sans-serif; }
+    .layout { display: flex; flex-direction: column; height: 100dvh; }
+    #map { flex: 1; min-height: 0; width: 100%; background: #0b101b; }
+    .sheet {
+      background: #111827;
+      border-top: 1px solid rgba(148,163,184,0.16);
+      border-top-left-radius: 18px;
+      border-top-right-radius: 18px;
+      padding: 16px 18px max(18px, env(safe-area-inset-bottom));
+      box-shadow: 0 -12px 30px rgba(0,0,0,0.45);
+    }
+    .row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+    .tech-box { display: flex; align-items: center; gap: 12px; margin-top: 12px; padding: 12px; border-radius: 12px; background: #172033; }
+    .avatar { width: 46px; height: 46px; border-radius: 999px; object-fit: cover; background: #1e293b; border: 2px solid #3b82f6; }
+    .eta { font-size: 26px; font-weight: 700; font-family: "JetBrains Mono", monospace; font-variant-numeric: tabular-nums; color: #34d399; }
+    .pill { font-size: 11px; font-weight: 600; padding: 3px 9px; border-radius: 999px; background: rgba(59,130,246,0.18); color: #60a5fa; }
+    .sub { font-size: 12.5px; color: #94a3b8; margin-top: 2px; }
+  </style>
+</head>
+<body>
+  <div class="layout">
+    <div id="map"></div>
+    <div class="sheet">
+      <div class="row">
+        <div>
+          <span id="statusPill" class="pill">Técnico en camino</span>
+          <div id="destAddress" class="sub" style="margin-top:6px;">Cargando ubicación...</div>
+        </div>
+        <div style="text-align:right;">
+          <div id="etaText" class="eta">-- min</div>
+          <div id="distText" class="sub">Calculando distancia</div>
+        </div>
+      </div>
+
+      <div class="tech-box">
+        <img id="techAvatar" class="avatar" src="/assets/default-avatar.svg" alt="Técnico" />
+        <div style="flex:1; min-width:0;">
+          <div id="techName" style="font-weight:700; font-size:15px;">Asignando técnico...</div>
+          <div id="techPlate" class="sub">Unidad de campo · TurboNetwork</div>
+        </div>
+        <div id="updatedText" class="sub" style="font-size:11px;">--:--</div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const params = new URLSearchParams(location.search);
+    const token = params.get("token");
+    const map = L.map("map", { zoomControl: false, attributionControl: false }).setView([-12.0464, -77.0428], 14);
+    L.tileLayer("https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png", { maxZoom: 19 }).addTo(map);
+
+    let destMarker = null;
+    let techMarker = null;
+    let routeLine = null;
+
+    const statusLabels = {
+      en_route: "Técnico en camino",
+      arrived: "Técnico en tu domicilio",
+      completed: "Visita completada",
+      canceled: "Visita cancelada"
+    };
+
+    async function poll() {
+      if (!token) {
+        document.getElementById("destAddress").textContent = "Enlace de seguimiento inválido.";
+        return;
+      }
+      try {
+        const res = await fetch(`/api/public/track/${encodeURIComponent(token)}`);
+        const json = await res.json();
+        if (!res.ok || !json.success) {
+          document.getElementById("statusPill").textContent = "Enlace expirado";
+          document.getElementById("destAddress").textContent = json.message || "Este enlace ya no está activo.";
+          return;
+        }
+        const d = json.data;
+        document.getElementById("statusPill").textContent = statusLabels[d.status] || d.status;
+        document.getElementById("destAddress").textContent = d.destAddress || `Orden #${d.orderId}`;
+        document.getElementById("techName").textContent = d.technicianName;
+        document.getElementById("techPlate").textContent = d.vehiclePlate ? `Unidad: ${d.vehiclePlate}` : `Orden #${d.orderId}`;
+        if (d.technicianPhotoUrl) document.getElementById("techAvatar").src = d.technicianPhotoUrl;
+
+        document.getElementById("etaText").textContent = d.status === "arrived" ? "Llegó" : (d.etaMinutes ? `${d.etaMinutes} min` : "En ruta");
+        document.getElementById("distText").textContent = typeof d.distanceMeters === "number"
+          ? (d.distanceMeters >= 1000 ? `${(d.distanceMeters / 1000).toFixed(1)} km` : `${d.distanceMeters} m`)
+          : "GPS activo";
+        document.getElementById("updatedText").textContent = new Date(d.updatedAt || Date.now()).toLocaleTimeString("es-PE", { hour: "2-digit", minute: "2-digit" });
+
+        if (!destMarker) {
+          destMarker = L.circleMarker([d.destLat, d.destLng], { radius: 9, fillColor: "#3b82f6", color: "#fff", weight: 2, fillOpacity: 0.95 }).addTo(map).bindTooltip("Tu domicilio");
+        }
+        if (typeof d.currentLat === "number" && typeof d.currentLng === "number") {
+          if (!techMarker) {
+            techMarker = L.circleMarker([d.currentLat, d.currentLng], { radius: 10, fillColor: "#10b981", color: "#fff", weight: 2, fillOpacity: 1 }).addTo(map).bindTooltip(d.technicianName);
+          } else {
+            techMarker.setLatLng([d.currentLat, d.currentLng]);
+          }
+          if (routeLine) map.removeLayer(routeLine);
+          routeLine = L.polyline([[d.currentLat, d.currentLng], [d.destLat, d.destLng]], { color: "#10b981", weight: 3, dashArray: "6 6" }).addTo(map);
+          map.fitBounds([[d.currentLat, d.currentLng], [d.destLat, d.destLng]], { padding: [50, 50], maxZoom: 16 });
+        } else {
+          map.setView([d.destLat, d.destLng], 15);
+        }
+      } catch {}
+    }
+
+    poll();
+    setInterval(poll, 8000);
+  </script>
+</body>
+</html>
