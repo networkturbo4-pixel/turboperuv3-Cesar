@@ -502,13 +502,7 @@ async function resolveSenderAvatars(tenantId: string, emails: string[]): Promise
     }
   }
 
-  // 3. Fallback a Gravatar (d=404 para que si no existe haga fallback limpio a iniciales en UI)
-  for (const email of unique) {
-    if (!out.has(email)) {
-      const hash = crypto.createHash("md5").update(email).digest("hex");
-      out.set(email, `https://www.gravatar.com/avatar/${hash}?s=80&d=404`);
-    }
-  }
+  // 3. Sin avatar local: retornar vacío para que la UI muestre las iniciales limpias sin generar 404 en Gravatar.
   return out;
 }
 
