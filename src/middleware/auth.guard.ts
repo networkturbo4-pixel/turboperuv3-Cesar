@@ -77,6 +77,7 @@ function isPublicApiEndpoint(method: string, pathname: string, request: FastifyR
   if (pathname.startsWith("/api/portal/")) return true;
   if (pathname.startsWith("/api/public/csat/")) return true;
   if (pathname.startsWith("/api/public/track/")) return true;
+  if (pathname.startsWith("/api/public/mail/track/")) return true;
 
   // Consulta de trazabilidad desde el escáner móvil si presenta una sesión de escáner activa válida
   if (pathname.startsWith("/api/inventory/traceability/") && m === "GET") {

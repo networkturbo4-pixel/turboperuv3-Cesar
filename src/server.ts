@@ -29,6 +29,7 @@ import { inventoryAdvancedRoutes } from "./modules/inventory/inventory-advanced.
 import { messagesRoutes } from "./modules/messages/messages.routes";
 import { omnichannelRoutes } from "./modules/messages/omnichannel.routes";
 import { mailRoutes } from "./modules/mail/mail.routes";
+import { mailAdvancedRoutes } from "./modules/mail/mail-advanced.routes";
 import { startMailBackgroundWorkers } from "./modules/mail/mail.service";
 import { botRoutes } from "./modules/bot/bot.routes";
 import { startBotEngine } from "./modules/bot/bot.engine";
@@ -553,6 +554,7 @@ export async function buildApp() {
   await fastify.register(messagesRoutes, { prefix: "/api" });
   await fastify.register(omnichannelRoutes, { prefix: "/api" });
   await fastify.register(mailRoutes, { prefix: "/api" });
+  await fastify.register(mailAdvancedRoutes, { prefix: "/api" });
   await fastify.register(botRoutes, { prefix: "/api" });
   await fastify.register(whatsappRoutes, { prefix: "/api" });
   await fastify.register(whatsappRoutes); // Permite /webhooks/whatsapp directo sin /api
