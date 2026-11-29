@@ -113,6 +113,9 @@ function checkRbacPermission(method: string, pathname: string, user: Authenticat
     pathname.startsWith("/api/settings/backups") ||
     pathname === "/api/settings/system/update" ||
     pathname === "/api/database/migrate" ||
+    pathname === "/api/database/apply-rls" ||
+    pathname.startsWith("/api/queues") ||
+    (pathname.startsWith("/api/security/ip-rules") && isMutation) ||
     pathname.startsWith("/api/settings/connections/master-totp") ||
     pathname.startsWith("/api/security/audit-logs") ||
     (pathname === "/api/settings/connections" && isMutation) ||
@@ -181,6 +184,27 @@ export function registerGlobalAuthGuard(fastify: FastifyInstance): void {
     // Solo interceptar rutas de la API (/api y /api/*)
     if (pathname !== "/api" && !pathname.startsWith("/api/")) {
       return;
+    }
+
+    // Evaluar reglas de bloqueo por IP / CIDR / País antes de autenticar
+    const clientCountry = String(
+      request.headers["cf-ipcountry"] ||
+      request.headers["x-vercel-ip-country"] ||
+      request.headers["x-country-code"] ||
+      ""
+    ).trim();
+    const targetTenantForIp = resolveTenantId(request);
+    const accessCheck = SecurityService.evaluateAccessPolicy({
+      ip: request.ip,
+      countryCode: clientCountry,
+      tenantId: targetTenantForIp,
+    });
+    if (!accessCheck.allowed) {
+      return reply.status(403).send({
+        success: false,
+        code: "IP_OR_COUNTRY_BLOCKED",
+        message: `Acceso bloqueado por política de seguridad (${accessCheck.matchedRule?.matchType === "country" ? `país ${accessCheck.matchedRule.value}` : "IP restringida"}).`,
+      });
     }
 
     // Limpiar encabezados falsificables antes de autenticar

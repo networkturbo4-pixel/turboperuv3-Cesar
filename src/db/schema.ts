@@ -1,4 +1,4 @@
-import { pgTable, text, serial, timestamp, integer, numeric, boolean, pgEnum, index, uniqueIndex } from "drizzle-orm/pg-core";
+import { pgTable, text, serial, timestamp, integer, numeric, boolean, pgEnum, index, uniqueIndex, jsonb } from "drizzle-orm/pg-core";
 
 // Enums
 export const userRoleEnum = pgEnum("user_role", ["superadmin", "admin", "technician", "billing"]);
@@ -241,4 +241,115 @@ export const auditLogs = pgTable("audit_logs", {
 }, (table) => ({
   tenantIdx: index("idx_audit_logs_tenant").on(table.tenantId),
   actionIdx: index("idx_audit_logs_action").on(table.action),
+}));
+
+// 15. Sesiones Activas y Gestión de Dispositivos
+export const userSessions = pgTable("user_sessions", {
+  jti: text("jti").primaryKey(),
+  tenantId: text("tenant_id").notNull().default("turbonetwork"),
+  userId: integer("user_id").notNull(),
+  ip: text("ip").notNull(),
+  countryCode: text("country_code"),
+  userAgent: text("user_agent").default("").notNull(),
+  deviceLabel: text("device_label").default("Navegador Web").notNull(),
+  deviceType: text("device_type").default("desktop").notNull(), // desktop | mobile | tablet | unknown
+  browser: text("browser").default("Desconocido").notNull(),
+  os: text("os").default("Desconocido").notNull(),
+  lastPath: text("last_path"),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  lastActivityAt: timestamp("last_activity_at").defaultNow().notNull(),
+  maxExpiresAt: timestamp("max_expires_at").notNull(),
+  revoked: boolean("revoked").default(false).notNull(),
+}, (table) => ({
+  tenantIdx: index("idx_user_sessions_tenant").on(table.tenantId),
+  userIdx: index("idx_user_sessions_user").on(table.userId),
+}));
+
+// 16. Reglas de Bloqueo / Acceso por IP, CIDR o País
+export const ipAccessRules = pgTable("ip_access_rules", {
+  id: text("id").primaryKey(),
+  tenantId: text("tenant_id").notNull().default("*"), // "*" = global, o tenant específico
+  ruleType: text("rule_type").notNull(), // "block" | "allow"
+  matchType: text("match_type").notNull(), // "ip" | "cidr" | "country"
+  value: text("value").notNull(), // Ej: "190.232.10.5", "190.232.0.0/16", "CN"
+  reason: text("reason").default("").notNull(),
+  active: boolean("active").default(true).notNull(),
+  createdBy: text("created_by"),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  expiresAt: timestamp("expires_at"),
+}, (table) => ({
+  tenantIdx: index("idx_ip_rules_tenant").on(table.tenantId),
+  matchIdx: index("idx_ip_rules_match").on(table.matchType, table.value),
+}));
+
+// 17. Historial y Fallback Persistente de Colas de Trabajos (BullMQ / PG)
+export const backgroundJobs = pgTable("background_jobs", {
+  id: text("id").primaryKey(),
+  tenantId: text("tenant_id").notNull().default("turbonetwork"),
+  queueName: text("queue_name").notNull(), // whatsapp-bulk | mail-sync | ocr-processing | backups | webhooks
+  jobName: text("job_name").notNull(),
+  status: text("status").default("waiting").notNull(), // waiting | active | completed | failed | delayed
+  payload: jsonb("payload").default({}).notNull(),
+  result: jsonb("result"),
+  errorMessage: text("error_message"),
+  attempts: integer("attempts").default(0).notNull(),
+  maxAttempts: integer("max_attempts").default(3).notNull(),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  startedAt: timestamp("started_at"),
+  finishedAt: timestamp("finished_at"),
+}, (table) => ({
+  tenantIdx: index("idx_bg_jobs_tenant").on(table.tenantId),
+  queueStatusIdx: index("idx_bg_jobs_queue_status").on(table.queueName, table.status),
+}));
+
+// 18. Colaboradores (RRHH) y Asistencia
+export const employees = pgTable("employees", {
+  id: serial("id").primaryKey(),
+  tenantId: text("tenant_id").notNull().default("turbonetwork"),
+  dni: text("dni").notNull(),
+  fullName: text("full_name").notNull(),
+  email: text("email"),
+  phone: text("phone"),
+  position: text("position"),
+  department: text("department"),
+  baseSalary: numeric("base_salary", { precision: 10, scale: 2 }).default("0.00"),
+  workSchedule: text("work_schedule").default("08:00 - 17:00"),
+  isActive: boolean("is_active").default(true).notNull(),
+  metadata: jsonb("metadata").default({}).notNull(),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+}, (table) => ({
+  tenantIdx: index("idx_employees_tenant").on(table.tenantId),
+  tenantDniIdx: uniqueIndex("idx_employees_tenant_dni").on(table.tenantId, table.dni),
+}));
+
+export const attendanceLogs = pgTable("attendance_logs", {
+  id: serial("id").primaryKey(),
+  tenantId: text("tenant_id").notNull().default("turbonetwork"),
+  employeeDni: text("employee_dni").notNull(),
+  employeeName: text("employee_name").notNull(),
+  eventType: text("event_type").notNull(), // check_in | check_out | break_out | break_in
+  source: text("source").default("zkteco").notNull(), // zkteco | mobile_gps | manual
+  latitude: text("latitude"),
+  longitude: text("longitude"),
+  photoUrl: text("photo_url"),
+  recordedAt: timestamp("recorded_at").defaultNow().notNull(),
+  metadata: jsonb("metadata").default({}).notNull(),
+}, (table) => ({
+  tenantIdx: index("idx_attendance_tenant").on(table.tenantId),
+  dniTimeIdx: index("idx_attendance_dni_time").on(table.employeeDni, table.recordedAt),
+}));
+
+// 19. Almacén Documental JSONB por Tenant (paridad 100% con colecciones JSON operativas + RLS)
+export const tenantDocuments = pgTable("tenant_documents", {
+  id: serial("id").primaryKey(),
+  tenantId: text("tenant_id").notNull().default("turbonetwork"),
+  collection: text("collection").notNull(), // ej: apartados, actas, maps, branding, mobile_devices, purchase_orders
+  docKey: text("doc_key").default("default").notNull(),
+  payload: jsonb("payload").default({}).notNull(),
+  checksum: text("checksum"),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+}, (table) => ({
+  tenantIdx: index("idx_tenant_docs_tenant").on(table.tenantId),
+  tenantColKeyIdx: uniqueIndex("idx_tenant_docs_unique").on(table.tenantId, table.collection, table.docKey),
 }));

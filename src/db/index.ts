@@ -98,3 +98,34 @@ export const queryClient = postgres(env.DATABASE_URL, {
 
 export const db = drizzle(queryClient, { schema });
 export { schema };
+
+/**
+ * Ejecuta una transacción PostgreSQL con Row-Level Security (RLS) activo para un tenant específico.
+ * Configura `app.tenant_id` a nivel de transacción (`SET LOCAL` vía `set_config(..., true)`),
+ * garantizando aislamiento estricto incluso compartiendo el mismo pool de conexiones.
+ */
+export async function withTenantRls<T>(
+  tenantId: string,
+  fn: (tx: ReturnType<typeof drizzle<typeof schema>>) => Promise<T>
+): Promise<T> {
+  const safeTenant = String(tenantId || "turbonetwork").trim().toLowerCase();
+  return (await queryClient.begin(async (sqlTx) => {
+    await sqlTx`SELECT set_config('app.tenant_id', ${safeTenant}, true)`;
+    await sqlTx`SELECT set_config('app.bypass_rls', 'off', true)`;
+    const txDb = drizzle(sqlTx as unknown as typeof queryClient, { schema });
+    return fn(txDb);
+  })) as T;
+}
+
+/**
+ * Ejecuta una transacción con bypass de RLS (uso exclusivo de superadmin / migraciones / workers globales).
+ */
+export async function withBypassRls<T>(
+  fn: (tx: ReturnType<typeof drizzle<typeof schema>>) => Promise<T>
+): Promise<T> {
+  return (await queryClient.begin(async (sqlTx) => {
+    await sqlTx`SELECT set_config('app.bypass_rls', 'on', true)`;
+    const txDb = drizzle(sqlTx as unknown as typeof queryClient, { schema });
+    return fn(txDb);
+  })) as T;
+}

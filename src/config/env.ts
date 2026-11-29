@@ -58,6 +58,8 @@ const envSchema = z.object({
   BOT_EMBEDDING_MODEL: z.string().default("gemini-embedding-001"),
   BOT_TENANT_ID: z.string().default(""),
   MAIL_ENC_KEY: z.string().default(""),
+  REDIS_URL: z.string().default("redis://127.0.0.1:6379"),
+  ENABLE_BULLMQ: z.string().default("true"),
 });
 
 const parsed = envSchema.safeParse(process.env);

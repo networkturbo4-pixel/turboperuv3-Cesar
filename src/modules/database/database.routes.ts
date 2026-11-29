@@ -50,4 +50,18 @@ export const databaseRoutes: FastifyPluginAsync = async (fastify) => {
   fastify.get("/database/health", statusHandler);
   fastify.post("/database/migrate", migrateHandler);
   fastify.post("/database/test-connection", testHandler);
+
+  // 4. Diagnóstico y aplicación de Row-Level Security (RLS) multi-tenant
+  fastify.get("/database/rls", async (_request, reply) => {
+    const data = await DatabaseService.getRlsDiagnostics();
+    return reply.send({ success: true, data });
+  });
+
+  fastify.post("/database/apply-rls", async (_request, reply) => {
+    const report = await DatabaseService.applyRlsPolicies();
+    return reply.status(report.success ? 200 : 500).send({
+      success: report.success,
+      data: report,
+    });
+  });
 };

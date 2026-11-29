@@ -1,6 +1,8 @@
 import fs from "fs";
 import path from "path";
+import crypto from "crypto";
 import { db, schema, queryClient, dbCircuitBreaker } from "../../db";
+import { ensurePhase1TablesAndRls, getRlsStatus, RlsApplyReport } from "../../db/rls";
 import { sql, eq } from "drizzle-orm";
 import { env } from "../../config/env";
 import { getTenantFilePath } from "../tenants/tenants.service";
@@ -40,6 +42,11 @@ export interface DatabaseStatus {
     syncStatus: string;
     details: string;
   };
+  rls?: {
+    supported: boolean;
+    protectedCount: number;
+    totalTracked: number;
+  };
 }
 
 export interface MigrationResult {
@@ -52,7 +59,11 @@ export interface MigrationResult {
     customers: number;
     invoices: number;
     payments: number;
+    employees: number;
+    attendance: number;
+    tenantDocuments: number;
   };
+  rlsReport?: RlsApplyReport;
   errors: string[];
   message: string;
   timestamp: string;
@@ -227,6 +238,14 @@ export class DatabaseService {
       details = "El motor está respondiendo desde JSON plano. Cuando PostgreSQL esté disponible se reconecta automáticamente.";
     }
 
+    const rlsSummary = isConnected
+      ? await getRlsStatus().then((r) => ({
+          supported: r.supported,
+          protectedCount: r.protectedCount,
+          totalTracked: r.totalTracked,
+        }))
+      : { supported: false, protectedCount: 0, totalTracked: 19 };
+
     return {
       isConnected,
       circuitBreaker: dbCircuitBreaker.getStatus(),
@@ -249,6 +268,7 @@ export class DatabaseService {
         syncStatus,
         details,
       },
+      rls: rlsSummary,
     };
   }
 
@@ -265,6 +285,9 @@ export class DatabaseService {
       customers: 0,
       invoices: 0,
       payments: 0,
+      employees: 0,
+      attendance: 0,
+      tenantDocuments: 0,
     };
 
     // 1. Probar que PostgreSQL esté en línea
@@ -279,6 +302,12 @@ export class DatabaseService {
         message: "Error de conexión a PostgreSQL. Verifique DATABASE_URL.",
         timestamp: new Date().toISOString(),
       };
+    }
+
+    // 1b. Asegurar tablas de Fase 1 y políticas Row-Level Security (RLS)
+    const rlsReport = await ensurePhase1TablesAndRls();
+    if (rlsReport.errors.length > 0) {
+      errors.push(...rlsReport.errors.slice(0, 3));
     }
 
     // 2. Migrar Usuarios
@@ -464,7 +493,80 @@ export class DatabaseService {
           }
         }
       } catch (e) {}
+
+      // Migrar todas las colecciones JSON operativas del tenant hacia tenant_documents (JSONB + RLS)
+      try {
+        const tenantDir = path.join(DATA_DIR, "tenants", tId);
+        if (fs.existsSync(tenantDir)) {
+          const jsonFiles = fs.readdirSync(tenantDir).filter((f) => f.endsWith(".json"));
+          for (const file of jsonFiles) {
+            try {
+              const rawText = fs.readFileSync(path.join(tenantDir, file), "utf-8");
+              const parsedJson = JSON.parse(rawText);
+              const collectionName = file.replace(/\.json$/i, "");
+              const checksum = crypto.createHash("sha256").update(rawText).digest("hex");
+              await queryClient`
+                INSERT INTO tenant_documents (tenant_id, collection, doc_key, payload, checksum, updated_at)
+                VALUES (${tId}, ${collectionName}, 'default', ${queryClient.json(parsedJson)}, ${checksum}, NOW())
+                ON CONFLICT (tenant_id, collection, doc_key) DO UPDATE
+                SET payload = EXCLUDED.payload, checksum = EXCLUDED.checksum, updated_at = NOW()
+              `;
+              migrated.tenantDocuments++;
+            } catch {}
+          }
+        }
+      } catch {}
     }
+
+    // Migrar Colaboradores (data/employees.json) y Asistencia (data/attendance.json)
+    try {
+      const empFile = path.join(DATA_DIR, "employees.json");
+      if (fs.existsSync(empFile)) {
+        const empList: any[] = JSON.parse(fs.readFileSync(empFile, "utf-8"));
+        if (Array.isArray(empList)) {
+          for (const emp of empList) {
+            try {
+              const dni = String(emp.dni || emp.documentNumber || emp.id || "").trim();
+              if (!dni) continue;
+              const tId = String(emp.tenantId || "turbonetwork").trim().toLowerCase();
+              await queryClient`
+                INSERT INTO employees (tenant_id, dni, full_name, email, phone, position, department, base_salary, work_schedule, is_active, metadata)
+                VALUES (
+                  ${tId}, ${dni}, ${emp.fullName || emp.name || "Colaborador"},
+                  ${emp.email || null}, ${emp.phone || null}, ${emp.position || emp.role || null},
+                  ${emp.department || null}, ${parseFloat(emp.baseSalary || emp.salary || 0).toFixed(2)},
+                  ${emp.workSchedule || "08:00 - 17:00"}, ${emp.active !== false}, ${queryClient.json(emp)}
+                )
+                ON CONFLICT (tenant_id, dni) DO UPDATE
+                SET full_name = EXCLUDED.full_name, position = EXCLUDED.position, metadata = EXCLUDED.metadata, updated_at = NOW()
+              `;
+              migrated.employees++;
+            } catch {}
+          }
+        }
+      }
+    } catch {}
+
+    try {
+      const attFile = path.join(DATA_DIR, "attendance.json");
+      if (fs.existsSync(attFile)) {
+        const attList: any[] = JSON.parse(fs.readFileSync(attFile, "utf-8"));
+        if (Array.isArray(attList)) {
+          for (const rec of attList.slice(-2000)) {
+            try {
+              const tId = String(rec.tenantId || "turbonetwork").trim().toLowerCase();
+              const dni = String(rec.dni || rec.employeeId || "unknown");
+              const recordedAt = rec.timestamp || rec.date ? new Date(rec.timestamp || rec.date) : new Date();
+              await queryClient`
+                INSERT INTO attendance_logs (tenant_id, employee_dni, employee_name, event_type, source, recorded_at, metadata)
+                VALUES (${tId}, ${dni}, ${rec.employeeName || rec.name || dni}, ${rec.type || rec.eventType || "check_in"}, ${rec.source || "zkteco"}, ${recordedAt}, ${queryClient.json(rec)})
+              `;
+              migrated.attendance++;
+            } catch {}
+          }
+        }
+      }
+    } catch {}
 
     const durationMs = Date.now() - startTime;
     const success = errors.length < 5;
@@ -473,11 +575,20 @@ export class DatabaseService {
       success,
       durationMs,
       migrated,
-      errors: errors.slice(0, 10), // Limitar a los 10 primeros
+      rlsReport,
+      errors: errors.slice(0, 10),
       message: success
-        ? `¡Migración completada con éxito en ${(durationMs / 1000).toFixed(2)}s! ${migrated.customers} clientes, ${migrated.invoices} facturas y ${migrated.devices} equipos sincronizados en PostgreSQL.`
+        ? `¡Migración completada con éxito en ${(durationMs / 1000).toFixed(2)}s! ${migrated.customers} clientes, ${migrated.invoices} facturas, ${migrated.devices} equipos y ${migrated.tenantDocuments} colecciones JSONB sincronizadas con RLS (${rlsReport.appliedTables.length} tablas protegidas).`
         : `Migración finalizada con ${errors.length} advertencias en ${(durationMs / 1000).toFixed(2)}s.`,
       timestamp: new Date().toISOString(),
     };
+  }
+
+  public static async applyRlsPolicies(): Promise<RlsApplyReport> {
+    return ensurePhase1TablesAndRls();
+  }
+
+  public static async getRlsDiagnostics() {
+    return getRlsStatus();
   }
 }

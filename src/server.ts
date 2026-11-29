@@ -50,7 +50,9 @@ import { scannerRoutes } from "./modules/scanner/scanner.routes";
 import { mobileRoutes } from "./modules/mobile/mobile.routes";
 import { startGt06TrackerServer, stopGt06TrackerServer } from "./modules/mobile/gt06-tracker.service";
 import { initWhatsAppQrEngineOnBoot } from "./modules/messages/whatsapp-qr-service";
-import { SecurityService } from "./modules/security/security.service";
+import { queuesRoutes } from "./modules/queues/queues.routes";
+import { queueService } from "./modules/queues/queue.service";
+import { securityRoutes } from "./modules/security/security.routes";
 import { startWhatsAppSendQueueWorker } from "./modules/messages/send-queue";
 import { ogRoutes } from "./modules/og/og.routes";
 import { resolveTenantFromRequest, injectOpenGraphHtml } from "./modules/og/og.service";
@@ -552,6 +554,8 @@ export async function buildApp() {
   await fastify.register(actasRoutes, { prefix: "/api" });
   await fastify.register(scannerRoutes, { prefix: "/api" });
   await fastify.register(mobileRoutes, { prefix: "/api/mobile" });
+  await fastify.register(queuesRoutes, { prefix: "/api" });
+  await fastify.register(securityRoutes, { prefix: "/api" });
 
   // Multimedia de la Bandeja Omnicanal (stickers, fotos, audios, videos, documentos) guardada en data/media.
   // Solo accesible con sesión válida (cookie tn_session / Bearer). Soporta Range para audio y video.
@@ -669,11 +673,15 @@ async function start() {
     startBotEngine();
     startMailBackgroundWorkers();
     startGt06TrackerServer();
+    queueService.init().catch((qErr) => {
+      console.warn("⚠️ [Queues] Aviso en inicialización de colas:", qErr?.message || qErr);
+    });
 
     const gracefulShutdown = async (signal: string) => {
       console.log(`🛑 [TurboServer] Señal ${signal} recibida. Cerrando conexiones ordenadamente...`);
       try {
         await stopGt06TrackerServer();
+        await queueService.shutdown();
         await app.close();
         await queryClient.end({ timeout: 5 });
       } catch (closeErr) {
