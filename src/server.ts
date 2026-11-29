@@ -51,6 +51,7 @@ import {
 import { SecurityService } from "./modules/security/security.service";
 import { scannerRoutes } from "./modules/scanner/scanner.routes";
 import { mobileRoutes } from "./modules/mobile/mobile.routes";
+import { fleetGpsRoutes } from "./modules/mobile/fleet-gps.routes";
 import { startGt06TrackerServer, stopGt06TrackerServer } from "./modules/mobile/gt06-tracker.service";
 import { initWhatsAppQrEngineOnBoot } from "./modules/messages/whatsapp-qr-service";
 import { queuesRoutes } from "./modules/queues/queues.routes";
@@ -560,6 +561,7 @@ export async function buildApp() {
   await fastify.register(actasRoutes, { prefix: "/api" });
   await fastify.register(scannerRoutes, { prefix: "/api" });
   await fastify.register(mobileRoutes, { prefix: "/api/mobile" });
+  await fastify.register(fleetGpsRoutes, { prefix: "/api" });
   await fastify.register(queuesRoutes, { prefix: "/api" });
   await fastify.register(securityRoutes, { prefix: "/api" });
 
