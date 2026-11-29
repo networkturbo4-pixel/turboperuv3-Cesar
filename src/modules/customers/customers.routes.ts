@@ -207,6 +207,20 @@ export const createCustomerSchema = z.object({
   status: z.enum(["active", "suspended", "canceled", "pending_installation"]).default("active"),
   notes: z.string().optional().default(""),
   balance: z.string().optional().default("0.00"),
+  servicePrice: z.union([z.string(), z.number()]).optional(),
+  billingDay: z.number().int().min(1).max(28).optional(),
+  invoiceType: z.enum(["boleta", "factura", "recibo"]).optional(),
+  napCode: z.string().optional(),
+  createInstallationOrder: z.boolean().optional(),
+  generateFirstInvoice: z.boolean().optional(),
+  sendWelcomeMessage: z.boolean().optional(),
+  clientType: z.enum(["residential", "corporate"]).optional().default("residential"),
+  tags: z.array(z.string()).optional(),
+  equipmentSerial: z.string().optional(),
+  installationCost: z.union([z.string(), z.number()]).optional(),
+  proratedFirstMonth: z.union([z.string(), z.number()]).optional(),
+  signatureDataUrl: z.string().optional(),
+  kycDocs: z.array(z.object({ name: z.string(), type: z.string().optional(), dataUrl: z.string().optional() })).optional(),
 });
 
 export type CustomerRecord = {
@@ -224,11 +238,28 @@ export type CustomerRecord = {
   serviceName: string;
   planName?: string;
   serviceSpeed?: string;
+  servicePrice?: string;
   startDate: string;
+  billingDay?: number;
+  invoiceType?: "boleta" | "factura" | "recibo";
+  napCode?: string;
   assignedIp: string;
   status: "active" | "suspended" | "canceled" | "pending_installation";
   notes?: string;
   balance: string;
+  clientType?: "residential" | "corporate";
+  tags?: string[];
+  equipmentSerial?: string;
+  installationCost?: string;
+  proratedFirstMonth?: string;
+  signatureDataUrl?: string;
+  kycDocs?: Array<{ name: string; type?: string; dataUrl?: string }>;
+  secondaryContacts?: Array<{ name: string; phone: string; role?: string }>;
+  paymentPromiseUntil?: string;
+  tempSuspensionUntil?: string;
+  discountPercent?: number;
+  discountReason?: string;
+  timeline?: Array<{ date: string; type: string; title: string; detail?: string; actor?: string }>;
   createdAt: string;
   updatedAt?: string;
   name?: string;
@@ -481,11 +512,31 @@ export const customersRoutes: FastifyPluginAsync = async (fastify) => {
       serviceName: resolvedServiceName,
       planName: resolvedServiceName,
       serviceSpeed: resolvedSpeed,
+      servicePrice: payload.servicePrice !== undefined ? String(payload.servicePrice) : undefined,
       startDate,
+      billingDay: payload.billingDay,
+      invoiceType: payload.invoiceType,
+      napCode: payload.napCode?.trim() || undefined,
       assignedIp: payload.assignedIp || "Dinámica",
       status: payload.status,
       notes: payload.notes || "",
       balance: payload.balance || "0.00",
+      clientType: payload.clientType || "residential",
+      tags: Array.isArray(payload.tags) ? payload.tags : (payload.clientType === "corporate" ? ["Corporativo"] : []),
+      equipmentSerial: payload.equipmentSerial?.trim() || undefined,
+      installationCost: payload.installationCost !== undefined ? String(payload.installationCost) : undefined,
+      proratedFirstMonth: payload.proratedFirstMonth !== undefined ? String(payload.proratedFirstMonth) : undefined,
+      signatureDataUrl: payload.signatureDataUrl || undefined,
+      kycDocs: Array.isArray(payload.kycDocs) ? payload.kycDocs : [],
+      secondaryContacts: [],
+      timeline: [
+        {
+          date: new Date().toISOString(),
+          type: "onboarding",
+          title: "Cliente registrado",
+          detail: `Plan ${resolvedServiceName}${payload.napCode ? ` · NAP ${payload.napCode}` : ""}${payload.createInstallationOrder ? " · Orden de instalación creada" : ""}`,
+        },
+      ],
       createdAt: new Date().toISOString(),
       updatedAt: new Date().toISOString(),
     };
@@ -519,6 +570,129 @@ export const customersRoutes: FastifyPluginAsync = async (fastify) => {
       message: "Cliente registrado exitosamente con servicio y fecha de inicio asignados",
       data: newCustomer,
     });
+  });
+
+  // Acciones 360° del cliente (promesa de pago, cambio de plan, tags, descuento, suspensión temporal, traslado, contactos, diagnóstico)
+  fastify.patch("/customers/:id/actions", async (request, reply) => {
+    const tenantId = resolveTenantId(request);
+    const { id } = request.params as { id: string };
+    const customerId = parseInt(id, 10);
+    const body = (request.body || {}) as any;
+    const action = String(body.action || "").trim();
+
+    const customers = loadCustomersFromDisk(tenantId);
+    const customer = customers.find((c) => c.id === customerId);
+    if (!customer) {
+      return reply.status(404).send({ success: false, message: "Cliente no encontrado" });
+    }
+
+    if (!Array.isArray(customer.timeline)) customer.timeline = [];
+    const nowIso = new Date().toISOString();
+    const actor = (request as any).user?.name || "Operador";
+
+    if (action === "promise_payment") {
+      const hours = Math.max(12, Math.min(168, Number(body.hours || 48)));
+      const until = new Date(Date.now() + hours * 3600 * 1000).toISOString();
+      customer.paymentPromiseUntil = until;
+      if (customer.status === "suspended") customer.status = "active";
+      customer.timeline.unshift({
+        date: nowIso,
+        type: "billing",
+        title: `Promesa de pago (+${hours}h)`,
+        detail: `Prórroga activa hasta ${until.slice(0, 16).replace("T", " ")}`,
+        actor,
+      });
+    } else if (action === "change_plan") {
+      customer.serviceId = body.serviceId ? Number(body.serviceId) : customer.serviceId;
+      customer.planId = customer.serviceId;
+      if (body.serviceName) {
+        customer.serviceName = String(body.serviceName);
+        customer.planName = customer.serviceName;
+      }
+      if (body.serviceSpeed) customer.serviceSpeed = String(body.serviceSpeed);
+      if (body.servicePrice !== undefined) customer.servicePrice = String(body.servicePrice);
+      customer.timeline.unshift({
+        date: nowIso,
+        type: "plan",
+        title: "Cambio de plan aplicado",
+        detail: `${customer.serviceName} (${customer.serviceSpeed || ""})`,
+        actor,
+      });
+    } else if (action === "update_tags") {
+      customer.tags = Array.isArray(body.tags) ? body.tags.map((t: any) => String(t).trim()).filter(Boolean) : [];
+      customer.timeline.unshift({
+        date: nowIso,
+        type: "crm",
+        title: "Etiquetas actualizadas",
+        detail: customer.tags.join(", ") || "Sin etiquetas",
+        actor,
+      });
+    } else if (action === "apply_discount") {
+      customer.discountPercent = Math.max(0, Math.min(100, Number(body.discountPercent || 0)));
+      customer.discountReason = String(body.discountReason || "").trim();
+      customer.timeline.unshift({
+        date: nowIso,
+        type: "billing",
+        title: `Descuento ${customer.discountPercent}% aplicado`,
+        detail: customer.discountReason || "Promoción comercial",
+        actor,
+      });
+    } else if (action === "temp_suspend") {
+      const days = Math.max(1, Math.min(90, Number(body.days || 15)));
+      const until = new Date(Date.now() + days * 86400 * 1000).toISOString().slice(0, 10);
+      customer.tempSuspensionUntil = until;
+      customer.status = "suspended";
+      customer.timeline.unshift({
+        date: nowIso,
+        type: "status",
+        title: `Suspensión temporal (${days} días)`,
+        detail: `Facturación congelada hasta ${until}`,
+        actor,
+      });
+    } else if (action === "register_transfer") {
+      const newAddress = String(body.address || "").trim();
+      const newNap = String(body.napCode || "").trim();
+      if (newAddress) customer.address = newAddress;
+      if (newNap) customer.napCode = newNap;
+      if (body.latitude) customer.latitude = String(body.latitude);
+      if (body.longitude) customer.longitude = String(body.longitude);
+      customer.timeline.unshift({
+        date: nowIso,
+        type: "network",
+        title: "Traslado de domicilio registrado",
+        detail: `${customer.address}${newNap ? ` · Nueva NAP: ${newNap}` : ""}`,
+        actor,
+      });
+    } else if (action === "add_contact") {
+      if (!Array.isArray(customer.secondaryContacts)) customer.secondaryContacts = [];
+      const cName = String(body.name || "").trim();
+      const cPhone = String(body.phone || "").trim();
+      const cRole = String(body.role || "Autorizado").trim();
+      if (cName && cPhone) {
+        customer.secondaryContacts.push({ name: cName, phone: cPhone, role: cRole });
+        customer.timeline.unshift({
+          date: nowIso,
+          type: "crm",
+          title: "Contacto autorizado añadido",
+          detail: `${cName} (${cRole}) · ${cPhone}`,
+          actor,
+        });
+      }
+    } else if (action === "log_diagnostic") {
+      customer.timeline.unshift({
+        date: nowIso,
+        type: "network",
+        title: "Diagnóstico remoto ejecutado",
+        detail: String(body.summary || `IP ${customer.assignedIp} · NAP ${customer.napCode || "Sin asignar"} · Estado ${customer.status}`),
+        actor,
+      });
+    } else {
+      return reply.status(400).send({ success: false, message: "Acción no soportada" });
+    }
+
+    customer.updatedAt = nowIso;
+    saveCustomersToDisk(tenantId, customers);
+    return reply.send({ success: true, data: customer });
   });
 
   // Cambiar estado de cliente (Activar / Suspender)

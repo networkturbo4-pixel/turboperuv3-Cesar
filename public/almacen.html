@@ -958,7 +958,7 @@
               </div>
             </div>
             <div class="flex items-center gap-1.5">
-              <button type="button" onclick="openBurstSerialModal()" title="Escaneo en Ráfaga de Series/MACs o Cajas Master" class="pos-press text-[11px] font-bold alm-brand-badge px-2 py-1 rounded-lg">⚡ Ráfaga</button>
+              <button type="button" onclick="openBurstSerialModal()" title="Escaneo en Ráfaga de Series/MACs o Cajas Master" class="pos-press text-[11px] font-bold alm-brand-badge px-2 py-1 rounded-lg"> Ráfaga</button>
               <button type="button" onclick="clearDispatchCart()" class="pos-press text-[11px] font-semibold text-slate-400 hover:text-rose-500 hover:bg-rose-500/10 px-2 py-1 rounded-lg">Vaciar</button>
               <button type="button" onclick="closeMobileCart()" aria-label="Cerrar canasta" class="lg:hidden pos-press w-7 h-7 rounded-full bg-slate-200/70 dark:bg-white/10 text-slate-600 dark:text-slate-300 inline-flex items-center justify-center">
                 <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24">
@@ -1001,7 +1001,7 @@
           <div class="alm-divider-t px-3.5 py-2 bg-slate-100/50 dark:bg-white/[0.02] space-y-2">
             <div class="flex items-center justify-between gap-2">
               <button type="button" onclick="toggleCartExtras('loan')" class="pos-press text-[11px] font-semibold text-slate-600 dark:text-slate-300 flex items-center gap-1">
-                <span>⏱️ Préstamo / Foto Herramienta</span>
+                <span><i class="ri-timer-line" aria-hidden="true"></i> Préstamo / Foto Herramienta</span>
               </button>
               <button type="button" onclick="toggleCartExtras('sign')" class="pos-press text-[11px] font-semibold alm-brand-text flex items-center gap-1">
                 <span>✍️ Firma / PIN Técnico</span>
@@ -1020,7 +1020,7 @@
               <div class="flex items-center justify-between gap-2">
                 <label class="text-[11px] text-slate-500">Checklist Foto (Maletín/Electrodos):</label>
                 <label class="pos-press px-2.5 py-1 rounded-lg alm-brand-badge text-[10px] font-bold cursor-pointer">
-                  <span>📷 Adjuntar Foto</span>
+                  <span><i class="ri-camera-line" aria-hidden="true"></i> Adjuntar Foto</span>
                   <input type="file" id="dispatch-loan-photo" accept="image/*" capture="environment" onchange="handleLoanPhotoInput(this)" class="hidden" />
                 </label>
               </div>
@@ -1155,8 +1155,8 @@
             <label class="block text-[10px] font-bold uppercase text-slate-500 mb-1">Estado de Ciclo de Vida al Ingresar</label>
             <select id="rec-lifecycle-select" class="alm-input w-full px-3 py-2 rounded-xl text-xs font-semibold">
               <option value="laboratorio">🔬 En Laboratorio / Pendiente Test (Bloqueado para despacho)</option>
-              <option value="reacondicionado_ok">✅ Reacondicionado / Test &amp; Reset OK (Listo para despachar)</option>
-              <option value="rma">🛠️ RMA Garantía Proveedor</option>
+              <option value="reacondicionado_ok"> Reacondicionado / Test &amp; Reset OK (Listo para despachar)</option>
+              <option value="rma"> RMA Garantía Proveedor</option>
               <option value="baja">⛔ Dañado / Dar de Baja</option>
             </select>
           </div>
@@ -1301,9 +1301,9 @@
             <input id="kardex-search-input" type="text" oninput="renderKardexQuickView()" placeholder="Filtrar movimiento por producto, motivo, serie u operador..." class="alm-input px-3 py-2 rounded-xl text-xs flex-1 min-w-[200px]" />
             <select id="kardex-type-filter" onchange="renderKardexQuickView()" class="alm-input px-3 py-2 rounded-xl text-xs font-semibold">
               <option value="">Todos los tipos</option>
-              <option value="in">📥 Solo Entradas (Compras/Devol.)</option>
+              <option value="in"> Solo Entradas (Compras/Devol.)</option>
               <option value="out">📤 Solo Salidas (Despachos/Cortes)</option>
-              <option value="adjustment">⚖️ Ajustes / Bajas / Conteo</option>
+              <option value="adjustment"> Ajustes / Bajas / Conteo</option>
             </select>
           </div>
           <button type="button" onclick="exportKardexCsv()" class="alm-btn-soft pos-press px-3.5 py-2 rounded-xl text-xs font-bold">
@@ -1488,7 +1488,7 @@
           <button onclick="setEppFilter('calendar')" data-eppfilter="calendar" class="eppfilter-btn alm-surface px-3 py-1.5 rounded-xl text-xs font-semibold text-slate-600 dark:text-slate-300">Calendario Vencimientos</button>
         </div>
         <button type="button" onclick="printSunafilEppActa()" class="alm-btn-soft pos-press px-3 py-1.5 rounded-xl text-xs font-bold">
-          🖨️ Imprimir Acta SST / SUNAFIL
+           Imprimir Acta SST / SUNAFIL
         </button>
       </div>
 
@@ -1591,14 +1591,14 @@
       <!-- Sub-vista 6D: Semáforo de Punto de Reorden Inteligente & Bitácora Anti-Fraude -->
       <div id="verify-sub-reorder" class="hidden grid grid-cols-1 lg:grid-cols-12 gap-4">
         <div class="alm-surface lg:col-span-6 rounded-2xl p-4 space-y-3">
-          <h3 class="text-sm font-bold text-slate-900 dark:text-white">⏳ Semáforo de Punto de Reorden (Días de Stock Restantes)</h3>
+          <h3 class="text-sm font-bold text-slate-900 dark:text-white"><i class="ri-hourglass-line" aria-hidden="true"></i> Semáforo de Punto de Reorden (Días de Stock Restantes)</h3>
           <p class="text-xs text-slate-500">Calculado según la velocidad promedio de despacho diario de los últimos 30 días.</p>
           <div id="smart-reorder-list" class="space-y-2 max-h-[420px] overflow-y-auto alm-scroll"></div>
         </div>
         <div class="alm-surface lg:col-span-6 rounded-2xl p-4 space-y-3">
           <div class="flex items-center justify-between">
             <div>
-              <h3 class="text-sm font-bold text-slate-900 dark:text-white">🛡️ Bitácora de Auditoría Anti-Fraude</h3>
+              <h3 class="text-sm font-bold text-slate-900 dark:text-white"><i class="ri-shield-check-line" aria-hidden="true"></i> Bitácora de Auditoría Anti-Fraude</h3>
               <p class="text-xs text-slate-500">Registro inmutable de ajustes manuales, bajas, mermas y arqueos con usuario y hora exacta.</p>
             </div>
             <button type="button" onclick="printDailyZReport()" class="alm-btn-soft pos-press px-3 py-1.5 rounded-xl text-xs font-bold">Reporte Z</button>
@@ -1753,7 +1753,7 @@
     <div class="alm-modal-card alm-panel-elevated w-full max-w-lg rounded-2xl p-5 space-y-3.5 max-h-[90vh] overflow-y-auto alm-scroll">
       <div class="flex items-center justify-between alm-divider-b pb-3">
         <div>
-          <h3 class="text-sm font-bold text-slate-900 dark:text-white">⚡ Escaneo en Ráfaga S/N + MAC &amp; Cajas Master</h3>
+          <h3 class="text-sm font-bold text-slate-900 dark:text-white"><i class="ri-flashlight-line" aria-hidden="true"></i> Escaneo en Ráfaga S/N + MAC &amp; Cajas Master</h3>
           <p class="text-[11px] text-slate-400">Reconoce automáticamente Serie GPON vs MAC Address o importa lote CSV/Excel.</p>
         </div>
         <button type="button" onclick="closeBurstSerialModal()" class="pos-press p-1 rounded-lg text-slate-400 hover:text-white">✕</button>
@@ -1775,7 +1775,7 @@
           <div class="flex items-center justify-between mb-1">
             <label class="text-[10px] font-bold uppercase text-slate-500">O pegar / importar lista desde Excel / CSV (1 por línea: SN,MAC)</label>
             <label class="pos-press text-[10px] font-bold alm-brand-text cursor-pointer">
-              <span>📂 Subir CSV</span>
+              <span><i class="ri-folder-open-line" aria-hidden="true"></i> Subir CSV</span>
               <input type="file" accept=".csv,.txt" onchange="handleBurstCsvUpload(this)" class="hidden" />
             </label>
           </div>
@@ -1797,7 +1797,7 @@
   <div id="remote-scanner-modal" class="alm-modal-backdrop fixed inset-0 z-50 hidden bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
     <div class="alm-modal-card alm-panel-elevated w-full max-w-sm rounded-2xl p-5 space-y-3.5 text-center">
       <div class="flex items-center justify-between">
-        <h3 class="text-sm font-bold text-slate-900 dark:text-white">📱 Celular como Pistola Láser Remota</h3>
+        <h3 class="text-sm font-bold text-slate-900 dark:text-white"><i class="ri-smartphone-line" aria-hidden="true"></i> Celular como Pistola Láser Remota</h3>
         <button type="button" onclick="closeRemoteScannerModal()" class="pos-press p-1 rounded-lg text-slate-400 hover:text-white">✕</button>
       </div>
       <p class="text-xs text-slate-500">Escanea este QR con tu teléfono. Todo lo que escanees con la cámara del celular entrará en vivo a la canasta de esta PC.</p>

@@ -56,12 +56,16 @@ export const maintenanceRoutes: FastifyPluginAsync = async (fastify) => {
     }
 
     const data = parse.data;
+    const reqUser = (request as any).user;
+    const authOperator = reqUser
+      ? [reqUser.name || reqUser.fullName || reqUser.username, reqUser.roleName || reqUser.role ? `(${reqUser.roleName || reqUser.role})` : ""].filter(Boolean).join(" ")
+      : "";
     const updateOptions = {
       branch: data.branch || "main",
       createBackup: data.createBackup ?? data.createBackupBefore ?? true,
       runMigrations: data.runMigrations ?? data.runMigration ?? true,
       rebuild: data.rebuild ?? data.runBuild ?? true,
-      triggeredBy: data.triggeredBy,
+      triggeredBy: (data.triggeredBy && data.triggeredBy.trim()) || authOperator || "Operador del sistema",
     };
 
     try {

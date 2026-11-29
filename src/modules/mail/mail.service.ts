@@ -174,10 +174,9 @@ export async function listAccessibleAccounts(
     [tenantId]
   );
 
-  const admin = isAdminUser(user);
   return res.rows
     .map(mapAccountRow)
-    .filter((acc) => admin || acc.ownerUserId === user.sub || acc.sharedUserIds.includes(user.sub));
+    .filter((acc) => acc.ownerUserId === user.sub || acc.sharedUserIds.includes(user.sub));
 }
 
 async function getAccessibleAccountRow(
@@ -194,7 +193,7 @@ async function getAccessibleAccountRow(
     throw Object.assign(new Error("Cuenta de correo no encontrada."), { statusCode: 404 });
   }
   const shared: number[] = Array.isArray(row.shared_user_ids) ? row.shared_user_ids.map(Number) : [];
-  if (!isAdminUser(user) && Number(row.owner_user_id) !== user.sub && !shared.includes(user.sub)) {
+  if (Number(row.owner_user_id) !== user.sub && !shared.includes(user.sub)) {
     throw Object.assign(new Error("No tienes acceso a esta cuenta de correo."), { statusCode: 403 });
   }
   return row;
@@ -821,7 +820,32 @@ export async function syncAccount(
     );
 
     if (syncedMessages > 0) {
-      mailEvents.emit("mail_update", { tenantId, accountId, syncedMessages });
+      let latestMessage: { from: string; subject: string } | undefined;
+      try {
+        const latestRes = await mailQuery(
+          `SELECT m.from_name, m.from_email, m.subject
+           FROM mail_messages m
+           JOIN mail_folders f ON f.id = m.folder_id
+           WHERE m.account_id = $1 AND f.role = 'inbox'
+           ORDER BY m.date DESC NULLS LAST, m.id DESC
+           LIMIT 1`,
+          [accountId]
+        );
+        const lm = latestRes.rows[0];
+        if (lm) {
+          latestMessage = {
+            from: lm.from_name || lm.from_email || "Nuevo remitente",
+            subject: lm.subject || "(Sin asunto)",
+          };
+        }
+      } catch {}
+      mailEvents.emit("mail_update", {
+        tenantId,
+        accountId,
+        ownerUserId: Number(acc.owner_user_id),
+        syncedMessages,
+        latestMessage,
+      });
     }
 
     return { syncedMessages, foldersCount };
@@ -1361,13 +1385,13 @@ export function startMailBackgroundWorkers(): void {
     }
   };
 
-  // Primera sincronización 8s tras arrancar, luego cada 60s
+  // Primera sincronización 6s tras arrancar, luego cada 20s para alertas casi en tiempo real
   setTimeout(() => {
     runCycle().catch(() => {});
-  }, 8000);
+  }, 6000);
   backgroundSyncTimer = setInterval(() => {
     runCycle().catch(() => {});
-  }, 60000);
+  }, 20000);
   // Asegurar que tenants estén cargados al menos una vez
   try {
     loadTenantsFromDisk();

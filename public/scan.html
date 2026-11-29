@@ -158,7 +158,7 @@
     <div id="ocr-action-container" class="hidden mt-3 text-center space-y-2">
       <button type="button" onclick="captureAndProcessOcr()" id="btn-capture-ocr" class="w-full py-3.5 px-4 rounded-2xl bg-blue-600 hover:bg-blue-500 text-white font-semibold text-sm active:scale-98 transition-colors flex items-center justify-center gap-2 cursor-pointer">
         <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z"/><path stroke-linecap="round" stroke-linejoin="round" d="M15 13a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
-        <span>📸 Capturar & Reconocer Texto / Serial</span>
+        <span><i class="ri-camera-line" aria-hidden="true"></i> Capturar & Reconocer Texto / Serial</span>
       </button>
       <div class="flex items-center justify-center gap-4 text-[11px] text-slate-400">
         <label class="flex items-center gap-1.5 cursor-pointer">
@@ -758,12 +758,12 @@
       window.currentScannedData = scanObj;
 
       let labelText = 'CÓDIGO DETECTADO';
-      if (scanObj.format === 'serial_number') labelText = '🏷️ SERIE (S/N) DETECTADA';
-      else if (scanObj.format === 'mac_address') labelText = '🌐 DIRECCIÓN MAC DETECTADA';
-      else if (scanObj.format === 'qr') labelText = '📱 CÓDIGO QR DETECTADO';
-      else if (scanObj.format === 'barcode') labelText = '⚡ CÓDIGO DE BARRAS';
-      else if (scanObj.format === 'dni') labelText = '🪪 DNI DETECTADO';
-      else if (scanObj.format === 'ocr') labelText = '🔍 TEXTO OCR';
+      if (scanObj.format === 'serial_number') labelText = ' SERIE (S/N) DETECTADA';
+      else if (scanObj.format === 'mac_address') labelText = ' DIRECCIÓN MAC DETECTADA';
+      else if (scanObj.format === 'qr') labelText = ' CÓDIGO QR DETECTADO';
+      else if (scanObj.format === 'barcode') labelText = ' CÓDIGO DE BARRAS';
+      else if (scanObj.format === 'dni') labelText = ' DNI DETECTADO';
+      else if (scanObj.format === 'ocr') labelText = ' TEXTO OCR';
 
       if (badgeEl) badgeEl.textContent = labelText;
 
@@ -830,7 +830,7 @@
         });
         const data = await res.json();
         if (data.success) {
-          showToast(`✅ ¡Enviado a tu PC: ${code}!`, 'success');
+          showToast(` ¡Enviado a tu PC: ${code}!`, 'success');
           haptic('success');
         } else {
           showToast(data.message || 'Error al enviar a PC', 'error');

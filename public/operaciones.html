@@ -2950,7 +2950,7 @@
               showGpsCriticalBanner(alarm);
               playGpsAlertSound();
             } else {
-              showToast(`⚠️ ${alarm.title}: ${alarm.crewName || alarm.imei}`);
+              showToast(` ${alarm.title}: ${alarm.crewName || alarm.imei}`);
             }
           }
         } catch {}
@@ -2969,7 +2969,7 @@
         try {
           const cmd = JSON.parse(ev.data);
           if (cmd) {
-            showToast(`✅ Respuesta GPS (${cmd.crewName || cmd.imei}): ${cmd.response || 'OK'}`);
+            showToast(` Respuesta GPS (${cmd.crewName || cmd.imei}): ${cmd.response || 'OK'}`);
             if (gpsConsoleActiveImei && cmd.imei === gpsConsoleActiveImei) {
               loadGpsConsoleHistory(gpsConsoleActiveImei);
             }
@@ -3235,7 +3235,7 @@
 
     async function sendGpsCommand(imei, action, extraPayload = {}) {
       if (action === 'relay_cut') {
-        const ok = confirm('⚠️ ¿Confirmas DETENER EL VEHÍCULO (corte de motor/combustible RELAY,1#) para IMEI ' + imei + '?');
+        const ok = confirm(' ¿Confirmas DETENER EL VEHÍCULO (corte de motor/combustible RELAY,1#) para IMEI ' + imei + '?');
         if (!ok) return;
       }
       if (action === 'reset') {
@@ -3255,9 +3255,9 @@
         }
         const rec = json.data;
         if (rec.status === 'queued_offline') {
-          showToast(`⏳ Unidad offline: "${rec.label}" encolado para su próxima conexión.`);
+          showToast(` Unidad offline: "${rec.label}" encolado para su próxima conexión.`);
         } else {
-          showToast(`📡 Enviado: ${rec.label} (${rec.command})`);
+          showToast(` Enviado: ${rec.label} (${rec.command})`);
         }
         loadGpsUnits();
         if (gpsConsoleActiveImei === imei) {

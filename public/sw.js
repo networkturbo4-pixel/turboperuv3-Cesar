@@ -1,5 +1,5 @@
 // TurboNetwork PWA - High Performance Service Worker
-const CACHE_NAME = 'turbonetwork-pwa-v21';
+const CACHE_NAME = 'turbonetwork-pwa-v23';
 
 const STATIC_SHELL = [
   '/',
@@ -121,7 +121,23 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // C. ASSETS ESTÁTICOS Y RECURSOS CDN (CSS, JS, Fonts, Img): Stale-While-Revalidate
+  // C. ASSETS DE CÓDIGO (.html, .css, .js): Network-First estricto para aplicar actualizaciones al primer intento
+  if (/\.(html|css|js)$/i.test(url.pathname)) {
+    event.respondWith(
+      fetch(req, { cache: 'no-cache' })
+        .then((networkResponse) => {
+          if (networkResponse && networkResponse.status === 200 && req.url.startsWith('http')) {
+            const clone = networkResponse.clone();
+            caches.open(CACHE_NAME).then((cache) => cache.put(req, clone)).catch(() => {});
+          }
+          return networkResponse;
+        })
+        .catch(() => caches.match(req))
+    );
+    return;
+  }
+
+  // D. OTROS ASSETS ESTÁTICOS (imágenes, fuentes, iconos): Stale-While-Revalidate
   event.respondWith(
     caches.match(req).then((cachedResponse) => {
       const fetchPromise = fetch(req)

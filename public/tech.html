@@ -169,7 +169,7 @@
 
       <!-- ALERTA DE DISPOSITIVO PENDIENTE / REVOCADO (DEVICE BINDING FASE 1) -->
       <div id="tech-device-alert" class="hidden rounded-2xl border border-amber-500/40 bg-amber-500/15 px-3.5 py-2.5 text-xs text-amber-900 dark:text-amber-200 flex items-start gap-2.5">
-        <span class="text-base leading-none mt-0.5">📱</span>
+        <span class="text-base leading-none mt-0.5"><i class="ri-smartphone-line" aria-hidden="true"></i></span>
         <div class="min-w-0 flex-1">
           <div id="tech-device-alert-title" class="font-bold">Dispositivo pendiente de aprobación</div>
           <p id="tech-device-alert-desc" class="text-[11px] opacity-90 mt-0.5">Este segundo celular requiere aprobación del administrador en Operaciones para reportar GPS.</p>
@@ -859,7 +859,7 @@
       if (!order) {
         box.innerHTML = `
           <div class="p-4 rounded-2xl bg-white dark:bg-[#111827] border border-slate-200/80 dark:border-white/10 text-center text-xs text-slate-400">
-            🎉 No tienes órdenes pendientes por ahora.
+             No tienes órdenes pendientes por ahora.
           </div>
         `;
         return;
@@ -1537,7 +1537,7 @@
           </div>
 
           <div class="flex items-center justify-between p-2 rounded-xl bg-cyan-500/10 border border-cyan-500/20 text-xs">
-            <span class="text-[11px] text-cyan-400 font-semibold">🔍 ¿Deseas escanear con OCR óptico?</span>
+            <span class="text-[11px] text-cyan-400 font-semibold"><i class="ri-search-line" aria-hidden="true"></i> ¿Deseas escanear con OCR óptico?</span>
             <a href="/scan" class="px-2.5 py-1 rounded-lg bg-cyan-500 text-slate-950 font-bold text-[11px] shadow-sm">
               Abrir Escáner OCR Móvil
             </a>
@@ -1739,11 +1739,11 @@
                   <div class="text-sm font-extrabold text-slate-900 dark:text-white">${inst.customerName} <span class="text-xs font-mono text-blue-500">(${inst.customerCiz})</span></div>
                   <div class="text-xs text-slate-500 dark:text-slate-400">${inst.address}</div>
                   <div class="text-[11px] font-mono text-slate-400 mt-1">Plan: ${inst.planName} • ${inst.napCode || 'NAP-01'} (${inst.napPort || 'P1'})</div>
-                  ${inst.notes ? `<div class="text-[11px] text-amber-500 mt-1">📌 ${inst.notes}</div>` : ''}
+                  ${inst.notes ? `<div class="text-[11px] text-amber-500 mt-1"><i class="ri-pushpin-line" aria-hidden="true"></i> ${inst.notes}</div>` : ''}
                 </div>
                 <div class="flex flex-wrap items-center gap-2 pt-2 border-t border-slate-200/60 dark:border-white/10">
-                  <a href="tel:${inst.customerPhone}" class="px-3 py-1.5 rounded-xl bg-slate-200/70 dark:bg-white/10 text-xs font-bold">📞 Llamar</a>
-                  <button type="button" onclick="openTechCoordsInMapbox(${Number(inst.lat || currentGps.lat)}, ${Number(inst.lng || currentGps.lng)}, '${String(inst.customerName || 'Cliente').replace(/'/g, "\\'")}')" class="px-3 py-1.5 rounded-xl bg-slate-200/70 dark:bg-white/10 text-xs font-bold">📍 Mapa GPS</button>
+                  <a href="tel:${inst.customerPhone}" class="px-3 py-1.5 rounded-xl bg-slate-200/70 dark:bg-white/10 text-xs font-bold"><i class="ri-phone-line" aria-hidden="true"></i> Llamar</a>
+                  <button type="button" onclick="openTechCoordsInMapbox(${Number(inst.lat || currentGps.lat)}, ${Number(inst.lng || currentGps.lng)}, '${String(inst.customerName || 'Cliente').replace(/'/g, "\\'")}')" class="px-3 py-1.5 rounded-xl bg-slate-200/70 dark:bg-white/10 text-xs font-bold"><i class="ri-map-pin-line" aria-hidden="true"></i> Mapa GPS</button>
                   ${!isDone ? `
                     <button onclick="completeInstallationOrder('${inst.id}')" class="ml-auto px-3.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-extrabold">
                       ✓ Finalizar Orden
@@ -1854,7 +1854,7 @@
               </div>
               ` : ''}
               <div class="flex items-center justify-between pt-1">
-                <button type="button" onclick="openTechCoordsInMapbox(${Number(c.lat || currentGps.lat)}, ${Number(c.lng || currentGps.lng)}, '${String(c.name || c.ciz || 'Cliente').replace(/'/g, "\\'")}')" class="px-3 py-1.5 rounded-xl bg-slate-200/70 dark:bg-white/10 text-xs font-bold">📍 Ubicación</button>
+                <button type="button" onclick="openTechCoordsInMapbox(${Number(c.lat || currentGps.lat)}, ${Number(c.lng || currentGps.lng)}, '${String(c.name || c.ciz || 'Cliente').replace(/'/g, "\\'")}')" class="px-3 py-1.5 rounded-xl bg-slate-200/70 dark:bg-white/10 text-xs font-bold"><i class="ri-map-pin-line" aria-hidden="true"></i> Ubicación</button>
                 <div class="flex items-center gap-2">
                   ${canDiag ? `<button onclick="showTechToast('Ping a ${c.ipAddress}: ${c.pingMs} (0% pérdida)')" class="px-3 py-1.5 rounded-xl bg-sky-500/15 text-sky-500 text-xs font-bold">Test Ping</button>` : ''}
                   ${canReactivate && !isOnline ? `<button onclick="reactivateCustomerFromField(${c.id})" class="px-3 py-1.5 rounded-xl bg-emerald-600 text-white text-xs font-bold">Reactivar</button>` : ''}

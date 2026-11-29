@@ -27,6 +27,68 @@ export interface PendingMediaAttachment {
 
 const convBotModeCache = new Map<number, 'bot' | 'human' | 'paused'>();
 
+let omnichannelCustomersCache: any[] = [];
+let omnichannelCustomersLoadedAt = 0;
+
+async function ensureOmnichannelCustomersLoaded(force = false): Promise<any[]> {
+  const now = Date.now();
+  if (!force && omnichannelCustomersCache.length > 0 && now - omnichannelCustomersLoadedAt < 30000) {
+    return omnichannelCustomersCache;
+  }
+  const winList = (window as any).currentCustomers;
+  if (!force && Array.isArray(winList) && winList.length > 0) {
+    omnichannelCustomersCache = winList;
+    omnichannelCustomersLoadedAt = now;
+    return omnichannelCustomersCache;
+  }
+  try {
+    const res = await fetch('/api/customers');
+    const data = await res.json();
+    if (data?.success && Array.isArray(data.data)) {
+      omnichannelCustomersCache = data.data;
+      omnichannelCustomersLoadedAt = now;
+    }
+  } catch {}
+  return omnichannelCustomersCache;
+}
+
+function normalizePhoneTail(raw: any): string {
+  const digits = String(raw || '').replace(/\D/g, '');
+  if (digits.length < 7) return '';
+  return digits.slice(-9);
+}
+
+function findRegisteredCustomerForConv(conv: any): any | null {
+  if (!conv) return null;
+  const winList = (window as any).currentCustomers;
+  const list: any[] = Array.isArray(winList) && winList.length > 0 ? winList : omnichannelCustomersCache;
+  if (!list || list.length === 0) {
+    ensureOmnichannelCustomersLoaded(false).catch(() => {});
+    return null;
+  }
+
+  const tails = [
+    normalizePhoneTail(conv.contact_phone),
+    normalizePhoneTail(conv.external_contact_id),
+    normalizePhoneTail(conv.contact_name),
+  ].filter(Boolean);
+
+  if (tails.length > 0) {
+    const byPhone = list.find((c) => {
+      const cTail = normalizePhoneTail(c.phone);
+      return cTail && tails.includes(cTail);
+    });
+    if (byPhone) return byPhone;
+  }
+
+  const convName = String(conv.contact_name || '').trim().toLowerCase();
+  if (convName.length >= 5) {
+    const byName = list.find((c) => String(c.fullName || '').trim().toLowerCase() === convName);
+    if (byName) return byName;
+  }
+  return null;
+}
+
 function applyBotComposerLock(mode: 'bot' | 'human' | 'paused'): void {
   const locked = mode === 'bot';
   const btn = document.getElementById('btn-toggle-conv-bot-mode') as HTMLButtonElement | null;
@@ -83,7 +145,7 @@ export interface OmnichannelSubState {
   messageLimit?: number;
   messageSearch?: { open: boolean; query: string };
   searchQuery: string;
-  sideDrawerTab: 'none' | 'notes' | 'tags';
+  sideDrawerTab: 'none' | 'notes' | 'tags' | 'customer';
   pendingAttachment: PendingMediaAttachment | null;
   replyingTo?: {
     id: number;
@@ -1277,6 +1339,19 @@ export function renderOmnichannelInboxModuleHtml(
                 </button>
                 <button
                   type="button"
+                  class="chat-header-action-btn ${sub.sideDrawerTab === 'customer' ? 'active' : ''}"
+                  id="btn-toggle-side-drawer-customer"
+                  title="Información del Cliente"
+                  aria-label="Información del cliente"
+                >
+                  ${svgIcon('user', 15)}
+                  <span class="chat-btn-label-desktop">${(() => {
+                    const matched = findRegisteredCustomerForConv(activeConv);
+                    return matched ? `Cliente (${matched.customerCode || 'REG'})` : 'Cliente';
+                  })()}</span>
+                </button>
+                <button
+                  type="button"
                   class="chat-header-action-btn ${sub.sideDrawerTab === 'notes' ? 'active' : ''}"
                   id="btn-toggle-side-drawer-notes"
                   title="Notas Aparte (${activeNotes.length})"
@@ -1289,7 +1364,34 @@ export function renderOmnichannelInboxModuleHtml(
               </div>
             </div>
 
-            <!-- Cuerpo dividido: Mensajes + Drawer Lateral (Notas Aparte / Etiquetas) -->
+            <!-- Banner resumen de Cliente Registrado (si coincide por teléfono/correo) -->
+            ${(() => {
+              const matched = findRegisteredCustomerForConv(activeConv);
+              if (!matched) return '';
+              const isSusp = matched.status === 'suspended';
+              const balNum = Number(matched.balance || 0);
+              const fmtMoney = (v: any) => (typeof (window as any).formatCurrency === 'function' ? (window as any).formatCurrency(v) : `S/ ${Number(v || 0).toFixed(2)}`);
+              return `
+                <div style="padding:0.45rem 0.9rem;border-bottom:1px solid var(--border-color);background:var(--bg-secondary);display:flex;align-items:center;justify-content:space-between;gap:0.65rem;flex-wrap:wrap;font-size:0.74rem;">
+                  <div style="display:flex;align-items:center;gap:0.55rem;flex-wrap:wrap;min-width:0;">
+                    <span style="padding:0.12rem 0.45rem;border-radius:999px;font-weight:700;font-size:0.68rem;background:${isSusp ? 'rgba(239,68,68,0.14)' : 'rgba(16,185,129,0.14)'};color:${isSusp ? '#ef4444' : '#10b981'};">
+                      ${isSusp ? 'Suspendido' : (matched.status === 'pending_installation' ? 'Pendiente' : 'Cliente Activo')}
+                    </span>
+                    <strong>${escapeHtml(matched.customerCode || 'CLI')}</strong>
+                    <span>· ${escapeHtml(matched.serviceName || matched.planName || 'Plan estándar')}</span>
+                    <span style="font-variant-numeric:tabular-nums;color:${balNum > 0 ? '#f59e0b' : 'var(--text-muted)'};font-weight:${balNum > 0 ? '700' : '500'};">· Saldo: ${fmtMoney(balNum)}</span>
+                    ${matched.napCode ? `<span style="color:var(--text-muted);">· NAP: ${escapeHtml(matched.napCode)}</span>` : ''}
+                    ${matched.assignedIp ? `<span style="color:var(--text-muted);font-variant-numeric:tabular-nums;">· IP: ${escapeHtml(matched.assignedIp)}</span>` : ''}
+                  </div>
+                  <div style="display:flex;align-items:center;gap:0.4rem;">
+                    <button type="button" class="btn btn-secondary btn-sm" id="btn-chat-banner-info" style="padding:0.18rem 0.55rem;font-size:0.7rem;">Ver info completa</button>
+                    <button type="button" class="btn btn-primary btn-sm" id="btn-chat-open-customer-360" data-customer-id="${matched.id}" style="padding:0.18rem 0.55rem;font-size:0.7rem;">Ficha 360°</button>
+                  </div>
+                </div>
+              `;
+            })()}
+
+            <!-- Cuerpo dividido: Mensajes + Drawer Lateral (Notas Aparte / Etiquetas / Cliente) -->
             <div class="chat-body-split">
               <div class="chat-main-column" id="chat-main-column">
                 <!-- Dropzone Overlay para Arrastrar y Soltar Archivos (Fotos, Videos, Audios, Docs) -->
@@ -1646,6 +1748,86 @@ export function renderOmnichannelInboxModuleHtml(
                   </div>
                 </aside>
               `
+                  : sub.sideDrawerTab === 'customer'
+                  ? (() => {
+                      const c = findRegisteredCustomerForConv(activeConv);
+                      const fmtMoney = (v: any) => (typeof (window as any).formatCurrency === 'function' ? (window as any).formatCurrency(v) : `S/ ${Number(v || 0).toFixed(2)}`);
+                      return `
+                <div class="chat-side-drawer-backdrop" id="chat-side-drawer-backdrop" title="Tocar para cerrar"></div>
+                <aside class="chat-side-drawer open" aria-label="Información del cliente registrado">
+                  <div class="chat-side-drawer-handle"></div>
+                  <div class="chat-side-drawer-header">
+                    <strong style="font-size:0.88rem;display:inline-flex;align-items:center;gap:0.4rem;">
+                      ${svgIcon('user', 15)}
+                      <span>Ficha del Cliente</span>
+                    </strong>
+                    <button type="button" class="btn btn-secondary btn-sm" id="btn-close-side-drawer" style="padding:0.25rem 0.5rem;" title="Cerrar">
+                      ${svgIcon('close', 13)}
+                    </button>
+                  </div>
+                  <div class="chat-side-drawer-body" style="gap:0.75rem;">
+                    ${
+                      c
+                        ? `
+                      <div style="padding:0.75rem;border-radius:10px;border:1px solid var(--border-color);background:var(--bg-secondary);display:flex;flex-direction:column;gap:0.35rem;">
+                        <div style="display:flex;align-items:center;justify-content:space-between;gap:0.4rem;">
+                          <strong style="font-size:0.9rem;">${escapeHtml(c.fullName)}</strong>
+                          <span style="font-size:0.68rem;font-weight:700;padding:0.12rem 0.45rem;border-radius:999px;background:${c.status === 'suspended' ? 'rgba(239,68,68,0.14)' : 'rgba(16,185,129,0.14)'};color:${c.status === 'suspended' ? '#ef4444' : '#10b981'};">
+                            ${c.status === 'suspended' ? 'Suspendido' : (c.status === 'pending_installation' ? 'Pendiente' : 'Activo')}
+                          </span>
+                        </div>
+                        <div style="font-size:0.74rem;color:var(--text-muted);font-variant-numeric:tabular-nums;">
+                          ${escapeHtml(c.customerCode || 'CLI')} · DNI/RUC: ${escapeHtml(c.identification || '--')}
+                        </div>
+                        <div style="font-size:0.74rem;color:var(--text-muted);">
+                          Tel: ${escapeHtml(c.phone || '--')}${c.email ? `<br>Correo: ${escapeHtml(c.email)}` : ''}
+                        </div>
+                      </div>
+
+                      <div style="display:grid;grid-template-columns:1fr 1fr;gap:0.5rem;">
+                        <div style="padding:0.6rem;border-radius:10px;border:1px solid var(--border-color);">
+                          <div style="font-size:0.68rem;color:var(--text-muted);">Saldo pendiente</div>
+                          <div style="font-size:0.88rem;font-weight:700;font-variant-numeric:tabular-nums;color:${Number(c.balance || 0) > 0 ? '#f59e0b' : 'var(--text-primary)'};">${fmtMoney(c.balance || 0)}</div>
+                        </div>
+                        <div style="padding:0.6rem;border-radius:10px;border:1px solid var(--border-color);">
+                          <div style="font-size:0.68rem;color:var(--text-muted);">Plan contratado</div>
+                          <div style="font-size:0.8rem;font-weight:700;">${escapeHtml(c.serviceName || c.planName || 'Estándar')}</div>
+                        </div>
+                      </div>
+
+                      <div style="padding:0.75rem;border-radius:10px;border:1px solid var(--border-color);font-size:0.75rem;display:flex;flex-direction:column;gap:0.4rem;">
+                        <div><span style="color:var(--text-muted);">Velocidad:</span> <strong>${escapeHtml(c.serviceSpeed || '--')}</strong></div>
+                        <div><span style="color:var(--text-muted);">Tarifa mensual:</span> <strong>${c.servicePrice ? fmtMoney(c.servicePrice) : '--'}</strong></div>
+                        <div><span style="color:var(--text-muted);">Día de corte:</span> <strong>Día ${c.billingDay || 1}</strong> · <span style="text-transform:capitalize;">${escapeHtml(c.invoiceType || 'Boleta')}</span></div>
+                        <div><span style="color:var(--text-muted);">IP asignada:</span> <strong style="font-variant-numeric:tabular-nums;">${escapeHtml(c.assignedIp || 'Dinámica')}</strong></div>
+                        <div><span style="color:var(--text-muted);">Caja NAP / Puerto:</span> <strong>${escapeHtml(c.napCode || 'Sin asignar')}</strong></div>
+                        ${c.equipmentSerial ? `<div><span style="color:var(--text-muted);">Equipo ONT/Router:</span> <strong>${escapeHtml(c.equipmentSerial)}</strong></div>` : ''}
+                        <div><span style="color:var(--text-muted);">Dirección:</span> <span>${escapeHtml(c.address || '--')}</span></div>
+                        ${c.notes ? `<div><span style="color:var(--text-muted);">Notas técnicas:</span> <span>${escapeHtml(c.notes)}</span></div>` : ''}
+                      </div>
+
+                      <div style="display:flex;flex-direction:column;gap:0.45rem;">
+                        <button type="button" class="btn btn-primary btn-sm" id="btn-drawer-open-customer-360" data-customer-id="${c.id}" style="width:100%;justify-content:center;">
+                          Abrir Ficha 360° Completa
+                        </button>
+                      </div>
+                    `
+                        : `
+                      <div style="padding:1.25rem 0.75rem;text-align:center;display:flex;flex-direction:column;align-items:center;gap:0.65rem;">
+                        <div style="font-size:0.84rem;font-weight:600;">Contacto no registrado en Clientes</div>
+                        <p style="font-size:0.74rem;color:var(--text-muted);line-height:1.45;margin:0;">
+                          Registra a este contacto para vincular su plan de internet, saldo, mapa FTTH y órdenes técnicas directamente en el chat.
+                        </p>
+                        <button type="button" class="btn btn-primary btn-sm" id="btn-chat-register-customer" style="margin-top:0.25rem;">
+                          Registrar como cliente
+                        </button>
+                      </div>
+                    `
+                    }
+                  </div>
+                </aside>
+              `;
+                    })()
                   : ''
               }
             </div>
@@ -4795,7 +4977,7 @@ export function bindOmnichannelInboxEvents(callbacks: {
     });
   });
 
-  // Abrir / Cerrar Drawer Lateral de Notas Aparte y Etiquetas
+  // Abrir / Cerrar Drawer Lateral de Notas Aparte, Etiquetas y Ficha del Cliente
   document.getElementById('btn-toggle-side-drawer-notes')?.addEventListener('click', () => {
     sub.sideDrawerTab = sub.sideDrawerTab === 'notes' ? 'none' : 'notes';
     rerender();
@@ -4804,6 +4986,38 @@ export function bindOmnichannelInboxEvents(callbacks: {
   document.getElementById('btn-toggle-side-drawer-tags')?.addEventListener('click', () => {
     sub.sideDrawerTab = sub.sideDrawerTab === 'tags' ? 'none' : 'tags';
     rerender();
+  });
+
+  document.getElementById('btn-toggle-side-drawer-customer')?.addEventListener('click', () => {
+    sub.sideDrawerTab = sub.sideDrawerTab === 'customer' ? 'none' : 'customer';
+    ensureOmnichannelCustomersLoaded(true).then(() => rerender());
+  });
+
+  document.getElementById('btn-chat-banner-info')?.addEventListener('click', () => {
+    sub.sideDrawerTab = 'customer';
+    rerender();
+  });
+
+  const open360Handler = (el: HTMLElement | null) => {
+    if (!el) return;
+    el.addEventListener('click', () => {
+      const cid = Number(el.dataset.customerId || 0);
+      if (cid && typeof (window as any).openCustomer360Drawer === 'function') {
+        (window as any).openCustomer360Drawer(cid);
+      }
+    });
+  };
+  open360Handler(document.getElementById('btn-chat-open-customer-360'));
+  open360Handler(document.getElementById('btn-drawer-open-customer-360'));
+
+  document.getElementById('btn-chat-register-customer')?.addEventListener('click', () => {
+    const active = sub.conversations.find((c) => c.id === sub.selectedConversationId);
+    if (typeof (window as any).openCreateCustomerModalWithPrefill === 'function') {
+      (window as any).openCreateCustomerModalWithPrefill({
+        fullName: active?.contact_name || '',
+        phone: active?.contact_phone || active?.external_contact_id || '',
+      });
+    }
   });
 
   document.getElementById('btn-close-side-drawer')?.addEventListener('click', () => {
