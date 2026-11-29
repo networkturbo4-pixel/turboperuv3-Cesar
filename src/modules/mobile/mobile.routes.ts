@@ -2,7 +2,21 @@ import { FastifyInstance } from "fastify";
 import { z } from "zod";
 import { resolveTenantId } from "../tenants/tenants.service";
 import { MobilePushService } from "./push.service";
-import { getGt06ServerStatus } from "./gt06-tracker.service";
+import {
+  acknowledgeAllGt06Alerts,
+  acknowledgeGt06Alert,
+  createGt06Geofence,
+  deleteGt06Geofence,
+  getFleetRules,
+  getGt06DailySummaries,
+  getGt06ServerStatus,
+  listGt06Alerts,
+  listGt06Commands,
+  listGt06Geofences,
+  saveFleetRules,
+  sendGt06Command,
+  updateVehicleMetrics,
+} from "./gt06-tracker.service";
 import {
   loadJsonArray,
   saveJsonArray,
@@ -284,6 +298,7 @@ export async function mobileRoutes(fastify: FastifyInstance) {
     writeEvent("snapshot", {
       locations: getLiveLocations(tenantId),
       devices: listMobileDevices(tenantId),
+      alerts: listGt06Alerts(tenantId, { limit: 60 }),
       ts: new Date().toISOString(),
     });
 
@@ -321,6 +336,301 @@ export async function mobileRoutes(fastify: FastifyInstance) {
       success: true,
       data: getGt06ServerStatus(tenantId),
     };
+  });
+
+  // 5e. Enviar comando remoto GT06 (0x80) a una unidad VL103M
+  fastify.post<{ Params: { imei: string } }>("/trackers/:imei/command", async (request, reply) => {
+    const user = request.authUser;
+    if (!user) {
+      return reply.status(401).send({ success: false, message: "Sesión requerida" });
+    }
+    const perms = new Set(user.permissions || []);
+    const canControl =
+      user.isSuperAdmin ||
+      user.roleId === 1 ||
+      perms.has("ops:crews_manage") ||
+      perms.has("ops:dispatch") ||
+      perms.has("system:config");
+    if (!canControl) {
+      return reply.status(403).send({
+        success: false,
+        message: "No tienes permiso para enviar comandos GPS vehiculares.",
+      });
+    }
+
+    const schema = z.object({
+      action: z.string().min(2).max(40),
+      customCommand: z.string().max(180).optional(),
+      phoneNumbers: z.array(z.string().max(24)).max(3).optional(),
+      speedLimitKmh: z.number().min(20).max(200).optional(),
+      reportMovingSec: z.number().min(5).max(3600).optional(),
+      reportStaticSec: z.number().min(30).max(7200).optional(),
+      recordDurationSec: z.number().min(10).max(300).optional(),
+      fatigueHours: z.number().min(1).max(12).optional(),
+      vibrationLevel: z.number().min(1).max(3).optional(),
+      queueIfOffline: z.boolean().default(true),
+    });
+
+    const parsed = schema.safeParse(request.body);
+    if (!parsed.success) {
+      return reply.status(400).send({
+        success: false,
+        message: "Parámetros de comando GPS inválidos.",
+      });
+    }
+
+    const tenantId = resolveTenantId(request);
+    try {
+      const record = sendGt06Command(
+        tenantId,
+        request.params.imei,
+        parsed.data,
+        user.name || "Operador",
+        parsed.data.queueIfOffline
+      );
+      return { success: true, data: record };
+    } catch (err: any) {
+      return reply.status(400).send({
+        success: false,
+        message: err?.message || "No se pudo enviar el comando GPS.",
+      });
+    }
+  });
+
+  // 5f. Historial de comandos GT06 y respuestas (0x21)
+  fastify.get("/trackers/commands", async (request, reply) => {
+    const user = request.authUser;
+    if (!user) {
+      return reply.status(401).send({ success: false, message: "Sesión requerida" });
+    }
+    const tenantId = resolveTenantId(request);
+    const query = (request.query || {}) as { imei?: string; limit?: string };
+    const limit = query.limit ? Number(query.limit) : 100;
+    return {
+      success: true,
+      data: listGt06Commands(tenantId, query.imei, Number.isFinite(limit) ? limit : 100),
+    };
+  });
+
+  // 5g. Alertas y alarmas GPS (0x16/0x26, geocercas, ralentí, velocidad, mantenimiento)
+  fastify.get("/trackers/alerts", async (request, reply) => {
+    const user = request.authUser;
+    if (!user) {
+      return reply.status(401).send({ success: false, message: "Sesión requerida" });
+    }
+    const tenantId = resolveTenantId(request);
+    const query = (request.query || {}) as {
+      imei?: string;
+      severity?: string;
+      unacknowledgedOnly?: string;
+      limit?: string;
+    };
+    return {
+      success: true,
+      data: listGt06Alerts(tenantId, {
+        imei: query.imei,
+        severity: query.severity,
+        unacknowledgedOnly: query.unacknowledgedOnly === "true",
+        limit: query.limit ? Number(query.limit) : 150,
+      }),
+    };
+  });
+
+  // 5h. Confirmar / atender una alerta GPS
+  fastify.post<{ Params: { id: string } }>("/trackers/alerts/:id/ack", async (request, reply) => {
+    const user = request.authUser;
+    if (!user) {
+      return reply.status(401).send({ success: false, message: "Sesión requerida" });
+    }
+    const tenantId = resolveTenantId(request);
+    const updated = acknowledgeGt06Alert(tenantId, request.params.id, user.name || "Operador");
+    if (!updated) {
+      return reply.status(404).send({ success: false, message: "Alerta no encontrada" });
+    }
+    return { success: true, data: updated };
+  });
+
+  // 5i. Confirmar todas las alertas GPS pendientes
+  fastify.post("/trackers/alerts/ack-all", async (request, reply) => {
+    const user = request.authUser;
+    if (!user) {
+      return reply.status(401).send({ success: false, message: "Sesión requerida" });
+    }
+    const tenantId = resolveTenantId(request);
+    const count = acknowledgeAllGt06Alerts(tenantId, user.name || "Operador");
+    return { success: true, acknowledgedCount: count };
+  });
+
+  // 5j. Geocercas de flota (CRUD)
+  fastify.get("/trackers/geofences", async (request, reply) => {
+    const user = request.authUser;
+    if (!user) {
+      return reply.status(401).send({ success: false, message: "Sesión requerida" });
+    }
+    const tenantId = resolveTenantId(request);
+    return { success: true, data: listGt06Geofences(tenantId) };
+  });
+
+  fastify.post("/trackers/geofences", async (request, reply) => {
+    const user = request.authUser;
+    if (!user) {
+      return reply.status(401).send({ success: false, message: "Sesión requerida" });
+    }
+    const schema = z.object({
+      name: z.string().min(2).max(80),
+      type: z.enum(["base", "almacen", "cobertura", "cliente", "restringida"]).default("base"),
+      latitude: z.number().min(-90).max(90),
+      longitude: z.number().min(-180).max(180),
+      radiusMeters: z.number().min(30).max(50000),
+      alertOnEnter: z.boolean().default(true),
+      alertOnExit: z.boolean().default(true),
+      active: z.boolean().default(true),
+    });
+    const parsed = schema.safeParse(request.body);
+    if (!parsed.success) {
+      return reply.status(400).send({ success: false, message: "Datos de geocerca inválidos." });
+    }
+    const tenantId = resolveTenantId(request);
+    const created = createGt06Geofence(tenantId, {
+      ...parsed.data,
+      createdBy: user.name || "Operador",
+    });
+    return { success: true, data: created };
+  });
+
+  fastify.delete<{ Params: { id: string } }>("/trackers/geofences/:id", async (request, reply) => {
+    const user = request.authUser;
+    if (!user) {
+      return reply.status(401).send({ success: false, message: "Sesión requerida" });
+    }
+    const tenantId = resolveTenantId(request);
+    const removed = deleteGt06Geofence(tenantId, request.params.id);
+    if (!removed) {
+      return reply.status(404).send({ success: false, message: "Geocerca no encontrada" });
+    }
+    return { success: true, removed: true };
+  });
+
+  // 5k. Reglas automáticas de flota (velocidad, ralentí, horario laboral, voltaje, mantenimiento)
+  fastify.get("/trackers/rules", async (request, reply) => {
+    const user = request.authUser;
+    if (!user) {
+      return reply.status(401).send({ success: false, message: "Sesión requerida" });
+    }
+    const tenantId = resolveTenantId(request);
+    return { success: true, data: getFleetRules(tenantId) };
+  });
+
+  fastify.put("/trackers/rules", async (request, reply) => {
+    const user = request.authUser;
+    if (!user) {
+      return reply.status(401).send({ success: false, message: "Sesión requerida" });
+    }
+    const schema = z.object({
+      maxSpeedKmh: z.number().min(20).max(200).optional(),
+      maxIdleMinutes: z.number().min(1).max(240).optional(),
+      workHoursEnabled: z.boolean().optional(),
+      workHoursStart: z.string().regex(/^\d{2}:\d{2}$/).optional(),
+      workHoursEnd: z.string().regex(/^\d{2}:\d{2}$/).optional(),
+      lowVoltageThresholdV: z.number().min(5).max(80).optional(),
+      maintenanceIntervalKm: z.number().min(500).max(50000).optional(),
+      enableSoundAlerts: z.boolean().optional(),
+    });
+    const parsed = schema.safeParse(request.body);
+    if (!parsed.success) {
+      return reply.status(400).send({ success: false, message: "Reglas de flota inválidas." });
+    }
+    const tenantId = resolveTenantId(request);
+    const saved = saveFleetRules(tenantId, parsed.data, user.name || "Operador");
+    return { success: true, data: saved };
+  });
+
+  // 5l. Calibrar odómetro y próximo mantenimiento preventivo de un vehículo
+  fastify.post<{ Params: { imei: string } }>("/trackers/:imei/odometer", async (request, reply) => {
+    const user = request.authUser;
+    if (!user) {
+      return reply.status(401).send({ success: false, message: "Sesión requerida" });
+    }
+    const schema = z.object({
+      odometerKm: z.number().min(0).max(2000000),
+      nextMaintenanceKm: z.number().min(0).max(2000000).optional(),
+    });
+    const parsed = schema.safeParse(request.body);
+    if (!parsed.success) {
+      return reply.status(400).send({ success: false, message: "Valores de odómetro inválidos." });
+    }
+    const tenantId = resolveTenantId(request);
+    const rules = getFleetRules(tenantId);
+    const nextMaint =
+      parsed.data.nextMaintenanceKm ??
+      Math.round(parsed.data.odometerKm + (rules.maintenanceIntervalKm || 5000));
+    const updated = updateVehicleMetrics(tenantId, request.params.imei, {
+      odometerKm: parsed.data.odometerKm,
+      lastMaintenanceKm: parsed.data.odometerKm,
+      nextMaintenanceKm: nextMaint,
+    });
+    return { success: true, data: updated };
+  });
+
+  // 5m. Resumen diario de conducción y recorridos por unidad
+  fastify.get("/trackers/summary", async (request, reply) => {
+    const user = request.authUser;
+    if (!user) {
+      return reply.status(401).send({ success: false, message: "Sesión requerida" });
+    }
+    const tenantId = resolveTenantId(request);
+    const query = (request.query || {}) as { date?: string; imei?: string };
+    return {
+      success: true,
+      data: getGt06DailySummaries(tenantId, query.date, query.imei),
+    };
+  });
+
+  // 5n. Guardar número SIM del GPS y número autorizado de escucha remota (SOS/Monitor)
+  fastify.post<{ Params: { imei: string } }>("/trackers/:imei/voice-config", async (request, reply) => {
+    const user = request.authUser;
+    if (!user) {
+      return reply.status(401).send({ success: false, message: "Sesión requerida" });
+    }
+    const schema = z.object({
+      simPhone: z.string().max(24).optional(),
+      monitorPhone: z.string().max(24).optional(),
+      authorizeOnTracker: z.boolean().default(false),
+    });
+    const parsed = schema.safeParse(request.body);
+    if (!parsed.success) {
+      return reply.status(400).send({ success: false, message: "Números telefónicos inválidos." });
+    }
+
+    const tenantId = resolveTenantId(request);
+    const cleanSim = parsed.data.simPhone
+      ? parsed.data.simPhone.replace(/[^\d+]/g, "").trim()
+      : undefined;
+    const cleanMonitor = parsed.data.monitorPhone
+      ? parsed.data.monitorPhone.replace(/[^\d+]/g, "").trim()
+      : undefined;
+
+    const updated = updateVehicleMetrics(tenantId, request.params.imei, {
+      ...(cleanSim !== undefined ? { simPhone: cleanSim } : {}),
+      ...(cleanMonitor !== undefined ? { monitorPhone: cleanMonitor } : {}),
+    });
+
+    let authCommand: unknown = null;
+    if (parsed.data.authorizeOnTracker && cleanMonitor) {
+      try {
+        authCommand = sendGt06Command(
+          tenantId,
+          request.params.imei,
+          { action: "set_sos", phoneNumbers: [cleanMonitor] },
+          user.name || "Operador",
+          true
+        );
+      } catch {
+        // ignore if command fails, config is still saved
+      }
+    }
+
+    return { success: true, data: updated, authCommand };
   });
 
   // 6. Registrar detección de dispositivo cercano / Beacon BLE (almacén, vehículo, oficina)
