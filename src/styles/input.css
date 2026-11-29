@@ -461,11 +461,20 @@
   .fixed[id^="modal-"] > .pro-card,
   .fixed[id$="-modal"] > .pro-card,
   .fixed[role="dialog"] > .pro-card {
-    width: min(90vw, 90vh) !important;
-    max-width: min(90vw, 90vh) !important;
+    max-width: min(94vw, 1160px) !important;
     max-height: 90dvh !important;
     overflow-y: auto;
     overscroll-behavior: contain;
+  }
+
+  /* Modales widescreen (ej. Registrar Nuevo Producto) aprovechan el ancho real de escritorio */
+  #inventory-product-modal > .pro-card,
+  .fixed[id*="modal"] > .pro-card.max-w-5xl,
+  .fixed[id*="modal"] > .pro-card.max-w-6xl,
+  .fixed[id*="modal"] > .pro-card.xl\:max-w-6xl {
+    width: min(94vw, 1140px) !important;
+    max-width: min(94vw, 1140px) !important;
+    overflow: hidden !important;
   }
 }
 
