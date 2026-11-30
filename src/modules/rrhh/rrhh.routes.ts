@@ -139,6 +139,7 @@ import {
   computeTaxAndPensionCuadre,
   computeAccountingSeat,
   generatePlameTramas,
+  buildAttendanceExportData,
   saveMonthlyPayrollItem,
   saveMonthlyPayrollToDisk,
   getMonthlyPayrollForTenant,
@@ -2865,6 +2866,87 @@ export const rrhhRoutes: FastifyPluginAsync = async (fastify) => {
       success: true,
       count: enrichedList.length,
       data: enrichedList,
+      tenantId: activeTenant,
+    });
+  });
+
+  fastify.get("/rrhh/attendance/export-data", async (request, reply) => {
+    reply.header("Cache-Control", "no-store, no-cache, must-revalidate, proxy-revalidate");
+    const { startDate, endDate, employeeId, tenantId, modality } = request.query as {
+      startDate?: string;
+      endDate?: string;
+      employeeId?: string;
+      tenantId?: string;
+      modality?: string;
+    };
+
+    const { peruDate } = getPeruDateTime();
+    const resolvedEnd = endDate && /^\d{4}-\d{2}-\d{2}$/.test(endDate) ? endDate : peruDate;
+    const resolvedStart =
+      startDate && /^\d{4}-\d{2}-\d{2}$/.test(startDate)
+        ? startDate
+        : `${resolvedEnd.slice(0, 7)}-01`;
+
+    if (resolvedStart > resolvedEnd) {
+      return reply.status(400).send({
+        success: false,
+        message: "La fecha de inicio no puede ser mayor que la fecha de fin.",
+      });
+    }
+
+    const activeTenant = (tenantId || resolveTenantId(request)).toLowerCase();
+    employeesStore = loadEmployeesFromDisk();
+    attendanceStore = loadAttendanceFromDisk();
+
+    let scopedEmployees = employeesStore.filter((e) => {
+      if (e.status && e.status !== "active") return false;
+      if (activeTenant === "all") return true;
+      if (activeTenant === "shared") return (e as any).isShared === true;
+      return employeeBelongsToTenant(e, activeTenant);
+    });
+
+    if (employeeId) {
+      const eId = parseInt(employeeId, 10);
+      const resolvedEmp = resolveEmployeeOrUser(eId);
+      const empNameLower = (resolvedEmp?.name || "").trim().toLowerCase();
+      scopedEmployees = scopedEmployees.filter(
+        (e) =>
+          Number(e.id) === eId ||
+          (empNameLower && String(e.name || "").trim().toLowerCase() === empNameLower)
+      );
+      if (scopedEmployees.length === 0 && resolvedEmp) {
+        scopedEmployees = [resolvedEmp as any];
+      }
+    }
+
+    const leaves = loadLeavesFromDisk().filter((l: any) => {
+      if (activeTenant === "all" || activeTenant === "shared") return true;
+      return String(l.tenantId || activeTenant).toLowerCase() === activeTenant;
+    });
+    const incidents = loadIncidentsFromDisk().filter((inc: any) => {
+      if (activeTenant === "all" || activeTenant === "shared") return true;
+      return String(inc.tenantId || activeTenant).toLowerCase() === activeTenant;
+    });
+
+    const enrichedEmployees = scopedEmployees.map((e) => enrichEmployeeExpediente(e, leaves, peruDate));
+
+    const reports = buildAttendanceExportData({
+      startDate: resolvedStart,
+      endDate: resolvedEnd,
+      peruToday: peruDate,
+      employees: enrichedEmployees,
+      attendances: attendanceStore,
+      leaves,
+      incidents,
+      modality,
+    });
+
+    return reply.send({
+      success: true,
+      startDate: resolvedStart,
+      endDate: resolvedEnd,
+      count: reports.length,
+      data: reports,
       tenantId: activeTenant,
     });
   });

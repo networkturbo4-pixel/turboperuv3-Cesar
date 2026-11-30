@@ -995,3 +995,437 @@ export function generatePlameTramas(targetPeriod: string, items: any[]) {
 
   return { jor, snl, rem };
 }
+
+export interface AttendanceExportDailyRow {
+  date: string;
+  dayName: string;
+  statusCode: "on_time" | "late" | "very_late_blocked" | "unlocked" | "absent" | "leave_paid" | "leave_unpaid" | "rest" | "future";
+  statusLabel: string;
+  modality: string;
+  checkInTime: string;
+  biometricCheckInTime: string;
+  webCheckInTime: string;
+  lunchStart: string;
+  lunchEndTime: string;
+  checkOut: string;
+  minutesLate: number;
+  lateWaived: boolean;
+  overtimeMinutes: number;
+  dayDiscount: number;
+  notes: string;
+}
+
+export interface AttendanceExportEmployeeReport {
+  employee: {
+    id: number;
+    name: string;
+    dni: string;
+    role: string;
+    department: string;
+    workSchedule: string;
+    expectedCheckInTime: string;
+    expectedCheckOutTime: string;
+    baseSalary: number;
+    currency: string;
+    dailyRate: number;
+    hourlyRate: number;
+    minuteRate: number;
+  };
+  summary: {
+    totalDays: number;
+    daysWorked: number;
+    daysOnTime: number;
+    daysLate: number;
+    totalMinutesLate: number;
+    daysAbsent: number;
+    paidLeaveDays: number;
+    unpaidLeaveDays: number;
+    restDays: number;
+    overtimeHours: number;
+    tardinessDeduction: number;
+    absenceDeduction: number;
+    unpaidLeaveDeduction: number;
+    incidentsDeduction: number;
+    totalDiscounts: number;
+    overtimePay: number;
+    bonusesTotal: number;
+  };
+  dailyRows: AttendanceExportDailyRow[];
+  incidents: Array<{
+    date: string;
+    period: string;
+    type: string;
+    typeLabel: string;
+    title: string;
+    description: string;
+    amount: number;
+  }>;
+}
+
+const SPANISH_WEEKDAYS = ["Domingo", "Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado"];
+
+const MODALITY_LABELS: Record<string, string> = {
+  fingerprint: "Huella Dactilar",
+  geolocation: "Web GPS",
+  manual_auth: "Autorización Manual",
+};
+
+const LEAVE_TYPE_LABELS: Record<string, string> = {
+  vacation: "Vacaciones",
+  medical: "Descanso Médico",
+  personal_paid: "Permiso con Goce",
+  personal_unpaid: "Permiso sin Goce",
+  unpaid_leave: "Licencia sin Goce",
+  maternity: "Maternidad / Paternidad",
+};
+
+const INCIDENT_TYPE_LABELS: Record<string, string> = {
+  material_damage: "Daño de Material",
+  garment_epp: "Descuento EPP / Prenda",
+  salary_advance: "Adelanto de Sueldo",
+  advance: "Adelanto de Sueldo",
+  other_deduction: "Otro Descuento",
+  bonus: "Bono / Incentivo",
+};
+
+function enumerateIsoDates(startDate: string, endDate: string): string[] {
+  const start = new Date(`${startDate}T12:00:00Z`);
+  const end = new Date(`${endDate}T12:00:00Z`);
+  if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime()) || start > end) {
+    return [];
+  }
+  const dates: string[] = [];
+  const cursor = new Date(start);
+  while (cursor <= end && dates.length < 366) {
+    dates.push(cursor.toISOString().slice(0, 10));
+    cursor.setUTCDate(cursor.getUTCDate() + 1);
+  }
+  return dates;
+}
+
+function getAttendanceOvertimeMinutes(a: any): number {
+  if (typeof a.overtimeMinutes === "number" && a.overtimeMinutes > 0) {
+    return a.overtimeMinutes;
+  }
+  if (a.overtimeUnlocked && a.overtimeStartedAt && a.checkOut) {
+    const [sh, sm] = String(a.overtimeStartedAt).split(":").map(Number);
+    const [eh, em] = String(a.checkOut).split(":").map(Number);
+    if (!Number.isNaN(sh) && !Number.isNaN(eh)) {
+      const diff = eh * 60 + (em || 0) - (sh * 60 + (sm || 0));
+      if (diff > 0) return diff;
+    }
+  }
+  return 0;
+}
+
+export function buildAttendanceExportData(params: {
+  startDate: string;
+  endDate: string;
+  peruToday: string;
+  employees: any[];
+  attendances: any[];
+  leaves: LeaveRequest[];
+  incidents: PayrollIncident[];
+  modality?: string;
+}): AttendanceExportEmployeeReport[] {
+  const { startDate, endDate, peruToday, employees, attendances, leaves, incidents, modality } = params;
+  const dateList = enumerateIsoDates(startDate, endDate);
+  const periodsInRange = new Set(dateList.map((d) => d.slice(0, 7)));
+
+  return employees.map((emp) => {
+    const baseSalary = parseFloat(emp.salary) || 2500;
+    const currency = emp.currency || "S/";
+    const dailyRate = baseSalary / 30;
+    const hourlyRate = dailyRate / 8;
+    const minuteRate = hourlyRate / 60;
+    const empNameLower = String(emp.name || "").trim().toLowerCase();
+
+    const empAttendances = attendances.filter((a) => {
+      const matchesEmp =
+        Number(a.employeeId) === Number(emp.id) ||
+        (empNameLower && String(a.employeeName || "").trim().toLowerCase() === empNameLower);
+      if (!matchesEmp || typeof a.date !== "string") return false;
+      if (a.date < startDate || a.date > endDate) return false;
+      if (a.manualApprovalStatus === "rejected") return false;
+      if (modality && modality !== "all") {
+        if (modality === "fingerprint") {
+          return a.modality === "fingerprint" || Boolean(a.biometricCheckInTime) || Boolean(a.biometricVerified);
+        }
+        if (modality === "geolocation") {
+          return (!a.modality || a.modality === "geolocation") || Boolean(a.webCheckInTime) || Boolean(a.gpsVerified);
+        }
+        return (a.modality || "geolocation") === modality;
+      }
+      return true;
+    });
+
+    const empLeaves = leaves.filter(
+      (l) =>
+        Number(l.employeeId) === Number(emp.id) &&
+        l.status === "approved" &&
+        l.endDate >= startDate &&
+        l.startDate <= endDate
+    );
+
+    const empIncidents = incidents
+      .filter((i) => {
+        if (Number(i.employeeId) !== Number(emp.id) || i.status !== "active") return false;
+        if (i.date && i.date >= startDate && i.date <= endDate) return true;
+        return !i.date && Boolean(i.period && periodsInRange.has(i.period));
+      })
+      .map((i) => ({
+        date: i.date || `${i.period}-01`,
+        period: i.period,
+        type: i.type,
+        typeLabel: INCIDENT_TYPE_LABELS[i.type] || i.type,
+        title: i.title,
+        description: i.description || i.title,
+        amount: +(Number(i.amount) || 0).toFixed(2),
+      }));
+
+    let daysWorked = 0;
+    let daysOnTime = 0;
+    let daysLate = 0;
+    let totalMinutesLate = 0;
+    let daysAbsent = 0;
+    let paidLeaveDays = 0;
+    let unpaidLeaveDays = 0;
+    let restDays = 0;
+    let totalOvertimeMinutes = 0;
+    let tardinessDeduction = 0;
+    let absenceDeduction = 0;
+    let unpaidLeaveDeduction = 0;
+
+    const dailyRows: AttendanceExportDailyRow[] = dateList.map((d) => {
+      const weekday = new Date(`${d}T12:00:00Z`).getUTCDay();
+      const dayName = SPANISH_WEEKDAYS[weekday] || "";
+      const att = empAttendances.find((a) => a.date === d);
+
+      if (att) {
+        daysWorked += 1;
+        const minsLate = Number(att.minutesLate) || 0;
+        const lateWaived = Boolean(att.lateWaived);
+        const isLateStatus = att.status === "late" || att.status === "very_late_blocked" || att.status === "unlocked";
+        const otMins = getAttendanceOvertimeMinutes(att);
+        totalOvertimeMinutes += otMins;
+
+        let dayDiscount = 0;
+        let statusCode: AttendanceExportDailyRow["statusCode"] = "on_time";
+        let statusLabel = "Puntual";
+
+        if (isLateStatus && minsLate > 0) {
+          daysLate += 1;
+          if (!lateWaived) {
+            totalMinutesLate += minsLate;
+            dayDiscount = +(minsLate * minuteRate).toFixed(2);
+            tardinessDeduction = +(tardinessDeduction + dayDiscount).toFixed(2);
+          }
+          statusCode = att.status === "very_late_blocked" ? "very_late_blocked" : att.status === "unlocked" ? "unlocked" : "late";
+          statusLabel = lateWaived
+            ? `Tardanza Exonerada (${minsLate} min)`
+            : att.status === "very_late_blocked"
+              ? `Bloqueado (+${minsLate} min)`
+              : `Tardanza (+${minsLate} min)`;
+        } else if (att.status === "unlocked") {
+          statusCode = "unlocked";
+          statusLabel = "Desbloqueado TOTP";
+          daysOnTime += 1;
+        } else {
+          daysOnTime += 1;
+        }
+
+        const modKey = att.modality || "geolocation";
+        return {
+          date: d,
+          dayName,
+          statusCode,
+          statusLabel,
+          modality: MODALITY_LABELS[modKey] || modKey,
+          checkInTime: att.checkInTime || "--:--",
+          biometricCheckInTime: att.biometricCheckInTime || "—",
+          webCheckInTime: att.webCheckInTime || "—",
+          lunchStart: att.lunchStart || "—",
+          lunchEndTime: att.lunchEndTime || "—",
+          checkOut: att.checkOut || "--:--",
+          minutesLate: minsLate,
+          lateWaived,
+          overtimeMinutes: otMins,
+          dayDiscount,
+          notes: att.notes || att.manualReason || "",
+        };
+      }
+
+      const leave = empLeaves.find((l) => l.startDate <= d && d <= l.endDate);
+      if (leave) {
+        const isUnpaid = leave.type === "personal_unpaid" || (leave.type as string) === "unpaid_leave";
+        const leaveLabel = LEAVE_TYPE_LABELS[leave.type] || "Permiso";
+        if (isUnpaid) {
+          unpaidLeaveDays += 1;
+          const dayDisc = +dailyRate.toFixed(2);
+          unpaidLeaveDeduction = +(unpaidLeaveDeduction + dayDisc).toFixed(2);
+          return {
+            date: d,
+            dayName,
+            statusCode: "leave_unpaid",
+            statusLabel: `${leaveLabel} (Sin Goce)`,
+            modality: "—",
+            checkInTime: "—",
+            biometricCheckInTime: "—",
+            webCheckInTime: "—",
+            lunchStart: "—",
+            lunchEndTime: "—",
+            checkOut: "—",
+            minutesLate: 0,
+            lateWaived: false,
+            overtimeMinutes: 0,
+            dayDiscount: dayDisc,
+            notes: leave.reason || "",
+          };
+        }
+        paidLeaveDays += 1;
+        return {
+          date: d,
+          dayName,
+          statusCode: "leave_paid",
+          statusLabel: `${leaveLabel} (Con Goce)`,
+          modality: "—",
+          checkInTime: "—",
+          biometricCheckInTime: "—",
+          webCheckInTime: "—",
+          lunchStart: "—",
+          lunchEndTime: "—",
+          checkOut: "—",
+          minutesLate: 0,
+          lateWaived: false,
+          overtimeMinutes: 0,
+          dayDiscount: 0,
+          notes: leave.reason || "",
+        };
+      }
+
+      if (weekday === 0) {
+        restDays += 1;
+        return {
+          date: d,
+          dayName,
+          statusCode: "rest",
+          statusLabel: "Descanso Semanal",
+          modality: "—",
+          checkInTime: "—",
+          biometricCheckInTime: "—",
+          webCheckInTime: "—",
+          lunchStart: "—",
+          lunchEndTime: "—",
+          checkOut: "—",
+          minutesLate: 0,
+          lateWaived: false,
+          overtimeMinutes: 0,
+          dayDiscount: 0,
+          notes: "",
+        };
+      }
+
+      if (d > peruToday) {
+        return {
+          date: d,
+          dayName,
+          statusCode: "future",
+          statusLabel: "Pendiente",
+          modality: "—",
+          checkInTime: "—",
+          biometricCheckInTime: "—",
+          webCheckInTime: "—",
+          lunchStart: "—",
+          lunchEndTime: "—",
+          checkOut: "—",
+          minutesLate: 0,
+          lateWaived: false,
+          overtimeMinutes: 0,
+          dayDiscount: 0,
+          notes: "",
+        };
+      }
+
+      daysAbsent += 1;
+      const dayDisc = +dailyRate.toFixed(2);
+      absenceDeduction = +(absenceDeduction + dayDisc).toFixed(2);
+      return {
+        date: d,
+        dayName,
+        statusCode: "absent",
+        statusLabel: "Falta Injustificada",
+        modality: "—",
+        checkInTime: "—",
+        biometricCheckInTime: "—",
+        webCheckInTime: "—",
+        lunchStart: "—",
+        lunchEndTime: "—",
+        checkOut: "—",
+        minutesLate: 0,
+        lateWaived: false,
+        overtimeMinutes: 0,
+        dayDiscount: dayDisc,
+        notes: "Sin marcación ni permiso aprobado",
+      };
+    });
+
+    const incidentsDeduction = +empIncidents
+      .filter((i) => i.type !== "bonus")
+      .reduce((sum, i) => sum + i.amount, 0)
+      .toFixed(2);
+
+    const bonusesTotal = +empIncidents
+      .filter((i) => i.type === "bonus")
+      .reduce((sum, i) => sum + i.amount, 0)
+      .toFixed(2);
+
+    const totalDiscounts = +(
+      tardinessDeduction +
+      absenceDeduction +
+      unpaidLeaveDeduction +
+      incidentsDeduction
+    ).toFixed(2);
+
+    const overtimeHours = +(totalOvertimeMinutes / 60).toFixed(2);
+    const overtimePay = +((totalOvertimeMinutes / 60) * hourlyRate * 1.25).toFixed(2);
+
+    return {
+      employee: {
+        id: Number(emp.id),
+        name: emp.name || `Colaborador #${emp.id}`,
+        dni: emp.dni || "—",
+        role: emp.role || emp.position || "Colaborador",
+        department: emp.department || "General",
+        workSchedule: emp.workSchedule || `${emp.expectedCheckInTime || "08:00"} - ${emp.expectedCheckOutTime || "17:00"}`,
+        expectedCheckInTime: emp.expectedCheckInTime || "08:00",
+        expectedCheckOutTime: emp.expectedCheckOutTime || "17:00",
+        baseSalary: +baseSalary.toFixed(2),
+        currency,
+        dailyRate: +dailyRate.toFixed(2),
+        hourlyRate: +hourlyRate.toFixed(2),
+        minuteRate: +minuteRate.toFixed(4),
+      },
+      summary: {
+        totalDays: dateList.length,
+        daysWorked,
+        daysOnTime,
+        daysLate,
+        totalMinutesLate,
+        daysAbsent,
+        paidLeaveDays,
+        unpaidLeaveDays,
+        restDays,
+        overtimeHours,
+        tardinessDeduction,
+        absenceDeduction,
+        unpaidLeaveDeduction,
+        incidentsDeduction,
+        totalDiscounts,
+        overtimePay,
+        bonusesTotal,
+      },
+      dailyRows,
+      incidents: empIncidents,
+    };
+  });
+}
