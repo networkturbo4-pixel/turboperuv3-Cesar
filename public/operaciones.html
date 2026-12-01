@@ -3016,6 +3016,51 @@
       `).join('');
     }
 
+    function getTrackerSyntheticUserId(imei) {
+      const digits = String(imei || '').replace(/\D/g, '');
+      const suffix = parseInt(digits.slice(-6) || '1', 10);
+      return -(1000000 + (Number.isFinite(suffix) ? suffix : 1));
+    }
+
+    function syncTrackerMarkersFromFleetStatus(st) {
+      const list = Array.isArray(st?.trackers) ? st.trackers : [];
+      list.forEach((t) => {
+        const lat = Number(t.lastLat);
+        const lng = Number(t.lastLng);
+        if (!Number.isFinite(lat) || !Number.isFinite(lng)) return;
+        if (Math.abs(lat) < 0.001 && Math.abs(lng) < 0.001) return;
+        const uid = getTrackerSyntheticUserId(t.imei);
+        const existing = liveTelemetryMap.get(uid);
+        const trackerTs = t.lastSeenAt ? new Date(t.lastSeenAt).getTime() : 0;
+        const existingTs = existing?.updatedAt ? new Date(existing.updatedAt).getTime() : 0;
+        if (existing && existingTs > trackerTs) return;
+        const displayName = t.crewName
+          ? (t.vehiclePlate ? `${t.crewName} (${t.vehiclePlate})` : t.crewName)
+          : `VL103M ${String(t.imei || '').slice(-6)}`;
+        upsertLiveGpsMarker({
+          userId: uid,
+          userName: displayName,
+          roleName: t.crewName ? 'GPS Vehicular VL103M' : 'GPS Vehicular VL103M (Sin asignar)',
+          deviceId: `imei:${t.imei}`,
+          deviceStatus: 'authorized',
+          crewId: t.crewId,
+          crewName: t.crewName || 'VL103M sin asignar',
+          vehicleName: t.vehicleName,
+          vehiclePlate: t.vehiclePlate,
+          vehicleType: t.vehicleType || 'auto',
+          trackerImei: t.imei,
+          latitude: lat,
+          longitude: lng,
+          speed: Number.isFinite(Number(t.lastSpeedKmh)) ? Number(t.lastSpeedKmh) / 3.6 : 0,
+          heading: 0,
+          batteryLevel: t.batteryLevel,
+          isMoving: Number(t.lastSpeedKmh || 0) >= 3,
+          source: 'gt06_vl103m',
+          updatedAt: t.lastSeenAt || new Date().toISOString(),
+        });
+      });
+    }
+
     async function refreshLiveTrackersStatus() {
       const container = document.getElementById('crews-gt06-list');
       if (!container) return;
@@ -3025,6 +3070,7 @@
         const json = await res.json();
         gpsFleetStatus = json.data || {};
         renderCrewsGt06List();
+        syncTrackerMarkersFromFleetStatus(gpsFleetStatus);
       } catch {}
     }
 
@@ -3255,6 +3301,7 @@
         const json = await res.json();
         gpsFleetStatus = json.data || {};
         renderGpsUnits();
+        syncTrackerMarkersFromFleetStatus(gpsFleetStatus);
       } catch {}
     }
 
@@ -3343,9 +3390,15 @@
                   IMEI: ${escapeHtml(t.imei)} · Sat: ${t.satellites ?? '—'} · GSM: ${t.gsmSignal ?? '—'}/4
                 </div>
               </div>
-              <button onclick="openGpsConsoleModal('${escapeHtml(t.imei)}')" class="px-2.5 py-1 rounded-lg ops-btn-primary text-[10px] font-extrabold flex items-center gap-1 flex-shrink-0">
-                <i class="ri-remote-control-line"></i> Consola
-              </button>
+              <div class="flex items-center gap-1 flex-shrink-0">
+                ${Number.isFinite(Number(t.lastLat)) && Number.isFinite(Number(t.lastLng)) && (Math.abs(Number(t.lastLat)) > 0.001 || Math.abs(Number(t.lastLng)) > 0.001)
+                  ? `<button onclick="focusMapPoint(${Number(t.lastLat)}, ${Number(t.lastLng)})" title="Ubicar burbuja en el mapa" class="px-2 py-1 rounded-lg bg-blue-500/15 hover:bg-blue-600 hover:text-white text-blue-400 text-[10px] font-extrabold flex items-center gap-1 transition"><i class="ri-map-pin-2-fill"></i> Ubicar</button>`
+                  : `<span title="Conectado por TCP pero aún sin fix satelital GPS" class="px-1.5 py-1 rounded-lg bg-amber-500/10 text-amber-400 text-[9px] font-bold">Sin fix GPS</span>`
+                }
+                <button onclick="openGpsConsoleModal('${escapeHtml(t.imei)}')" class="px-2.5 py-1 rounded-lg ops-btn-primary text-[10px] font-extrabold flex items-center gap-1">
+                  <i class="ri-remote-control-line"></i> Consola
+                </button>
+              </div>
             </div>
 
             <div class="grid grid-cols-4 gap-1.5 text-center text-[10px]">

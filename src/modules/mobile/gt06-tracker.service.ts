@@ -2,6 +2,7 @@ import net from "net";
 import { loadTenantsFromDisk } from "../tenants/tenants.service";
 import {
   broadcastTelemetryEvent,
+  broadcastTelemetryEventToAllTenants,
   getTelemetryHistory,
   getTrackerSyntheticUserId,
   loadJsonArray,
@@ -1436,6 +1437,43 @@ export function getGt06ServerStatus(filterTenantId?: string) {
   };
 }
 
+function hasUsableGt06Coords(
+  parsed: Gt06ParsedLocation | null | undefined
+): parsed is Gt06ParsedLocation {
+  if (!parsed) return false;
+  if (!Number.isFinite(parsed.latitude) || !Number.isFinite(parsed.longitude)) return false;
+  // Descartar (0, 0) "Null Island" cuando el módulo GPS aún no tiene fix satelital
+  if (Math.abs(parsed.latitude) < 0.001 && Math.abs(parsed.longitude) < 0.001) return false;
+  return Math.abs(parsed.latitude) <= 90 && Math.abs(parsed.longitude) <= 180;
+}
+
+function broadcastUnassignedTrackerLocation(
+  imei: string,
+  parsed: Gt06ParsedLocation,
+  batteryLevel: number | undefined,
+  nowIso: string
+): void {
+  const synthUserId = getTrackerSyntheticUserId(imei);
+  broadcastTelemetryEventToAllTenants("location", {
+    userId: synthUserId,
+    userName: `VL103M ${imei.slice(-6)}`,
+    roleName: "GPS Vehicular VL103M (Sin asignar)",
+    deviceId: `imei:${imei}`,
+    deviceStatus: "authorized",
+    crewName: "VL103M sin asignar",
+    vehicleType: "auto",
+    trackerImei: imei,
+    latitude: parsed.latitude,
+    longitude: parsed.longitude,
+    speed: parsed.speedKmh / 3.6,
+    heading: parsed.heading,
+    batteryLevel,
+    isMoving: parsed.speedKmh >= 3,
+    source: "gt06_vl103m",
+    updatedAt: nowIso,
+  });
+}
+
 // ============================================================
 // SERVIDOR TCP GT06 (PUERTO 5023)
 // ============================================================
@@ -1700,6 +1738,7 @@ export function startGt06TrackerServer(): void {
 
           if (alarm) {
             const batteryLevel = voltageLevelToBatteryPercent(alarm.voltageLevel);
+            const alarmHasCoords = hasUsableGt06Coords(alarm.location);
             if (prev) {
               trackerSessions.set(currentImei, {
                 ...prev,
@@ -1716,10 +1755,10 @@ export function startGt06TrackerServer(): void {
                 charging: alarm.charging,
                 armed: alarm.armed,
                 satellites: alarm.location?.satellites ?? prev.satellites,
-                lastLat: alarm.location?.gpsValid ? alarm.location.latitude : prev.lastLat,
-                lastLng: alarm.location?.gpsValid ? alarm.location.longitude : prev.lastLng,
-                lastSpeedKmh: alarm.location?.gpsValid
-                  ? alarm.location.speedKmh
+                lastLat: alarmHasCoords ? alarm.location!.latitude : prev.lastLat,
+                lastLng: alarmHasCoords ? alarm.location!.longitude : prev.lastLng,
+                lastSpeedKmh: alarmHasCoords
+                  ? alarm.location!.speedKmh
                   : prev.lastSpeedKmh,
                 lastAlarmType: alarm.alarmTitle,
                 lastAlarmAt: nowIso,
@@ -1740,16 +1779,16 @@ export function startGt06TrackerServer(): void {
                   message: `${binding.crew.name}${
                     binding.crew.vehiclePlate ? ` (${binding.crew.vehiclePlate})` : ""
                   }: ${alarm.alarmTitle}${
-                    alarm.location?.gpsValid ? ` a ${alarm.location.speedKmh} km/h` : ""
+                    alarmHasCoords ? ` a ${alarm.location!.speedKmh} km/h` : ""
                   }.`,
                   severity: alarm.severity,
-                  latitude: alarm.location?.gpsValid ? alarm.location.latitude : prev?.lastLat,
-                  longitude: alarm.location?.gpsValid ? alarm.location.longitude : prev?.lastLng,
-                  speedKmh: alarm.location?.gpsValid ? alarm.location.speedKmh : prev?.lastSpeedKmh,
+                  latitude: alarmHasCoords ? alarm.location!.latitude : prev?.lastLat,
+                  longitude: alarmHasCoords ? alarm.location!.longitude : prev?.lastLng,
+                  speedKmh: alarmHasCoords ? alarm.location!.speedKmh : prev?.lastSpeedKmh,
                 });
               }
 
-              if (alarm.location && alarm.location.gpsValid) {
+              if (alarmHasCoords) {
                 recordHardwareTrackerLocation(binding.tenantId, {
                   imei: currentImei,
                   crewId: binding.crew.id,
@@ -1757,15 +1796,17 @@ export function startGt06TrackerServer(): void {
                   vehicleName: binding.crew.vehicleName,
                   vehiclePlate: binding.crew.vehiclePlate,
                   vehicleType: binding.crew.vehicleType,
-                  latitude: alarm.location.latitude,
-                  longitude: alarm.location.longitude,
-                  speed: alarm.location.speedKmh / 3.6,
-                  heading: alarm.location.heading,
+                  latitude: alarm.location!.latitude,
+                  longitude: alarm.location!.longitude,
+                  speed: alarm.location!.speedKmh / 3.6,
+                  heading: alarm.location!.heading,
                   batteryLevel,
-                  isMoving: alarm.location.speedKmh >= 3,
+                  isMoving: alarm.location!.speedKmh >= 3,
                   source: "gt06_vl103m",
                 });
               }
+            } else if (alarmHasCoords) {
+              broadcastUnassignedTrackerLocation(currentImei, alarm.location!, batteryLevel, nowIso);
             }
           }
           continue;
@@ -1774,6 +1815,7 @@ export function startGt06TrackerServer(): void {
         // 7. Location Packets (0x12, 0x22, 0xA0)
         if (protocol === 0x12 || protocol === 0x22 || protocol === 0xa0) {
           const parsed = parseGt06LocationPayload(protocol, info);
+          const hasCoords = hasUsableGt06Coords(parsed);
           const binding = findCrewByImeiAcrossTenants(currentImei);
           const prev = trackerSessions.get(currentImei);
 
@@ -1788,14 +1830,14 @@ export function startGt06TrackerServer(): void {
               vehiclePlate: binding?.crew.vehiclePlate,
               satellites: parsed?.satellites ?? prev.satellites,
               ignition: parsed?.ignition ?? prev.ignition,
-              lastLat: parsed?.gpsValid ? parsed.latitude : prev.lastLat,
-              lastLng: parsed?.gpsValid ? parsed.longitude : prev.lastLng,
-              lastSpeedKmh: parsed?.gpsValid ? parsed.speedKmh : prev.lastSpeedKmh,
+              lastLat: hasCoords ? parsed.latitude : prev.lastLat,
+              lastLng: hasCoords ? parsed.longitude : prev.lastLng,
+              lastSpeedKmh: hasCoords ? parsed.speedKmh : prev.lastSpeedKmh,
               online: true,
             });
           }
 
-          if (parsed && parsed.gpsValid && binding) {
+          if (hasCoords && binding) {
             const speedMs = parsed.speedKmh / 3.6;
             recordHardwareTrackerLocation(binding.tenantId, {
               imei: currentImei,
@@ -1820,6 +1862,8 @@ export function startGt06TrackerServer(): void {
               parsed,
               trackerSessions.get(currentImei)
             );
+          } else if (hasCoords) {
+            broadcastUnassignedTrackerLocation(currentImei, parsed, prev?.batteryLevel, nowIso);
           }
           continue;
         }

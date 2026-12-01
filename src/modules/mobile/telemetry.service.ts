@@ -101,6 +101,18 @@ export function broadcastTelemetryEvent(tenantId: string, event: string, data: u
   }
 }
 
+export function broadcastTelemetryEventToAllTenants(event: string, data: unknown): void {
+  for (const set of sseSubscribers.values()) {
+    for (const listener of set) {
+      try {
+        listener(event, data);
+      } catch {
+        // ignore broken listeners
+      }
+    }
+  }
+}
+
 export function loadJsonArray<T>(tenantId: string, filename: string): T[] {
   const filePath = getTenantFilePath(tenantId, filename);
   try {
