@@ -2974,6 +2974,18 @@
             <span class="sidebar-tooltip">Actas de instalación</span>
           </button>
 
+          <button onclick="switchTab('operations')" id="nav-operations" title="Operaciones y Expansión de Red" class="nav-item group relative w-full">
+            <span class="nav-active-pill"></span>
+            <div class="nav-icon-box">
+              <svg fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M7 7h.01M7 3h5c.512 0 1.024.195 1.414.586l7 7a2 2 0 010 2.828l-7 7a2 2 0 01-2.828 0l-7-7A1.994 1.994 0 013 12V7a4 4 0 014-4z"/>
+              </svg>
+            </div>
+            <span class="nav-label truncate">Operaciones (Obras)</span>
+            <span id="nav-operations-badge" class="sidebar-text ml-auto text-[11px] font-mono text-cyan-600 dark:text-cyan-400 tabular-nums">0</span>
+            <span class="sidebar-tooltip">Operaciones y Expansión de Red</span>
+          </button>
+
           <!-- Categoría 2: Infraestructura -->
           <div id="sidebar-divider-infra" class="sidebar-section-divider hidden my-2 mx-2 border-t border-slate-900/[0.08] dark:border-white/[0.06]"></div>
           <div id="sidebar-section-infra" class="sidebar-section-title px-2.5 pt-5 pb-1.5 flex items-center justify-between text-[12px] font-medium text-slate-500 dark:text-[#747c8f]">
@@ -9014,6 +9026,99 @@
             font-variant-numeric: tabular-nums;
           }
         </style>
+        <style>
+          #tab-operations .ops-card,
+          #exp-preorder-modal .ops-card,
+          #exp-detail-modal .ops-card {
+            background: #ffffff;
+            border: 1px solid rgba(15, 23, 42, 0.09);
+            border-radius: 0.875rem;
+          }
+          html.dark #tab-operations .ops-card,
+          html.dark #exp-preorder-modal .ops-card,
+          html.dark #exp-detail-modal .ops-card {
+            background: #121723;
+            border-color: rgba(255, 255, 255, 0.08);
+          }
+          #exp-preorder-modal .ops-glass,
+          #exp-detail-modal .ops-glass {
+            background: rgba(255, 255, 255, 0.96);
+            color: #0f172a;
+          }
+          html.dark #exp-preorder-modal .ops-glass,
+          html.dark #exp-detail-modal .ops-glass {
+            background: rgba(14, 18, 27, 0.96);
+            color: #f8fafc;
+          }
+          #tab-operations .ops-input,
+          #exp-preorder-modal .ops-input,
+          #exp-detail-modal .ops-input {
+            background: #f1f5f9;
+            border: 1px solid rgba(15, 23, 42, 0.12);
+            border-radius: 0.75rem;
+            color: #0f172a;
+          }
+          html.dark #tab-operations .ops-input,
+          html.dark #exp-preorder-modal .ops-input,
+          html.dark #exp-detail-modal .ops-input {
+            background: #0d111a;
+            border-color: rgba(255, 255, 255, 0.12);
+            color: #f8fafc;
+          }
+          #tab-operations .ops-btn-primary,
+          #exp-preorder-modal .ops-btn-primary,
+          #exp-detail-modal .ops-btn-primary {
+            background: var(--brand-primary, #2563eb);
+            color: #ffffff;
+          }
+          #tab-operations .ops-btn-primary:hover,
+          #exp-preorder-modal .ops-btn-primary:hover,
+          #exp-detail-modal .ops-btn-primary:hover {
+            filter: brightness(1.08);
+          }
+        </style>
+        <section id="tab-operations" class="space-y-5 hidden">
+          <div class="ops-card p-4 sm:p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+            <div class="flex items-center gap-3.5">
+              <div class="w-10 h-10 rounded-xl flex items-center justify-center shrink-0 bg-cyan-500/15 text-cyan-500">
+                <i class="ri-git-branch-line text-xl"></i>
+              </div>
+              <div>
+                <h2 class="text-lg sm:text-xl font-semibold tracking-tight text-slate-900 dark:text-white">Operaciones &amp; Expansión de Red</h2>
+                <p class="text-xs text-slate-500 dark:text-slate-400">Preórdenes, aprobación, ejecución en campo, control de metraje de cable por chaqueta, BOM y gastos con evidencia auditable.</p>
+              </div>
+            </div>
+            <div class="flex items-center gap-2 flex-wrap">
+              <a href="/operaciones" target="_blank" class="px-3 py-2 rounded-xl text-xs font-semibold border border-slate-200 dark:border-white/10 bg-white dark:bg-white/[0.04] hover:bg-slate-50 dark:hover:bg-white/[0.08] text-slate-700 dark:text-slate-200 inline-flex items-center gap-1.5 transition-colors">
+                <i class="ri-radar-line text-sm text-cyan-500"></i> Mapa Operaciones
+              </a>
+              <button type="button" onclick="loadExpansionOrders()" title="Actualizar" class="w-9 h-9 rounded-xl text-xs font-semibold border border-slate-200 dark:border-white/10 bg-white dark:bg-white/[0.04] hover:bg-slate-50 dark:hover:bg-white/[0.08] text-slate-700 dark:text-slate-200 inline-flex items-center justify-center transition-colors">
+                <i class="ri-refresh-line"></i>
+              </button>
+              <button type="button" onclick="openNewPreorderModal()" class="ops-btn-primary px-4 py-2 rounded-xl text-xs font-semibold inline-flex items-center gap-1.5 shadow-sm">
+                <i class="ri-add-line text-sm"></i> Nueva Preorden
+              </button>
+            </div>
+          </div>
+
+          <div id="exp-metrics-grid" class="grid grid-cols-2 lg:grid-cols-4 gap-3"></div>
+
+          <div class="ops-card p-3 grid grid-cols-1 md:grid-cols-12 gap-2.5">
+            <input id="exp-search" oninput="loadExpansionOrders()" type="text" placeholder="Buscar por código (EXP-...), proyecto, zona o cuadrilla..." class="md:col-span-8 ops-input px-3 py-2 text-xs outline-none">
+            <select id="exp-filter-status" onchange="loadExpansionOrders()" class="md:col-span-4 ops-input px-3 py-2 text-xs outline-none">
+              <option value="all">Todos los estados</option>
+              <option value="preorder">Preórdenes (Pendiente Aprobación)</option>
+              <option value="approved">Aprobadas (Listas para Ejecución)</option>
+              <option value="in_execution">En Ejecución</option>
+              <option value="pending_audit">En Auditoría (Con Alertas)</option>
+              <option value="liquidated">Liquidadas / Cerradas</option>
+              <option value="rejected">Rechazadas</option>
+            </select>
+          </div>
+
+          <div id="exp-orders-list" class="grid grid-cols-1 lg:grid-cols-2 gap-3"></div>
+        </section>
+
         <section id="tab-actas" class="space-y-5 hidden">
 
           <!-- VISTA 1: LISTADO EN CARDS -->
@@ -9925,6 +10030,17 @@
             <span class="text-xs font-semibold">Actas de Instalación</span>
           </div>
           <span class="px-2 py-0.5 rounded-md text-[9px] font-mono bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 font-bold border border-emerald-500/20">PDF</span>
+        </button>
+
+        <!-- Operaciones (Obras & Expansión) -->
+        <button type="button" data-drawer-tab="operations" onclick="switchTab('operations'); closeMobileConfigDrawer();" class="drawer-nav-item w-full flex items-center justify-between p-2.5 rounded-xl text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-white/5 transition-colors text-left active:scale-98 cursor-pointer">
+          <div class="flex items-center space-x-3 min-w-0">
+            <div class="w-8 h-8 rounded-xl bg-cyan-500/10 text-cyan-600 dark:text-cyan-400 flex items-center justify-center flex-shrink-0">
+              <i class="ri-git-branch-line text-base"></i>
+            </div>
+            <span class="text-xs font-semibold">Operaciones (Obras)</span>
+          </div>
+          <span class="px-2 py-0.5 rounded-md text-[9px] font-mono bg-cyan-500/10 text-cyan-700 dark:text-cyan-400 font-bold border border-cyan-500/20">FTTH</span>
         </button>
 
         <!-- RRHH -->
@@ -21070,6 +21186,7 @@
       const isSuperAdminUser = (currentUser.id === 1 && currentUser.isSuperAdmin);
       if (tabId === 'apartados' && (isSuperAdminUser || currentUser.roleId === 1 || currentUser.isSuperAdmin)) return true;
       if (tabId === 'actas' && (isSuperAdminUser || currentUser.roleId === 1 || currentUser.isSuperAdmin)) return true;
+      if (tabId === 'operations' && (isSuperAdminUser || currentUser.roleId === 1 || currentUser.isSuperAdmin)) return true;
 
       // 1. Visibilidad estricta por módulo según rol del operador (allowedModules)
       const userRole = (typeof currentRoles !== 'undefined' ? currentRoles : []).find(r => r.id === currentUser.roleId);
@@ -21522,6 +21639,18 @@
 
       activeTenantId = tenantId;
       localStorage.setItem('turbonetwork_active_tenant', tenantId);
+
+      // Cerrar inmediatamente el stream SSE del tenant anterior para evitar eventos cruzados o cortes al reconectar
+      try {
+        if (typeof messagesSseReconnectTimer !== 'undefined' && messagesSseReconnectTimer) {
+          clearTimeout(messagesSseReconnectTimer);
+          messagesSseReconnectTimer = null;
+        }
+        if (typeof messagesEventSource !== 'undefined' && messagesEventSource) {
+          messagesEventSource.close();
+          messagesEventSource = null;
+        }
+      } catch (_) {}
 
       updateActiveTenantUI();
       renderWorkspaceDropdown();
@@ -24383,6 +24512,7 @@
         mochila: "Mochila Técnica",
         apartados: "Apartados & Apps Móviles",
         actas: "Actas de Instalación",
+        operations: "Operaciones & Expansión de Red",
         config: "Configuración & Marca",
         system: "Diagnóstico & RAM"
       };
@@ -24398,6 +24528,7 @@
       if (tabId === 'mochila') loadMochilaModule();
       if (tabId === 'apartados') loadApartadosModule();
       if (tabId === 'actas' && typeof loadActasModule === 'function') loadActasModule();
+      if (tabId === 'operations' && typeof loadExpansionOrders === 'function') loadExpansionOrders();
       if (tabId === 'maps' && window.mapsModule) window.mapsModule.loadMapsModule();
       if (tabId === 'dashboard') renderDashboardAttendanceWidget();
       const mainEl = document.querySelector('main');
@@ -40529,35 +40660,49 @@ async function loadInventoryModule() {
 
   try {
     const headers = getInventoryHeaders();
-    const [resCats, resProds, resMetrics, resTrash] = await Promise.all([
-      fetch(`/api/inventory/categories?tenantId=${encodeURIComponent(tenant)}`, { headers }),
-      fetch(`/api/inventory/products?tenantId=${encodeURIComponent(tenant)}&compact=true`, { headers }),
-      fetch(`/api/inventory/metrics?tenantId=${encodeURIComponent(tenant)}`, { headers }),
-      fetch(`/api/inventory/trash?tenantId=${encodeURIComponent(tenant)}`, { headers })
+    const fetchInventoryJson = async (url) => {
+      try {
+        let res = await fetch(url, { headers });
+        if (res.status === 503) {
+          await new Promise((r) => setTimeout(r, 800));
+          res = await fetch(url, { headers });
+        }
+        if (!res.ok) return null;
+        return await res.json();
+      } catch (_) {
+        return null;
+      }
+    };
+
+    const [dataCats, dataProds, dataMetrics, dataTrash] = await Promise.all([
+      fetchInventoryJson(`/api/inventory/categories?tenantId=${encodeURIComponent(tenant)}`),
+      fetchInventoryJson(`/api/inventory/products?tenantId=${encodeURIComponent(tenant)}&compact=true`),
+      fetchInventoryJson(`/api/inventory/metrics?tenantId=${encodeURIComponent(tenant)}`),
+      fetchInventoryJson(`/api/inventory/trash?tenantId=${encodeURIComponent(tenant)}`)
     ]);
 
-    const dataCats = await resCats.json();
-    const dataProds = await resProds.json();
-    const dataMetrics = await resMetrics.json();
-    const dataTrash = await resTrash.json();
+    // Ignorar respuesta si el usuario cambió de empresa mientras cargaba
+    if (typeof activeTenantId !== 'undefined' && activeTenantId && activeTenantId !== tenant) {
+      return;
+    }
 
-    if (dataCats.success && Array.isArray(dataCats.data)) {
+    if (dataCats && dataCats.success && Array.isArray(dataCats.data)) {
       inventoryCategories = dataCats.data;
       populateInventoryCategoryDropdowns();
       try { localStorage.setItem(cacheKeyCats, JSON.stringify(inventoryCategories)); } catch(e){}
     }
 
-    if (dataProds.success && Array.isArray(dataProds.data)) {
+    if (dataProds && dataProds.success && Array.isArray(dataProds.data)) {
       inventoryProducts = dataProds.data;
       try { localStorage.setItem(cacheKeyProds, JSON.stringify(inventoryProducts)); } catch(e){}
     }
 
-    if (dataMetrics.success && dataMetrics.data) {
+    if (dataMetrics && dataMetrics.success && dataMetrics.data) {
       inventoryMetrics = dataMetrics.data;
       updateInventoryKpis();
     }
 
-    if (dataTrash.success && Array.isArray(dataTrash.data)) {
+    if (dataTrash && dataTrash.success && Array.isArray(dataTrash.data)) {
       trashProducts = dataTrash.data;
       updateTrashTabBadge();
     }
@@ -64562,6 +64707,7 @@ if (typeof window.__flushPendingEarlyCalls === 'function') {
       if (typeof showToast === 'function') showToast(`Enlace copiado: ${pathUrl}`, 'success');
     }
   </script>
+  <script src="/js/operations-expansion.js?v=1"></script>
   <div>
   </div>
 </body>
