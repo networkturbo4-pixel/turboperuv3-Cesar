@@ -461,6 +461,13 @@
             </h3>
             <span id="gt06-server-badge" class="text-[10px] font-mono font-bold px-2 py-0.5 rounded bg-blue-500/15 text-blue-400">TCP :5023</span>
           </div>
+          <div class="relative">
+            <i class="ri-search-line text-xs text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+            <input id="crews-imei-search" oninput="renderCrewsGt06List()" onkeydown="if(event.key==='Enter') locateTrackerFromSearch('crews-imei-search')" type="text" placeholder="Buscar por IMEI, placa o cuadrilla..." class="ops-input pl-8 pr-8 py-1.5 text-xs font-mono w-full outline-none">
+            <button type="button" id="crews-imei-search-clear" onclick="clearCrewsImeiSearch()" title="Limpiar búsqueda" class="hidden absolute right-2 top-1/2 -translate-y-1/2 w-5 h-5 rounded-md hover:bg-slate-500/20 text-slate-400 flex items-center justify-center">
+              <i class="ri-close-line text-xs"></i>
+            </button>
+          </div>
           <div id="crews-gt06-list" class="space-y-2"></div>
         </div>
 
@@ -523,6 +530,20 @@
 
         <!-- SUB-TAB 1: UNIDADES Y COMANDOS -->
         <div id="gps-sub-units" class="space-y-2.5">
+          <div class="flex items-center gap-2">
+            <div class="relative flex-1 min-w-0">
+              <i class="ri-search-line text-xs text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+              <input id="gps-imei-search" oninput="renderGpsUnits()" onkeydown="if(event.key==='Enter') locateTrackerFromSearch('gps-imei-search')" type="text" placeholder="Buscar por IMEI, placa o cuadrilla..." class="ops-input pl-8 pr-8 py-2 text-xs font-mono w-full outline-none">
+              <button type="button" id="gps-imei-search-clear" onclick="clearGpsImeiSearch()" title="Limpiar búsqueda" class="hidden absolute right-2 top-1/2 -translate-y-1/2 w-5 h-5 rounded-md hover:bg-slate-500/20 text-slate-400 flex items-center justify-center">
+                <i class="ri-close-line text-xs"></i>
+              </button>
+            </div>
+            <select id="gps-units-status-filter" onchange="renderGpsUnits()" class="ops-input px-2.5 py-2 text-xs outline-none flex-shrink-0">
+              <option value="all">Todas</option>
+              <option value="online">En línea</option>
+              <option value="offline">Offline</option>
+            </select>
+          </div>
           <div id="gps-units-list" class="space-y-2.5"></div>
         </div>
 
@@ -2091,6 +2112,7 @@
                       <span class="text-xs font-extrabold truncate">${escapeHtml(c.name)}</span>
                       <span class="text-[10px] font-mono font-bold px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-500">${members.length} téc.</span>
                       ${c.vehicleName || c.vehiclePlate ? `<span class="inline-flex items-center gap-1 text-[10px] px-1.5 py-0.5 rounded bg-blue-500/15 text-blue-400"><i class="ri-car-line"></i>${escapeHtml(c.vehiclePlate ? `${c.vehiclePlate} • ${c.vehicleName || ''}` : c.vehicleName)}</span>` : ''}
+                      ${c.trackerImei ? `<span class="inline-flex items-center gap-1 text-[10px] font-mono px-1.5 py-0.5 rounded bg-slate-500/15 text-slate-400"><i class="ri-gps-line text-blue-400"></i>${escapeHtml(c.trackerImei)}</span>` : ''}
                     </div>
                   </div>
                   ${canManage ? `
@@ -2891,45 +2913,118 @@
       }
     }
 
-    async function refreshLiveTrackersStatus() {
+    function matchesTrackerSearch(t, rawQuery) {
+      const q = String(rawQuery || '').trim().toLowerCase();
+      if (!q) return true;
+      const qDigits = q.replace(/\D/g, '');
+      const imei = String(t.imei || '').toLowerCase();
+      const imeiDigits = imei.replace(/\D/g, '');
+      if (imei.includes(q)) return true;
+      if (qDigits && imeiDigits.includes(qDigits)) return true;
+      const crewName = String(t.crewName || '').toLowerCase();
+      const vehiclePlate = String(t.vehiclePlate || '').toLowerCase();
+      const vehicleName = String(t.vehicleName || '').toLowerCase();
+      return crewName.includes(q) || vehiclePlate.includes(q) || vehicleName.includes(q);
+    }
+
+    function clearCrewsImeiSearch() {
+      const input = document.getElementById('crews-imei-search');
+      if (input) {
+        input.value = '';
+        input.focus();
+      }
+      renderCrewsGt06List();
+    }
+
+    function clearGpsImeiSearch() {
+      const input = document.getElementById('gps-imei-search');
+      if (input) {
+        input.value = '';
+        input.focus();
+      }
+      renderGpsUnits();
+    }
+
+    function locateTrackerFromSearch(inputId) {
+      const q = String(document.getElementById(inputId)?.value || '').trim();
+      if (!q) return;
+      const list = Array.isArray(gpsFleetStatus?.trackers) ? gpsFleetStatus.trackers : [];
+      const matches = list.filter((t) => matchesTrackerSearch(t, q));
+      if (matches.length === 0) {
+        showToast('No se encontró ningún GPS con ese IMEI');
+        return;
+      }
+      const exact = matches.find((t) => String(t.imei || '').replace(/\D/g, '') === q.replace(/\D/g, '')) || matches[0];
+      if (Number.isFinite(exact.lastLat) && Number.isFinite(exact.lastLng)) {
+        focusMapPoint(Number(exact.lastLat), Number(exact.lastLng));
+        showToast(`Ubicado: ${exact.crewName || exact.imei}`);
+      } else {
+        openGpsConsoleModal(exact.imei);
+        showToast(`Sin coordenadas recientes para ${exact.imei}`);
+      }
+    }
+
+    function renderCrewsGt06List() {
       const container = document.getElementById('crews-gt06-list');
       const badge = document.getElementById('gt06-server-badge');
+      if (!container) return;
+      const st = gpsFleetStatus || {};
+      if (badge) {
+        badge.textContent = st.running ? `TCP :${st.port || 5023}` : 'INACTIVO';
+        badge.className = st.running
+          ? 'text-[10px] font-mono font-bold px-2 py-0.5 rounded bg-blue-500/15 text-blue-400'
+          : 'text-[10px] font-mono font-bold px-2 py-0.5 rounded bg-slate-500/15 text-slate-400';
+      }
+      const rawQuery = document.getElementById('crews-imei-search')?.value || '';
+      const clearBtn = document.getElementById('crews-imei-search-clear');
+      if (clearBtn) clearBtn.classList.toggle('hidden', !rawQuery.trim());
+
+      const all = Array.isArray(st.trackers) ? st.trackers : [];
+      if (all.length === 0) {
+        container.innerHTML = `<div class="ops-card p-3 text-[11px] text-slate-500 text-center">Sin rastreadores VL103M conectados aún.<br/><span class="font-mono text-[10px] text-blue-400">SMS: SERVER,1,tu-dominio,${st.port || 5023},0#</span></div>`;
+        return;
+      }
+
+      const list = all.filter((t) => matchesTrackerSearch(t, rawQuery));
+      if (list.length === 0) {
+        container.innerHTML = `
+          <div class="ops-card p-3 text-[11px] text-slate-400 text-center space-y-1.5">
+            <div>No se encontraron unidades para <span class="font-mono text-slate-200">${escapeHtml(rawQuery.trim())}</span>.</div>
+            <button type="button" onclick="clearCrewsImeiSearch()" class="px-2.5 py-1 rounded-lg bg-slate-500/15 hover:bg-slate-500/25 text-[10px] font-bold text-slate-300 transition">Limpiar búsqueda</button>
+          </div>`;
+        return;
+      }
+
+      container.innerHTML = list.map((t) => `
+        <div class="ops-card p-2.5 flex items-center justify-between gap-2">
+          <div class="min-w-0">
+            <div class="flex items-center gap-1.5 flex-wrap">
+              <span class="text-xs font-extrabold truncate">${escapeHtml(t.crewName || 'VL103M sin asignar')}</span>
+              <span class="px-1.5 py-0.5 rounded text-[10px] font-bold ${t.online ? 'bg-emerald-500/15 text-emerald-500' : 'bg-slate-500/15 text-slate-400'}">${t.online ? 'En línea' : 'Offline'}</span>
+            </div>
+            <div class="text-[10px] font-mono text-slate-400 truncate">
+              IMEI: ${escapeHtml(t.imei)}${t.vehiclePlate ? ` · ${escapeHtml(t.vehiclePlate)}` : ''}${t.satellites != null ? ` · Sat: ${t.satellites}` : ''}
+            </div>
+          </div>
+          <div class="flex items-center gap-1 flex-shrink-0">
+            <button onclick="openGpsListenModal('${escapeHtml(t.imei)}')" title="Escuchar cabina del vehículo por llamada" class="w-7 h-7 rounded-lg bg-blue-500/15 hover:bg-blue-600 hover:text-white text-blue-400 flex items-center justify-center transition"><i class="ri-headphone-line text-xs"></i></button>
+            <button onclick="openGpsConsoleModal('${escapeHtml(t.imei)}')" title="Controlar GPS (Corte motor, Escucha, Audio, Comandos)" class="w-7 h-7 rounded-lg bg-amber-500/15 hover:bg-amber-500 hover:text-white text-amber-500 flex items-center justify-center transition"><i class="ri-remote-control-line text-xs"></i></button>
+            ${Number.isFinite(t.lastLat) && Number.isFinite(t.lastLng) ? `<button onclick="focusMapPoint(${Number(t.lastLat)}, ${Number(t.lastLng)})" title="Ubicar en mapa" class="w-7 h-7 rounded-lg bg-blue-500/15 hover:bg-blue-500/25 text-blue-400 flex items-center justify-center"><i class="ri-map-pin-2-fill text-xs"></i></button>` : ''}
+            <button onclick="navigator.clipboard?.writeText('${escapeHtml(t.imei)}'); showToast('IMEI copiado')" title="Copiar IMEI" class="w-7 h-7 rounded-lg bg-slate-500/10 hover:bg-slate-500/20 text-slate-400 flex items-center justify-center"><i class="ri-file-copy-line text-xs"></i></button>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    async function refreshLiveTrackersStatus() {
+      const container = document.getElementById('crews-gt06-list');
       if (!container) return;
       try {
         const res = await fetch('/api/mobile/trackers/status');
         if (!res.ok) return;
         const json = await res.json();
-        const st = json.data || {};
-        if (badge) {
-          badge.textContent = st.running ? `TCP :${st.port || 5023}` : 'INACTIVO';
-          badge.className = st.running
-            ? 'text-[10px] font-mono font-bold px-2 py-0.5 rounded bg-blue-500/15 text-blue-400'
-            : 'text-[10px] font-mono font-bold px-2 py-0.5 rounded bg-slate-500/15 text-slate-400';
-        }
-        const list = Array.isArray(st.trackers) ? st.trackers : [];
-        if (list.length === 0) {
-          container.innerHTML = `<div class="ops-card p-3 text-[11px] text-slate-500 text-center">Sin rastreadores VL103M conectados aún.<br/><span class="font-mono text-[10px] text-blue-400">SMS: SERVER,1,tu-dominio,${st.port || 5023},0#</span></div>`;
-          return;
-        }
-        container.innerHTML = list.map((t) => `
-          <div class="ops-card p-2.5 flex items-center justify-between gap-2">
-            <div class="min-w-0">
-              <div class="flex items-center gap-1.5 flex-wrap">
-                <span class="text-xs font-extrabold truncate">${escapeHtml(t.crewName || 'VL103M sin asignar')}</span>
-                <span class="px-1.5 py-0.5 rounded text-[10px] font-bold ${t.online ? 'bg-emerald-500/15 text-emerald-500' : 'bg-slate-500/15 text-slate-400'}">${t.online ? 'En línea' : 'Offline'}</span>
-              </div>
-              <div class="text-[10px] font-mono text-slate-400 truncate">
-                IMEI: ${escapeHtml(t.imei)}${t.vehiclePlate ? ` · ${escapeHtml(t.vehiclePlate)}` : ''}${t.satellites != null ? ` · Sat: ${t.satellites}` : ''}
-              </div>
-            </div>
-            <div class="flex items-center gap-1 flex-shrink-0">
-              <button onclick="openGpsListenModal('${escapeHtml(t.imei)}')" title="Escuchar cabina del vehículo por llamada" class="w-7 h-7 rounded-lg bg-blue-500/15 hover:bg-blue-600 hover:text-white text-blue-400 flex items-center justify-center transition"><i class="ri-headphone-line text-xs"></i></button>
-              <button onclick="openGpsConsoleModal('${escapeHtml(t.imei)}')" title="Controlar GPS (Corte motor, Escucha, Audio, Comandos)" class="w-7 h-7 rounded-lg bg-amber-500/15 hover:bg-amber-500 hover:text-white text-amber-500 flex items-center justify-center transition"><i class="ri-remote-control-line text-xs"></i></button>
-              ${Number.isFinite(t.lastLat) && Number.isFinite(t.lastLng) ? `<button onclick="focusMapPoint(${Number(t.lastLat)}, ${Number(t.lastLng)})" title="Ubicar en mapa" class="w-7 h-7 rounded-lg bg-blue-500/15 hover:bg-blue-500/25 text-blue-400 flex items-center justify-center"><i class="ri-map-pin-2-fill text-xs"></i></button>` : ''}
-              <button onclick="navigator.clipboard?.writeText('${escapeHtml(t.imei)}'); showToast('IMEI copiado')" title="Copiar IMEI" class="w-7 h-7 rounded-lg bg-slate-500/10 hover:bg-slate-500/20 text-slate-400 flex items-center justify-center"><i class="ri-file-copy-line text-xs"></i></button>
-            </div>
-          </div>
-        `).join('');
+        gpsFleetStatus = json.data || {};
+        renderCrewsGt06List();
       } catch {}
     }
 
@@ -3169,7 +3264,17 @@
       const summary = document.getElementById('gps-fleet-summary-line');
       if (!container) return;
       const st = gpsFleetStatus || {};
-      const list = Array.isArray(st.trackers) ? st.trackers : [];
+      const allList = Array.isArray(st.trackers) ? st.trackers : [];
+      const rawQuery = document.getElementById('gps-imei-search')?.value || '';
+      const statusFilter = document.getElementById('gps-units-status-filter')?.value || 'all';
+      const clearBtn = document.getElementById('gps-imei-search-clear');
+      if (clearBtn) clearBtn.classList.toggle('hidden', !rawQuery.trim());
+
+      const list = allList.filter((t) => {
+        if (statusFilter === 'online' && !t.online) return false;
+        if (statusFilter === 'offline' && t.online) return false;
+        return matchesTrackerSearch(t, rawQuery);
+      });
 
       if (badge) {
         badge.textContent = st.running ? `TCP :${st.port || 5023}` : 'INACTIVO';
@@ -3178,10 +3283,13 @@
           : 'text-[10px] font-mono font-bold px-2 py-0.5 rounded bg-rose-500/15 text-rose-500';
       }
       if (summary) {
-        summary.textContent = `${st.connectedCount || 0} en línea de ${list.length} unidades · Protocolo GT06`;
+        const isFiltered = Boolean(rawQuery.trim()) || statusFilter !== 'all';
+        summary.textContent = isFiltered
+          ? `Mostrando ${list.length} de ${allList.length} unidades (${st.connectedCount || 0} en línea) · Protocolo GT06`
+          : `${st.connectedCount || 0} en línea de ${allList.length} unidades · Protocolo GT06`;
       }
 
-      if (list.length === 0) {
+      if (allList.length === 0) {
         container.innerHTML = `
           <div class="ops-card p-4 text-center space-y-2 text-xs text-slate-400">
             <i class="ri-car-line text-2xl text-blue-400"></i>
@@ -3190,6 +3298,19 @@
             <div class="font-mono text-[10px] px-2.5 py-1.5 rounded-lg bg-slate-900/60 text-blue-300 select-all">
               SERVER,1,tu-dominio,${st.port || 5023},0#
             </div>
+          </div>`;
+        return;
+      }
+
+      if (list.length === 0) {
+        container.innerHTML = `
+          <div class="ops-card p-4 text-center space-y-2 text-xs text-slate-400">
+            <i class="ri-search-eye-line text-2xl text-slate-400"></i>
+            <div class="font-bold text-slate-200">Sin coincidencias</div>
+            <p class="text-[11px]">No se encontró ninguna unidad GPS para ${rawQuery.trim() ? `<span class="font-mono text-slate-200">${escapeHtml(rawQuery.trim())}</span>` : 'el filtro seleccionado'}.</p>
+            <button type="button" onclick="clearGpsImeiSearch(); const sel=document.getElementById('gps-units-status-filter'); if(sel){sel.value='all'; renderGpsUnits();}" class="px-3 py-1.5 rounded-lg bg-slate-500/15 hover:bg-slate-500/25 text-[11px] font-bold text-slate-200 transition">
+              Limpiar filtros
+            </button>
           </div>`;
         return;
       }
