@@ -320,7 +320,8 @@ export function buildGt06CommandPacket(
   const cleanCmd = commandText.trim();
   const cmdBytes = Buffer.from(cleanCmd, "ascii");
   const cmdContentLen = 4 + cmdBytes.length; // ServerFlag (4B) + Command ASCII
-  const packetLen = 1 + 1 + cmdContentLen + 2 + 2; // proto + cmdLen + content + serial + crc
+  const langBuf = Buffer.from([0x00, 0x02]); // 0x0002 = English (obligatorio en GT06/VL103M)
+  const packetLen = 1 + 1 + cmdContentLen + langBuf.length + 2 + 2; // proto + cmdLen + content + lang + serial + crc
 
   const flagBuf = Buffer.alloc(4);
   flagBuf.writeUInt32BE(serverFlag >>> 0, 0);
@@ -330,6 +331,7 @@ export function buildGt06CommandPacket(
     Buffer.from([packetLen & 0xff, 0x80, cmdContentLen & 0xff]),
     flagBuf,
     cmdBytes,
+    langBuf,
     serialBuf,
   ]);
 
@@ -934,6 +936,8 @@ export function resolveGt06PresetCommand(input: Gt06CommandPresetInput): {
   }
 }
 
+const lastCommandTenantByImei = new Map<string, string>();
+
 export function sendGt06Command(
   tenantId: string,
   imei: string,
@@ -947,6 +951,7 @@ export function sendGt06Command(
   const { command, label } = resolveGt06PresetCommand(presetInput);
   const binding = findCrewByImeiAcrossTenants(cleanImei);
   const serverFlag = ++globalServerFlagSeq >>> 0;
+  lastCommandTenantByImei.set(cleanImei, tenantId);
 
   const entry: Gt06CommandRecord = {
     id: `cmd-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
@@ -970,11 +975,18 @@ export function sendGt06Command(
       const packet = buildGt06CommandPacket(command, serverFlag, active.serial);
       active.socket.write(packet);
       entry.status = "sent";
+      console.log(
+        `📤 [GPS-VL103M] Comando 0x80 enviado IMEI=${cleanImei} cmd="${command}" hex=${packet.toString("hex")}`
+      );
 
       // Actualizar bandera optimista si es corte/restablecimiento de motor
       if (presetInput.action === "relay_cut" || presetInput.action === "relay_restore") {
         const cut = presetInput.action === "relay_cut";
         updateVehicleMetrics(tenantId, cleanImei, { relayCut: cut });
+        const prevSession = trackerSessions.get(cleanImei);
+        if (prevSession) {
+          trackerSessions.set(cleanImei, { ...prevSession, relayCut: cut });
+        }
       }
     } catch (err: any) {
       entry.status = "error";
@@ -1667,8 +1679,14 @@ export function startGt06TrackerServer(): void {
         if (protocol === 0x21 || protocol === 0x15) {
           const reply = parseGt06CommandReply(protocol, info);
           const binding = findCrewByImeiAcrossTenants(currentImei);
-          if (reply && binding) {
-            recordCommandReply(binding.tenantId, currentImei, reply.serverFlag, reply.text);
+          const replyTenant = binding?.tenantId || lastCommandTenantByImei.get(currentImei);
+          if (reply) {
+            console.log(
+              `📥 [GPS-VL103M] Respuesta 0x${protocol.toString(16)} IMEI=${currentImei}: "${reply.text}"`
+            );
+            if (replyTenant) {
+              recordCommandReply(replyTenant, currentImei, reply.serverFlag, reply.text);
+            }
           }
           const prev = trackerSessions.get(currentImei);
           if (prev) {
