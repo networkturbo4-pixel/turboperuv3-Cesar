@@ -1033,6 +1033,68 @@ function flushQueuedCommandsForImei(tenantId: string, imei: string): void {
   }
 }
 
+export function inferRelayActionFromReply(
+  responseText: string
+): "relay_cut" | "relay_restore" | null {
+  const text = String(responseText || "").toLowerCase();
+  if (!text) return null;
+  if (
+    text.includes("restore fuel") ||
+    text.includes("fuel supply to resume") ||
+    text.includes("cancelled the command of cutting-off") ||
+    text.includes("fuel supply is on") ||
+    text.includes("resume oil") ||
+    text.includes("relay,0")
+  ) {
+    return "relay_restore";
+  }
+  if (
+    text.includes("cut off the fuel") ||
+    text.includes("cut oil") ||
+    text.includes("fuel supply cut") ||
+    text.includes("relay,1")
+  ) {
+    return "relay_cut";
+  }
+  return null;
+}
+
+export function findMatchingSentCommandIndex(
+  logs: Gt06CommandRecord[],
+  imei: string,
+  serverFlag: number,
+  responseText: string
+): number {
+  // 1. Coincidencia exacta por serverFlag (si el equipo lo devolvió distinto de 0)
+  if (serverFlag) {
+    const exactIdx = logs.findIndex(
+      (c) => c.imei === imei && c.serverFlag === serverFlag && c.status === "sent"
+    );
+    if (exactIdx >= 0) return exactIdx;
+  }
+
+  // 2. Coincidencia semántica para respuestas de relé (FIFO: el más antiguo pendiente)
+  const inferredAction = inferRelayActionFromReply(responseText);
+  if (inferredAction) {
+    for (let i = logs.length - 1; i >= 0; i--) {
+      const c = logs[i];
+      if (c.imei === imei && c.status === "sent" && c.action === inferredAction) {
+        return i;
+      }
+    }
+  }
+
+  // 3. Fallback FIFO: el comando 'sent' más antiguo sin respuesta para este IMEI
+  for (let i = logs.length - 1; i >= 0; i--) {
+    const c = logs[i];
+    if (c.imei === imei && c.status === "sent") {
+      return i;
+    }
+  }
+
+  return -1;
+}
+
 function recordCommandReply(
   tenantId: string,
   imei: string,
@@ -1042,12 +1104,32 @@ function recordCommandReply(
   const logs = loadJsonArray<Gt06CommandRecord>(tenantId, COMMANDS_FILE);
   const now = new Date().toISOString();
 
-  let idx = logs.findIndex(
-    (c) => c.imei === imei && c.serverFlag === serverFlag && c.status === "sent"
-  );
-  if (idx < 0) {
-    // Fallback: último comando enviado a este IMEI sin respuesta
-    idx = logs.findIndex((c) => c.imei === imei && c.status === "sent");
+  const idx = findMatchingSentCommandIndex(logs, imei, serverFlag, responseText);
+
+  // Sincronizar bandera real de corte de motor según la respuesta del GPS
+  const inferredAction = inferRelayActionFromReply(responseText);
+  const lowerReply = String(responseText || "").toLowerCase();
+  if (
+    inferredAction === "relay_cut" &&
+    (lowerReply.includes("success") || lowerReply.includes("already"))
+  ) {
+    updateVehicleMetrics(tenantId, imei, { relayCut: true });
+    const prevSession = trackerSessions.get(imei);
+    if (prevSession) {
+      trackerSessions.set(imei, { ...prevSession, relayCut: true });
+    }
+  } else if (
+    inferredAction === "relay_restore" &&
+    (lowerReply.includes("success") ||
+      lowerReply.includes("already") ||
+      lowerReply.includes("cancelled") ||
+      lowerReply.includes("fuel supply is on"))
+  ) {
+    updateVehicleMetrics(tenantId, imei, { relayCut: false });
+    const prevSession = trackerSessions.get(imei);
+    if (prevSession) {
+      trackerSessions.set(imei, { ...prevSession, relayCut: false });
+    }
   }
 
   if (idx >= 0) {
@@ -1514,10 +1596,10 @@ export function startGt06TrackerServer(): void {
         const currentSock = activeSockets.get(currentImei);
         if (currentSock && currentSock.socket === socket) {
           activeSockets.delete(currentImei);
-        }
-        const prev = trackerSessions.get(currentImei);
-        if (prev) {
-          trackerSessions.set(currentImei, { ...prev, online: false });
+          const prev = trackerSessions.get(currentImei);
+          if (prev) {
+            trackerSessions.set(currentImei, { ...prev, online: false });
+          }
         }
       }
     };
@@ -1629,8 +1711,9 @@ export function startGt06TrackerServer(): void {
           );
 
           // Despachar comandos encolados mientras estuvo offline
-          if (binding) {
-            flushQueuedCommandsForImei(binding.tenantId, currentImei);
+          const queueTenant = binding?.tenantId || lastCommandTenantByImei.get(currentImei);
+          if (queueTenant) {
+            flushQueuedCommandsForImei(queueTenant, currentImei);
           }
           continue;
         }

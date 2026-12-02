@@ -2,6 +2,9 @@ import assert from "assert";
 import {
   buildGt06CommandPacket,
   crc16Itu,
+  findMatchingSentCommandIndex,
+  Gt06CommandRecord,
+  inferRelayActionFromReply,
   parseGt06AlarmPayload,
   parseGt06CommandReply,
   parseGt06InfoTransmission,
@@ -68,6 +71,77 @@ assert.strictEqual(resolveGt06PresetCommand({ action: "find_vehicle" }).command,
 assert.strictEqual(
   resolveGt06PresetCommand({ action: "set_sos", phoneNumbers: ["+51999111222"] }).command,
   "SOS,A,+51999111222#"
+);
+
+// 6. Test command-reply matching (exact serverFlag, semantic relay match, and FIFO fallback)
+assert.strictEqual(
+  inferRelayActionFromReply("Cut off the fuel supply: Success! Speed: 0.35km/h."),
+  "relay_cut"
+);
+assert.strictEqual(
+  inferRelayActionFromReply("Restore fuel supply: Success!"),
+  "relay_restore"
+);
+assert.strictEqual(
+  inferRelayActionFromReply("cancelled the command of cutting-off fuel supply; fuel supply is on."),
+  "relay_restore"
+);
+
+// logs are stored newest-first (index 0 = newest)
+const sampleLogs: Gt06CommandRecord[] = [
+  {
+    id: "cmd-new-restore",
+    serverFlag: 200,
+    imei: "869066064856454",
+    action: "relay_restore",
+    label: "Restablecer Motor / Combustible",
+    command: "RELAY,0#",
+    sentBy: "Operador",
+    sentAt: "2026-12-01T06:57:24.000Z",
+    status: "sent",
+  },
+  {
+    id: "cmd-old-cut",
+    serverFlag: 100,
+    imei: "869066064856454",
+    action: "relay_cut",
+    label: "Corte de Motor / Combustible",
+    command: "RELAY,1#",
+    sentBy: "Operador",
+    sentAt: "2026-12-01T06:56:43.000Z",
+    status: "sent",
+  },
+];
+
+// Even when serverFlag doesn't match (e.g. 0), a "Cut off" reply must match cmd-old-cut (index 1), not cmd-new-restore (index 0)
+assert.strictEqual(
+  findMatchingSentCommandIndex(
+    sampleLogs,
+    "869066064856454",
+    0,
+    "Cut off the fuel supply: Success! Speed: 0.35km/h."
+  ),
+  1
+);
+// A "Restore" reply must match cmd-new-restore (index 0)
+assert.strictEqual(
+  findMatchingSentCommandIndex(
+    sampleLogs,
+    "869066064856454",
+    0,
+    "Restore fuel supply: Success!"
+  ),
+  0
+);
+// A generic reply with no serverFlag falls back to FIFO (oldest pending = index 1)
+assert.strictEqual(
+  findMatchingSentCommandIndex(sampleLogs, "869066064856454", 0, "OK"),
+  1
+);
+// Exact serverFlag match still wins
+assert.strictEqual(
+  findMatchingSentCommandIndex(sampleLogs, "869066064856454", 200, "OK"),
+  0
 );
 
 console.log("✅ ALL GT06 PROTOCOL TESTS PASSED");

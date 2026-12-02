@@ -92,8 +92,10 @@ async function run() {
   console.log("🧪 [Phase 4 Test] 5. Checklist Pre-Op, Turnos RFID y Corte 2FA...");
   const preOpFile = getTenantFilePath(tenantId, "fleet_preop_checklists.json");
   const shiftFile = getTenantFilePath(tenantId, "fleet_driver_shifts.json");
+  const cmdLogFile = getTenantFilePath(tenantId, "gt06_command_logs.json");
   const prevPre = fs.existsSync(preOpFile) ? fs.readFileSync(preOpFile, "utf-8") : null;
   const prevSh = fs.existsSync(shiftFile) ? fs.readFileSync(shiftFile, "utf-8") : null;
+  const prevCmdLog = fs.existsSync(cmdLogFile) ? fs.readFileSync(cmdLogFile, "utf-8") : null;
   try {
     const pre = submitVehiclePreOpChecklist(tenantId, {
       vehicleKey: "ABC-123",
@@ -116,12 +118,36 @@ async function run() {
         reason: "Robo",
       })
     );
+
+    const cutOk = executeProtectedEngineCutoff(tenantId, {
+      imei: "865432109876543",
+      action: "cut",
+      totpCode: "123456",
+      actorName: "NOC",
+      reason: "Prueba corte 2FA",
+    });
+    assert.equal(cutOk.authorized, true);
+    assert.equal(cutOk.commandText, "RELAY,1#");
+    assert.equal(cutOk.result.action, "relay_cut");
+
+    const restoreOk = executeProtectedEngineCutoff(tenantId, {
+      imei: "865432109876543",
+      action: "restore",
+      totpCode: "123456",
+      actorName: "NOC",
+      reason: "Prueba restablecer 2FA",
+    });
+    assert.equal(restoreOk.authorized, true);
+    assert.equal(restoreOk.commandText, "RELAY,0#");
+    assert.equal(restoreOk.result.action, "relay_restore");
     console.log("   ✅ Pre-Op, Turnos RFID y protección 2FA en corte de motor OK");
   } finally {
     if (prevPre !== null) fs.writeFileSync(preOpFile, prevPre, "utf-8");
     else if (fs.existsSync(preOpFile)) fs.unlinkSync(preOpFile);
     if (prevSh !== null) fs.writeFileSync(shiftFile, prevSh, "utf-8");
     else if (fs.existsSync(shiftFile)) fs.unlinkSync(shiftFile);
+    if (prevCmdLog !== null) fs.writeFileSync(cmdLogFile, prevCmdLog, "utf-8");
+    else if (fs.existsSync(cmdLogFile)) fs.unlinkSync(cmdLogFile);
   }
 
   console.log("🎉 Todas las pruebas de Fase 4 pasaron correctamente.");

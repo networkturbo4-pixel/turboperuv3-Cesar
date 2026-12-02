@@ -616,13 +616,14 @@ export function executeProtectedEngineCutoff(
     throw new Error("Código 2FA inválido. Operación de corte de motor rechazada.");
   }
 
+  const actionPreset = params.action === "cut" ? "relay_cut" : "relay_restore";
   const commandText = params.action === "cut" ? "RELAY,1#" : "RELAY,0#";
   const result = sendGt06Command(
     tenantId,
     params.imei,
-    commandText,
+    { action: actionPreset },
     params.actorName,
-    { reason: params.reason, verified2FA: true } as any
+    true
   );
 
   return {
