@@ -8231,3 +8231,183 @@ html.dark #omnichannel-inbox-root .channel-tab-btn.active {
   padding-left: 32px !important;
   padding-right: 10px !important;
 }
+
+/* ============================================================================
+   ESTILO iOS — TARJETAS DE CHATS Y BURBUJAS TIPO iMESSAGE (CLARO Y OSCURO)
+   ============================================================================ */
+
+/* 1. Tarjetas de Conversación estilo iOS Messages */
+#omnichannel-inbox-root .inbox-conversations-list {
+  padding: 6px 8px !important;
+  gap: 2px !important;
+}
+
+#omnichannel-inbox-root .chat-conv-item {
+  position: relative !important;
+  display: flex !important;
+  align-items: center !important;
+  gap: 11px !important;
+  margin: 0 !important;
+  padding: 10px 12px !important;
+  border-radius: 14px !important;
+  border: none !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  transition: background-color 140ms ease, transform 100ms ease-out !important;
+}
+
+/* Eliminar barra vertical izquierda dura */
+#omnichannel-inbox-root .chat-conv-item.active::before {
+  display: none !important;
+  content: none !important;
+}
+
+/* Separador inset estilo iOS (inicia después del avatar) */
+#omnichannel-inbox-root .chat-conv-item::after {
+  content: "";
+  position: absolute;
+  left: 68px;
+  right: 14px;
+  bottom: 0;
+  height: 1px;
+  background: var(--ui-border);
+  opacity: 0.72;
+  pointer-events: none;
+  transition: opacity 120ms ease;
+}
+
+#omnichannel-inbox-root .chat-conv-item:last-child::after,
+#omnichannel-inbox-root .chat-conv-item:hover::after,
+#omnichannel-inbox-root .chat-conv-item.active::after {
+  opacity: 0;
+}
+
+#omnichannel-inbox-root .chat-conv-item:hover {
+  background: rgba(120, 120, 128, 0.08) !important;
+}
+
+html.dark #omnichannel-inbox-root .chat-conv-item:hover {
+  background: rgba(255, 255, 255, 0.05) !important;
+}
+
+#omnichannel-inbox-root .chat-conv-item.active {
+  background: rgba(var(--brand-primary-rgb, 0, 122, 255), 0.11) !important;
+}
+
+html.dark #omnichannel-inbox-root .chat-conv-item.active {
+  background: rgba(255, 255, 255, 0.09) !important;
+}
+
+#omnichannel-inbox-root .chat-conv-item:active {
+  transform: scale(0.982) !important;
+}
+
+#omnichannel-inbox-root .chat-conv-item .chat-avatar-circle,
+#omnichannel-inbox-root .chat-conv-item .conv-avatar {
+  width: 46px !important;
+  height: 46px !important;
+  border-radius: 50% !important;
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.06);
+  flex-shrink: 0 !important;
+}
+
+#omnichannel-inbox-root .chat-conv-item .conv-contact-name,
+#omnichannel-inbox-root .chat-conv-item .chat-conv-name {
+  font-size: 0.9rem !important;
+  font-weight: 600 !important;
+  letter-spacing: -0.018em !important;
+  color: var(--ui-text-1) !important;
+}
+
+#omnichannel-inbox-root .chat-conv-item .conv-last-msg,
+#omnichannel-inbox-root .chat-conv-item .chat-conv-preview {
+  font-size: 0.8rem !important;
+  color: var(--ui-text-3) !important;
+  line-height: 1.32 !important;
+}
+
+/* 2. Burbujas de Chat estilo iOS / iMessage */
+#omnichannel-inbox-root .chat-msg-row {
+  animation: iosBubbleIn 180ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+#omnichannel-inbox-root .chat-msg-row.incoming .chat-msg-bubble {
+  background: #e9e9eb !important;
+  color: #000000 !important;
+  border: none !important;
+  border-radius: 20px 20px 20px 6px !important;
+  box-shadow: none !important;
+  padding: 9px 14px !important;
+  font-size: 0.9rem !important;
+  line-height: 1.42 !important;
+  letter-spacing: -0.008em;
+}
+
+html.dark #omnichannel-inbox-root .chat-msg-row.incoming .chat-msg-bubble {
+  background: #262629 !important;
+  color: #ffffff !important;
+  border: none !important;
+}
+
+#omnichannel-inbox-root .chat-msg-row.incoming .chat-msg-time,
+#omnichannel-inbox-root .chat-msg-row.incoming .chat-msg-via-label {
+  color: rgba(60, 60, 67, 0.62) !important;
+}
+
+html.dark #omnichannel-inbox-root .chat-msg-row.incoming .chat-msg-time,
+html.dark #omnichannel-inbox-root .chat-msg-row.incoming .chat-msg-via-label {
+  color: rgba(235, 235, 245, 0.56) !important;
+}
+
+#omnichannel-inbox-root .chat-msg-row.outgoing:not(.is-chatbot) .chat-msg-bubble {
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--ui-accent) 88%, #ffffff 12%) 0%,
+    var(--ui-accent) 100%
+  ) !important;
+  color: #ffffff !important;
+  border: none !important;
+  border-radius: 20px 20px 6px 20px !important;
+  box-shadow: 0 2px 10px rgba(var(--brand-primary-rgb, 0, 122, 255), 0.2) !important;
+  padding: 9px 14px !important;
+  font-size: 0.9rem !important;
+  line-height: 1.42 !important;
+  letter-spacing: -0.008em;
+}
+
+#omnichannel-inbox-root .chat-msg-meta-top {
+  margin-bottom: 3px !important;
+  gap: 8px !important;
+  opacity: 0.8;
+}
+
+#omnichannel-inbox-root .chat-msg-sender-name {
+  font-size: 0.71rem !important;
+  font-weight: 600 !important;
+}
+
+#omnichannel-inbox-root .chat-msg-via-label {
+  font-size: 0.65rem !important;
+  font-weight: 500 !important;
+}
+
+#omnichannel-inbox-root .chat-msg-footer-row {
+  margin-top: 3px !important;
+}
+
+@keyframes iosBubbleIn {
+  from {
+    opacity: 0;
+    transform: translateY(6px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #omnichannel-inbox-root .chat-msg-row {
+    animation: none !important;
+  }
+}

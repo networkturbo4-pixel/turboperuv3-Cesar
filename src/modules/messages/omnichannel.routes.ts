@@ -537,7 +537,7 @@ export const omnichannelRoutes: FastifyPluginAsync = async (fastify) => {
     try {
       reply.raw.writeHead(200, headers);
       reply.raw.flushHeaders?.();
-      reply.raw.write("event: connected\ndata: {}\n\n");
+      reply.raw.write("retry: 1500\nevent: connected\ndata: {}\n\n");
     } catch {
       return;
     }
@@ -560,7 +560,7 @@ export const omnichannelRoutes: FastifyPluginAsync = async (fastify) => {
       } catch {
         // Ignorar
       }
-    }, 15000);
+    }, 10000);
 
     let cleanedUp = false;
     const cleanup = () => {

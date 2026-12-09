@@ -4284,7 +4284,7 @@ export function bindOmnichannelInboxEvents(callbacks: {
         if (sseDebounceTimer !== null) window.clearTimeout(sseDebounceTimer);
         sseDebounceTimer = window.setTimeout(() => {
           void runLiveInboxPoll(true);
-        }, 120);
+        }, 25);
       });
     } catch {
       // Fallback al polling periódico si SSE no está disponible
@@ -4292,8 +4292,9 @@ export function bindOmnichannelInboxEvents(callbacks: {
   }
 
   activeInboxPollTimer = window.setInterval(() => {
+    if (document.hidden) return;
     void runLiveInboxPoll(false);
-  }, 2500);
+  }, 1200);
 
   // Menú Desplegable de Opciones en PC
   const pcDropdown = document.getElementById('inbox-pc-dropdown-menu');
@@ -6162,8 +6163,48 @@ export function bindOmnichannelInboxEvents(callbacks: {
     const replyMediaType = sub.replyingTo?.media_type || 'none';
     sub.replyingTo = null;
 
+    // ── ENVÍO OPTIMISTA 0ms (aparece al instante estilo iOS/WhatsApp) ────────
+    const now = new Date();
+    const hh = String(now.getHours()).padStart(2, '0');
+    const mm = String(now.getMinutes()).padStart(2, '0');
+    const tempId = -Date.now();
+    const targetConvId = activeConv.id;
+
+    const optimisticMsg: OmnichannelMessage = {
+      id: tempId,
+      conversation_id: targetConvId,
+      sender_type: 'agent',
+      sender_name: 'Agente',
+      body: bodyText || (attachment ? `[${attachment.media_type}]` : ''),
+      delivery_via: activeConv.octuvia_conversation_id ? 'octuvia' : 'meta',
+      time_label: `${hh}:${mm}`,
+      media_type: attachment?.media_type || 'none',
+      media_url: attachment?.media_url || '',
+      media_filename: attachment?.media_filename || '',
+      media_mimetype: attachment?.media_mimetype || '',
+      delivery_status: 'queued',
+      created_at: now.toISOString(),
+      reply_to_id: replyId,
+      reply_to_sender: replySender,
+      reply_to_body: replyBody,
+      reply_to_media_url: replyMediaUrl,
+      reply_to_media_type: replyMediaType,
+    };
+
+    sub.messages = [...sub.messages, optimisticMsg];
+    conversationMessagesCache.set(targetConvId, sub.messages);
+    activeConv.last_message_text = bodyText || attachment?.media_filename || 'Archivo adjunto';
+    activeConv.last_message_time = `${hh}:${mm}`;
+    sub.lastSentMessageId = tempId;
+    rerender();
+
+    // Scroll instantáneo y reenfocar input inmediatamente
+    const optRow = document.querySelector(`.chat-msg-row[data-id="${tempId}"]`) as HTMLElement | null;
+    optRow?.scrollIntoView({ behavior: 'auto', block: 'end' });
+    (document.getElementById('chat-composer-input') as HTMLTextAreaElement | null)?.focus();
+
     try {
-      const sendUrl = `/api/inbox/conversations/${activeConv.id}/messages`;
+      const sendUrl = `/api/inbox/conversations/${targetConvId}/messages`;
       const sendPayload = {
         body: bodyText,
         media_type: attachment?.media_type || 'none',
@@ -6194,28 +6235,37 @@ export function bindOmnichannelInboxEvents(callbacks: {
       } finally {
         progress?.done();
       }
-      if (res?.message?.id) {
-        sub.lastSentMessageId = res.message.id;
-      }
-      await refreshInbox();
 
-      if (sub.lastSentMessageId) {
-        const sentRow = document.querySelector(`.chat-msg-row[data-id="${sub.lastSentMessageId}"]`) as HTMLElement | null;
-        if (sentRow) {
-          sentRow.scrollIntoView({ behavior: 'smooth', block: 'end' });
-          sentRow.classList.add('chat-msg-highlight-pulse');
-          setTimeout(() => {
-            sentRow.classList.remove('chat-msg-highlight-pulse');
-            if (sub.lastSentMessageId === res?.message?.id) {
-              sub.lastSentMessageId = null;
-            }
-          }, 2600);
+      if (res?.message?.id) {
+        const realMsg = res.message;
+        sub.lastSentMessageId = realMsg.id;
+        // Reemplazar mensaje optimista por el confirmado del servidor sin recarga completa
+        const currentList = conversationMessagesCache.get(targetConvId) || sub.messages;
+        const alreadyHasReal = currentList.some((m) => m.id === realMsg.id);
+        const nextList = alreadyHasReal
+          ? currentList.filter((m) => m.id !== tempId)
+          : currentList.map((m) => (m.id === tempId ? realMsg : m));
+        conversationMessagesCache.set(targetConvId, nextList);
+        if (sub.selectedConversationId === targetConvId) {
+          sub.messages = nextList;
+          rerender();
         }
+      } else {
+        void refreshInbox();
       }
     } catch (err) {
+      // Marcar el mensaje optimista como fallido
+      const currentList = conversationMessagesCache.get(targetConvId) || sub.messages;
+      const failedList = currentList.map((m) =>
+        m.id === tempId ? { ...m, delivery_status: 'failed' as const } : m
+      );
+      conversationMessagesCache.set(targetConvId, failedList);
+      if (sub.selectedConversationId === targetConvId) {
+        sub.messages = failedList;
+        rerender();
+      }
       showSystemToast('Error al enviar mensaje', (err as Error).message, 'danger');
     } finally {
-      // Reenfocar SIEMPRE el campo de mensaje para continuar escribiendo sin necesidad de hacer clic
       const inputAfter = document.getElementById('chat-composer-input') as HTMLTextAreaElement | null;
       inputAfter?.focus();
     }
