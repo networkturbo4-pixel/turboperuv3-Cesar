@@ -2,6 +2,7 @@ import {
   ConversationNoteItem,
   CrmTagItem,
   OmnichannelConversation,
+  UserItem,
 } from './types';
 import { showSystemToast } from './theme-engine';
 import { renderTicketCardDataUrl, getTicketStatusLabel, TicketCardData } from './ticket-card';
@@ -205,7 +206,21 @@ export function renderCrmRightPanelHtml(input: CrmPanelRenderInput): string {
               <option value="low">Baja</option>
             </select>
           </div>
-          <input type="text" id="crm-tkt-tech" class="form-control" placeholder="Técnico asignado (opcional)" />
+          <div class="crm-tech-picker" id="crm-tech-picker">
+            <input type="hidden" id="crm-tkt-tech" value="" />
+            <div id="crm-tech-selected-chip" class="crm-tech-selected-chip" style="display:none;"></div>
+            <div class="crm-tech-search-wrap" id="crm-tech-search-wrap">
+              <i class="ri-user-search-line crm-tech-search-ico" aria-hidden="true"></i>
+              <input
+                type="search"
+                id="crm-tkt-tech-search"
+                class="form-control crm-tech-search-input"
+                placeholder="Buscar técnico o usuario del sistema…"
+                autocomplete="off"
+              />
+            </div>
+            <div id="crm-tech-dropdown" class="crm-tech-dropdown" style="display:none;" role="listbox"></div>
+          </div>
           <textarea id="crm-tkt-desc" rows="2" class="form-control" placeholder="Detalle o diagnóstico breve (opcional)…"></textarea>
           <label style="display:flex;align-items:center;gap:6px;font-size:0.74rem;color:var(--ui-text-2);cursor:pointer;">
             <input type="checkbox" id="crm-tkt-notify" checked />
@@ -336,6 +351,7 @@ export function renderCrmRightPanelHtml(input: CrmPanelRenderInput): string {
 export interface CrmPanelBindCallbacks {
   conv: OmnichannelConversation;
   customer: any | null;
+  users?: UserItem[];
   apiFetch: <T = any>(url: string, init?: RequestInit) => Promise<T>;
   refreshInbox: () => Promise<void>;
   onSwitchTab: (tab: CrmRightTab) => void;
@@ -346,7 +362,7 @@ export interface CrmPanelBindCallbacks {
  * Conecta eventos del Panel CRM Derecho y carga de forma asíncrona los recibos mensuales y tickets reales.
  */
 export function bindCrmRightPanelEvents(cb: CrmPanelBindCallbacks): void {
-  const { conv, customer, apiFetch, refreshInbox, onSwitchTab, onClose } = cb;
+  const { conv, customer, users = [], apiFetch, refreshInbox, onSwitchTab, onClose } = cb;
   const panel = document.getElementById('crm-right-panel');
   if (!panel) return;
 
@@ -431,18 +447,155 @@ export function bindCrmRightPanelEvents(cb: CrmPanelBindCallbacks): void {
     });
   };
 
-  // Toggle formulario "+ Nuevo Ticket"
+  // Toggle formulario "+ Nuevo Ticket" + Buscador moderno de técnicos/usuarios del sistema
   const newTicketForm = panel.querySelector('#crm-rp-new-ticket-form') as HTMLFormElement | null;
+  const techHiddenInput = panel.querySelector('#crm-tkt-tech') as HTMLInputElement | null;
+  const techSearchInput = panel.querySelector('#crm-tkt-tech-search') as HTMLInputElement | null;
+  const techSearchWrap = panel.querySelector('#crm-tech-search-wrap') as HTMLElement | null;
+  const techDropdown = panel.querySelector('#crm-tech-dropdown') as HTMLElement | null;
+  const techSelectedChip = panel.querySelector('#crm-tech-selected-chip') as HTMLElement | null;
+
+  interface SystemUserOption {
+    id: string;
+    name: string;
+    role: string;
+    email: string;
+    avatarUrl: string;
+  }
+
+  let cachedSystemUsers: SystemUserOption[] = users.map((u: any) => ({
+    id: String(u.id || ''),
+    name: String(u.full_name || u.name || u.username || 'Usuario').trim(),
+    role: String(u.role_name || u.roleName || u.role || 'Usuario').trim(),
+    email: String(u.email || u.username || '').trim(),
+    avatarUrl: String(u.avatarUrl || u.avatar_url || '').trim(),
+  }));
+  let fetchedAllUsers = false;
+
+  const ensureAllSystemUsersLoaded = async () => {
+    if (fetchedAllUsers) return;
+    fetchedAllUsers = true;
+    try {
+      const res = await apiFetch<{ data?: any[]; users?: any[] }>('/api/users');
+      const list = Array.isArray(res?.data) ? res.data : Array.isArray(res?.users) ? res.users : [];
+      if (list.length > 0) {
+        cachedSystemUsers = list
+          .filter((u: any) => u.active !== false && u.status !== 'inactive')
+          .map((u: any) => ({
+            id: String(u.id || ''),
+            name: String(u.name || u.full_name || u.fullName || u.username || 'Usuario').trim(),
+            role: String(u.roleName || u.role_name || u.role || 'Usuario').trim(),
+            email: String(u.email || u.username || '').trim(),
+            avatarUrl: String(u.avatarUrl || u.avatar_url || '').trim(),
+          }));
+      }
+    } catch {
+      // mantener cachedSystemUsers de sub.users
+    }
+  };
+
+  const clearSelectedTechnician = () => {
+    if (techHiddenInput) techHiddenInput.value = '';
+    if (techSelectedChip) {
+      techSelectedChip.style.display = 'none';
+      techSelectedChip.innerHTML = '';
+    }
+    if (techSearchWrap) techSearchWrap.style.display = 'flex';
+    if (techSearchInput) techSearchInput.value = '';
+  };
+
+  const selectTechnician = (u: SystemUserOption) => {
+    if (techHiddenInput) techHiddenInput.value = u.name;
+    if (techDropdown) techDropdown.style.display = 'none';
+    if (techSearchWrap) techSearchWrap.style.display = 'none';
+    if (techSelectedChip) {
+      const initials = u.name.split(/\s+/).map((w) => w[0] || '').join('').slice(0, 2).toUpperCase() || 'US';
+      techSelectedChip.innerHTML = `
+        <span class="crm-tech-mini-av">${u.avatarUrl ? `<img src="${esc(u.avatarUrl)}" alt="" />` : esc(initials)}</span>
+        <div style="min-width:0;flex:1;">
+          <strong style="display:block;font-size:0.78rem;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(u.name)}</strong>
+          <span style="display:block;font-size:0.68rem;color:var(--ui-text-3);">${esc(u.role)}</span>
+        </div>
+        <button type="button" id="btn-crm-tech-clear" class="crm-tech-clear-btn" title="Quitar técnico">
+          <i class="ri-close-line"></i>
+        </button>
+      `;
+      techSelectedChip.style.display = 'flex';
+      techSelectedChip.querySelector('#btn-crm-tech-clear')?.addEventListener('click', () => {
+        clearSelectedTechnician();
+        techSearchInput?.focus();
+      });
+    }
+  };
+
+  const renderTechDropdown = (query: string) => {
+    if (!techDropdown) return;
+    const q = query.trim().toLowerCase();
+    const matches = cachedSystemUsers.filter(
+      (u) =>
+        !q ||
+        u.name.toLowerCase().includes(q) ||
+        u.role.toLowerCase().includes(q) ||
+        u.email.toLowerCase().includes(q)
+    );
+    if (matches.length === 0) {
+      techDropdown.innerHTML = `<div class="crm-tech-empty">No se encontraron usuarios para "${esc(query)}"</div>`;
+    } else {
+      techDropdown.innerHTML = matches
+        .slice(0, 12)
+        .map((u, idx) => {
+          const initials = u.name.split(/\s+/).map((w) => w[0] || '').join('').slice(0, 2).toUpperCase() || 'US';
+          return `
+            <button type="button" class="crm-tech-opt js-crm-tech-opt" data-idx="${idx}" role="option">
+              <span class="crm-tech-mini-av">${u.avatarUrl ? `<img src="${esc(u.avatarUrl)}" alt="" />` : esc(initials)}</span>
+              <span class="crm-tech-opt-info">
+                <strong>${esc(u.name)}</strong>
+                <small>${esc(u.role)}${u.email ? ` · ${esc(u.email)}` : ''}</small>
+              </span>
+            </button>
+          `;
+        })
+        .join('');
+      techDropdown.querySelectorAll('.js-crm-tech-opt').forEach((opt) => {
+        opt.addEventListener('mousedown', (ev) => {
+          ev.preventDefault();
+          const idx = Number((opt as HTMLElement).dataset.idx);
+          const picked = matches[idx];
+          if (picked) selectTechnician(picked);
+        });
+      });
+    }
+    techDropdown.style.display = 'flex';
+  };
+
+  techSearchInput?.addEventListener('focus', async () => {
+    await ensureAllSystemUsersLoaded();
+    renderTechDropdown(techSearchInput.value);
+  });
+  techSearchInput?.addEventListener('input', () => {
+    renderTechDropdown(techSearchInput.value);
+  });
+  techSearchInput?.addEventListener('blur', () => {
+    setTimeout(() => {
+      if (techDropdown) techDropdown.style.display = 'none';
+    }, 160);
+  });
+
   panel.querySelector('#btn-crm-toggle-new-ticket')?.addEventListener('click', () => {
     if (!newTicketForm) return;
     const show = newTicketForm.style.display === 'none';
     newTicketForm.style.display = show ? 'flex' : 'none';
     if (show) {
+      void ensureAllSystemUsersLoaded();
       (panel.querySelector('#crm-tkt-subject') as HTMLInputElement | null)?.focus();
     }
   });
   panel.querySelector('#btn-crm-cancel-new-ticket')?.addEventListener('click', () => {
-    if (newTicketForm) newTicketForm.style.display = 'none';
+    if (newTicketForm) {
+      newTicketForm.reset();
+      clearSelectedTechnician();
+      newTicketForm.style.display = 'none';
+    }
   });
 
   newTicketForm?.addEventListener('submit', async (e) => {
@@ -472,6 +625,7 @@ export function bindCrmRightPanelEvents(cb: CrmPanelBindCallbacks): void {
         }),
       });
       newTicketForm.reset();
+      clearSelectedTechnician();
       newTicketForm.style.display = 'none';
 
       if (notifyClient && created?.ticket) {

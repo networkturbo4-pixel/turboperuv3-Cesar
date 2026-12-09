@@ -4672,6 +4672,7 @@ export function bindOmnichannelInboxEvents(callbacks: {
     bindCrmRightPanelEvents({
       conv: activeConvForCrm,
       customer: findRegisteredCustomerForConv(activeConvForCrm),
+      users: sub.users,
       apiFetch,
       refreshInbox,
       onSwitchTab: (tab) => {

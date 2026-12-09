@@ -8478,3 +8478,147 @@ html.dark #omnichannel-inbox-root .chat-msg-row.incoming .chat-msg-via-label {
   font-size: 0.78rem;
   padding: 6px 9px;
 }
+
+/* Buscador moderno de técnicos / usuarios del sistema */
+#omnichannel-inbox-root .crm-tech-picker {
+  position: relative;
+  width: 100%;
+}
+
+#omnichannel-inbox-root .crm-tech-search-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+#omnichannel-inbox-root .crm-tech-search-ico {
+  position: absolute;
+  left: 10px;
+  font-size: 0.92rem;
+  color: var(--ui-text-3);
+  pointer-events: none;
+}
+
+#omnichannel-inbox-root .crm-tech-search-input {
+  width: 100%;
+  padding-left: 31px !important;
+}
+
+#omnichannel-inbox-root .crm-tech-selected-chip {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 9px;
+  border-radius: 10px;
+  background: var(--ui-panel);
+  border: 1px solid var(--ui-border-strong);
+  color: var(--ui-text-1);
+}
+
+#omnichannel-inbox-root .crm-tech-mini-av {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: var(--ui-accent-soft);
+  color: var(--ui-accent);
+  font-size: 0.7rem;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  flex-shrink: 0;
+}
+
+#omnichannel-inbox-root .crm-tech-mini-av img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+#omnichannel-inbox-root .crm-tech-clear-btn {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  border: none;
+  background: transparent;
+  color: var(--ui-text-3);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+#omnichannel-inbox-root .crm-tech-clear-btn:hover {
+  background: rgba(239, 68, 68, 0.12);
+  color: #ef4444;
+}
+
+#omnichannel-inbox-root .crm-tech-dropdown {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  right: 0;
+  z-index: 140;
+  max-height: 210px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 5px;
+  border-radius: 12px;
+  background: var(--ui-panel);
+  border: 1px solid var(--ui-border);
+  box-shadow: var(--ui-popover-shadow);
+  animation: fluidModalIn 130ms ease-out both;
+}
+
+#omnichannel-inbox-root .crm-tech-opt {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 7px 8px;
+  border-radius: 9px;
+  border: none;
+  background: transparent;
+  color: var(--ui-text-1);
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 120ms ease;
+}
+
+#omnichannel-inbox-root .crm-tech-opt:hover {
+  background: var(--ui-hover);
+}
+
+#omnichannel-inbox-root .crm-tech-opt-info {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  flex: 1;
+  line-height: 1.2;
+}
+
+#omnichannel-inbox-root .crm-tech-opt-info strong {
+  font-size: 0.78rem;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+#omnichannel-inbox-root .crm-tech-opt-info small {
+  font-size: 0.68rem;
+  color: var(--ui-text-3);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+#omnichannel-inbox-root .crm-tech-empty {
+  padding: 10px 8px;
+  text-align: center;
+  font-size: 0.74rem;
+  color: var(--ui-text-3);
+}
