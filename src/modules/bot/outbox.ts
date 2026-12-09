@@ -6,6 +6,11 @@ import {
 } from "../messages/whatsapp-qr-service";
 import { sendFacebookMessage } from "../messages/facebook-service";
 import { sendInstagramMessage } from "../messages/instagram-service";
+import {
+  dispatchOctuviaMessageForConversation,
+  getOctuviaConfig,
+  resolveOctuviaAccountIdForChannel,
+} from "../messages/octuvia.service";
 import { BotContext } from "./bot.types";
 
 function computeHumanDelayMs(text: string): number {
@@ -43,8 +48,35 @@ export class BotOutbox {
     let deliveryVia = "bot";
     let deliveryStatus = "sent";
     let waMessageId = "";
+    let octuviaMessageId = "";
 
-    if (channel === "whatsapp") {
+    const octCfg = await getOctuviaConfig(ctx.tenantId).catch(() => null);
+    const convRowRes = await db
+      .query(
+        "SELECT id, channel, contact_handle, octuvia_conversation_id, octuvia_account_id, window_expires_at, human_agent_window_expires_at FROM omnichannel_conversations WHERE id = $1 LIMIT 1",
+        [ctx.conversation.id]
+      )
+      .catch(() => ({ rows: [] as any[] }));
+    const convRow = convRowRes.rows[0];
+    const useOctuvia =
+      Boolean(octCfg?.enabled) &&
+      ["whatsapp", "facebook", "instagram"].includes(channel) &&
+      (Boolean(convRow?.octuvia_conversation_id) ||
+        Boolean(octCfg && resolveOctuviaAccountIdForChannel(octCfg, channel)));
+
+    if (useOctuvia && convRow) {
+      deliveryVia = "octuvia";
+      const octRes = await dispatchOctuviaMessageForConversation(ctx.tenantId, convRow, {
+        type: "text",
+        body: cleanText,
+      });
+      if (octRes.success) {
+        octuviaMessageId = octRes.octuviaMessageId || "";
+        deliveryStatus = "sent";
+      } else {
+        deliveryStatus = "failed";
+      }
+    } else if (channel === "whatsapp") {
       deliveryVia = "wa-qr";
       const waState = getWhatsAppQrRuntimeState();
       if (waState.status === "connected") {
@@ -88,8 +120,8 @@ export class BotOutbox {
 
     const ins = await db.query<{ id: number }>(
       `INSERT INTO omnichannel_messages
-       (conversation_id, sender_type, sender_name, body, delivery_via, time_label, wa_message_id, delivery_status, queued_at)
-       VALUES ($1, 'bot', $2, $3, $4, $5, $6, $7, $8::timestamptz)
+       (conversation_id, sender_type, sender_name, body, delivery_via, time_label, wa_message_id, octuvia_message_id, delivery_status, queued_at)
+       VALUES ($1, 'bot', $2, $3, $4, $5, $6, $7, $8, $9::timestamptz)
        RETURNING id`,
       [
         ctx.conversation.id,
@@ -98,6 +130,7 @@ export class BotOutbox {
         deliveryVia,
         timeLabel,
         waMessageId,
+        octuviaMessageId,
         deliveryStatus,
         deliveryStatus === "queued" ? now.toISOString() : null,
       ]

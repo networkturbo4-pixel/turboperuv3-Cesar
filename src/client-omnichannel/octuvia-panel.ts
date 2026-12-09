@@ -1,0 +1,1054 @@
+import { ChannelConnections, OmnichannelConversation } from './types';
+
+function esc(str: any): string {
+  return String(str ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
+async function apiOctuvia<T = any>(url: string, opts: RequestInit = {}): Promise<T> {
+  const token =
+    localStorage.getItem('tn_token') ||
+    localStorage.getItem('token') ||
+    sessionStorage.getItem('tn_token') ||
+    '';
+  const headers: Record<string, string> = {
+    'Content-Type': 'application/json',
+    ...(opts.headers as Record<string, string> | undefined),
+  };
+  if (token && !headers['Authorization']) {
+    headers['Authorization'] = `Bearer ${token}`;
+  }
+  const res = await fetch(url, {
+    credentials: 'include',
+    ...opts,
+    headers,
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    throw new Error(data?.error || data?.message || `HTTP ${res.status}`);
+  }
+  return data as T;
+}
+
+/**
+ * Tarjeta completa de configuración Octuvia API (WhatsApp, Messenger e Instagram DM)
+ * para la pestaña de Conexiones.
+ */
+export function renderOctuviaConnectionsCardHtml(
+  conn: ChannelConnections,
+  canEdit: boolean
+): string {
+  const disabledAttr = canEdit ? '' : 'disabled';
+  const enabled = Boolean(conn.octuvia_enabled);
+  const webhookUrl = `${window.location.origin}/webhooks/octuvia`;
+  const accounts: any[] = Array.isArray(conn.octuvia_accounts_json)
+    ? conn.octuvia_accounts_json
+    : [];
+
+  const renderAccountOptions = (platform: string, selectedId: string) => {
+    const filtered = accounts.filter((a) => a.platform === platform);
+    const opts = [
+      `<option value="">— Seleccionar cuenta ${platform} —</option>`,
+      ...filtered.map(
+        (a) =>
+          `<option value="${esc(a.id)}" ${a.id === selectedId ? 'selected' : ''}>${esc(
+            a.display_name || a.name || a.phone_number || a.username || a.id
+          )} (${esc(a.status || 'active')})</option>`
+      ),
+    ];
+    if (selectedId && !filtered.some((a) => a.id === selectedId)) {
+      opts.push(`<option value="${esc(selectedId)}" selected>${esc(selectedId)}</option>`);
+    }
+    return opts.join('');
+  };
+
+  const waSelected = conn.octuvia_whatsapp_account_id || '';
+  const fbSelected = conn.octuvia_facebook_account_id || '';
+  const igSelected = conn.octuvia_instagram_account_id || '';
+  const waAcc = accounts.find((a) => a.id === waSelected);
+  const fbAcc = accounts.find((a) => a.id === fbSelected);
+  const igAcc = accounts.find((a) => a.id === igSelected);
+
+  return `
+    <!-- 1. CREDENCIALES PRINCIPALES Y WEBHOOK DE OCTUVIA -->
+    <div class="crm-widget crm-widget-accent-top" id="octuvia-connections-card" style="border-top-color:#6D28D9;">
+      <div style="display:flex;flex-wrap:wrap;align-items:flex-start;justify-content:space-between;gap:1rem;margin-bottom:1.1rem;">
+        <div>
+          <h3 style="font-size:1.15rem;display:flex;align-items:center;gap:0.5rem;">
+            <span style="display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;border-radius:8px;background:#6D28D9;color:#fff;font-weight:800;font-size:13px;">O</span>
+            <span>Octuvia API Omnicanal — WhatsApp, Messenger e Instagram DM</span>
+          </h3>
+          <p style="font-size:0.84rem;color:var(--text-muted);margin-top:0.2rem;">
+            Unifica todos tus canales oficiales con <strong>api.octuvia.com/v1</strong>: mensajes, plantillas, botones interactivos, archivos, reacciones, lectura, escribiendo…, comentarios, menciones, leads y conversiones.
+          </p>
+        </div>
+        <div style="display:flex;align-items:center;gap:0.6rem;">
+          <span class="micro-perm-pill ${enabled ? 'on' : 'off'}">
+            <span class="status-dot"></span>
+            <span>${enabled ? 'Octuvia Activo' : 'Inactivo'}</span>
+          </span>
+          <button type="button" class="btn btn-secondary btn-sm" id="btn-open-octuvia-hub">
+            <span>Abrir Hub Octuvia</span>
+          </button>
+        </div>
+      </div>
+
+      <div style="margin-bottom:0.95rem;padding:0.75rem 0.9rem;border-radius:0.75rem;background:var(--surface-subtle);border:1px solid var(--widget-border);display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:0.75rem;">
+        <label style="display:flex;align-items:center;gap:0.6rem;font-size:0.88rem;font-weight:600;cursor:pointer;margin:0;">
+          <input type="checkbox" id="octuvia-enabled-toggle" switch ${enabled ? 'checked' : ''} ${disabledAttr} />
+          <span>Activar Octuvia como motor principal de mensajería omnicanal</span>
+        </label>
+        <span style="font-size:0.76rem;color:var(--text-muted);">Cuentas sincronizadas: <strong>${accounts.length}</strong></span>
+      </div>
+
+      <div class="config-grid-3" style="gap:0.85rem;">
+        <div class="form-group">
+          <label class="form-label" for="octuvia-api-key">Secret API Key (Bearer octuvia_live_…) *</label>
+          <input type="password" id="octuvia-api-key" class="form-control" placeholder="octuvia_live_..." value="${esc(
+            conn.octuvia_api_key || ''
+          )}" ${disabledAttr} />
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="octuvia-webhook-secret">Webhook Signing Secret (whsec_…)</label>
+          <input type="password" id="octuvia-webhook-secret" class="form-control" placeholder="whsec_..." value="${esc(
+            conn.octuvia_webhook_secret || ''
+          )}" ${disabledAttr} />
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="octuvia-base-url">API Base URL</label>
+          <input type="url" id="octuvia-base-url" class="form-control" value="${esc(
+            conn.octuvia_base_url || 'https://api.octuvia.com/v1'
+          )}" ${disabledAttr} />
+        </div>
+      </div>
+
+      <div style="margin-top:0.9rem;padding:0.85rem;border-radius:0.75rem;background:var(--surface-subtle);border:1px solid var(--widget-border);display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:0.75rem;">
+        <div style="font-size:0.8rem;">
+          <strong>URL de Webhook Octuvia:</strong>
+          <code id="octuvia-webhook-url-text" style="margin-left:0.4rem;padding:0.15rem 0.5rem;border-radius:6px;background:rgba(109,40,217,0.12);color:#6D28D9;">${esc(
+            webhookUrl
+          )}</code>
+        </div>
+        <div style="display:flex;flex-wrap:wrap;gap:0.45rem;">
+          <button type="button" class="btn btn-secondary btn-sm" id="btn-octuvia-copy-webhook">Copiar URL</button>
+          <button type="button" class="btn btn-secondary btn-sm" id="btn-octuvia-register-webhook" ${disabledAttr}>Registrar Webhook Automático</button>
+        </div>
+      </div>
+
+      <div style="display:flex;flex-wrap:wrap;align-items:center;gap:0.55rem;margin-top:1rem;">
+        <button type="button" class="btn btn-primary btn-sm" id="btn-octuvia-save" ${disabledAttr}>Guardar Configuración Octuvia</button>
+        <button type="button" class="btn btn-secondary btn-sm" id="btn-octuvia-test">Probar Conexión</button>
+        <button type="button" class="btn btn-secondary btn-sm" id="btn-octuvia-sync">Sincronizar Cuentas y Chats</button>
+      </div>
+      <div id="octuvia-status-feedback" style="margin-top:0.65rem;font-size:0.8rem;color:var(--text-muted);"></div>
+    </div>
+
+    <!-- 2. CANALES CONECTADOS VÍA OCTUVIA (WHATSAPP, MESSENGER E INSTAGRAM DM) -->
+    <div class="config-grid-3">
+      <!-- WHATSAPP OCTUVIA -->
+      <div class="crm-widget" style="border-top:3px solid #10b981;display:flex;flex-direction:column;justify-content:space-between;gap:0.9rem;">
+        <div style="display:flex;flex-direction:column;gap:0.8rem;">
+          <div style="display:flex;align-items:center;justify-content:space-between;">
+            <div style="display:flex;align-items:center;gap:0.55rem;">
+              <span style="width:36px;height:36px;border-radius:10px;background:#10b981;color:#fff;display:inline-flex;align-items:center;justify-content:center;font-weight:800;font-size:15px;">WA</span>
+              <div>
+                <h4 style="font-size:1rem;margin:0;">WhatsApp (Octuvia)</h4>
+                <span style="font-size:0.73rem;color:var(--text-muted);">${esc(waAcc?.phone_number || waAcc?.display_name || 'Cloud API y Coexistencia')}</span>
+              </div>
+            </div>
+            <span class="micro-perm-pill ${waSelected ? 'on' : 'off'}">
+              <span class="status-dot"></span>
+              <span>${waSelected ? 'Configurado' : 'Sin asignar'}</span>
+            </span>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label" for="octuvia-wa-account">Cuenta WhatsApp (acc_…)</label>
+            <select id="octuvia-wa-account" class="form-control" ${disabledAttr}>
+              ${renderAccountOptions('whatsapp', waSelected)}
+            </select>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label" for="octuvia-wa-account-manual">O pegar Account ID manual</label>
+            <input type="text" id="octuvia-wa-account-manual" class="form-control" placeholder="acc_01J..." value="${esc(waSelected)}" ${disabledAttr} />
+          </div>
+
+          <div class="form-group">
+            <label class="form-label" for="octuvia-wa-onboarding">Modalidad de conexión WhatsApp</label>
+            <select id="octuvia-wa-onboarding" class="form-control" ${disabledAttr}>
+              <option value="cloud_api">Cloud API (Solo API)</option>
+              <option value="business_app">Business App (Coexistencia con móvil)</option>
+            </select>
+          </div>
+        </div>
+
+        <div style="display:flex;flex-direction:column;gap:0.45rem;">
+          <button type="button" class="btn btn-primary btn-sm js-octuvia-connect-link" data-platform="whatsapp" ${disabledAttr}>
+            + Conectar WhatsApp (Connect Link)
+          </button>
+          <div style="display:flex;gap:0.45rem;">
+            <button type="button" class="btn btn-secondary btn-sm" id="btn-octuvia-wa-credentials" style="flex:1;" ${disabledAttr}>Credenciales</button>
+            <button type="button" class="btn btn-secondary btn-sm" id="btn-octuvia-wa-profile" style="flex:1;" ${disabledAttr}>Perfil WA</button>
+            <button type="button" class="btn btn-secondary btn-sm" id="btn-octuvia-wa-reconnect" ${disabledAttr}>Reconectar</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- FACEBOOK MESSENGER OCTUVIA -->
+      <div class="crm-widget" style="border-top:3px solid #2563eb;display:flex;flex-direction:column;justify-content:space-between;gap:0.9rem;">
+        <div style="display:flex;flex-direction:column;gap:0.8rem;">
+          <div style="display:flex;align-items:center;justify-content:space-between;">
+            <div style="display:flex;align-items:center;gap:0.55rem;">
+              <span style="width:36px;height:36px;border-radius:10px;background:#2563eb;color:#fff;display:inline-flex;align-items:center;justify-content:center;font-weight:800;font-size:15px;">FB</span>
+              <div>
+                <h4 style="font-size:1rem;margin:0;">Facebook Messenger (Octuvia)</h4>
+                <span style="font-size:0.73rem;color:var(--text-muted);">${esc(fbAcc?.display_name || fbAcc?.name || 'Mensajes, Comentarios y Leads')}</span>
+              </div>
+            </div>
+            <span class="micro-perm-pill ${fbSelected ? 'on' : 'off'}">
+              <span class="status-dot"></span>
+              <span>${fbSelected ? 'Configurado' : 'Sin asignar'}</span>
+            </span>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label" for="octuvia-fb-account">Página Messenger (acc_…)</label>
+            <select id="octuvia-fb-account" class="form-control" ${disabledAttr}>
+              ${renderAccountOptions('facebook', fbSelected)}
+            </select>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label" for="octuvia-fb-account-manual">O pegar Account ID manual</label>
+            <input type="text" id="octuvia-fb-account-manual" class="form-control" placeholder="acc_01J..." value="${esc(fbSelected)}" ${disabledAttr} />
+          </div>
+
+          <p style="font-size:0.76rem;color:var(--text-muted);margin:0;">
+            Soporta texto, archivos, respuestas rápidas, botones, carruseles, ventana <code>human_agent</code> (7 días), comentarios y Lead Ads.
+          </p>
+        </div>
+
+        <div style="display:flex;flex-direction:column;gap:0.45rem;">
+          <button type="button" class="btn btn-primary btn-sm js-octuvia-connect-link" data-platform="facebook" ${disabledAttr}>
+            + Conectar Messenger (Connect Link)
+          </button>
+          <button type="button" class="btn btn-secondary btn-sm js-octuvia-sync-channel" data-channel="facebook">
+            Sincronizar Chats de Messenger
+          </button>
+        </div>
+      </div>
+
+      <!-- INSTAGRAM DM OCTUVIA -->
+      <div class="crm-widget" style="border-top:3px solid #ec4899;display:flex;flex-direction:column;justify-content:space-between;gap:0.9rem;">
+        <div style="display:flex;flex-direction:column;gap:0.8rem;">
+          <div style="display:flex;align-items:center;justify-content:space-between;">
+            <div style="display:flex;align-items:center;gap:0.55rem;">
+              <span style="width:36px;height:36px;border-radius:10px;background:linear-gradient(135deg,#f59e0b,#ec4899,#8b5cf6);color:#fff;display:inline-flex;align-items:center;justify-content:center;font-weight:800;font-size:15px;">IG</span>
+              <div>
+                <h4 style="font-size:1rem;margin:0;">Instagram DM (Octuvia)</h4>
+                <span style="font-size:0.73rem;color:var(--text-muted);">${esc(igAcc?.username || igAcc?.display_name || 'DMs, Historias y Menciones')}</span>
+              </div>
+            </div>
+            <span class="micro-perm-pill ${igSelected ? 'on' : 'off'}">
+              <span class="status-dot"></span>
+              <span>${igSelected ? 'Configurado' : 'Sin asignar'}</span>
+            </span>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label" for="octuvia-ig-account">Cuenta Instagram (acc_…)</label>
+            <select id="octuvia-ig-account" class="form-control" ${disabledAttr}>
+              ${renderAccountOptions('instagram', igSelected)}
+            </select>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label" for="octuvia-ig-account-manual">O pegar Account ID manual</label>
+            <input type="text" id="octuvia-ig-account-manual" class="form-control" placeholder="acc_01J..." value="${esc(igSelected)}" ${disabledAttr} />
+          </div>
+
+          <p style="font-size:0.76rem;color:var(--text-muted);margin:0;">
+            Soporta DMs, archivos, respuestas rápidas, botones, carruseles, menciones en historias, comentarios y ventana <code>human_agent</code>.
+          </p>
+        </div>
+
+        <div style="display:flex;flex-direction:column;gap:0.45rem;">
+          <button type="button" class="btn btn-primary btn-sm js-octuvia-connect-link" data-platform="instagram" ${disabledAttr}>
+            + Conectar Instagram (Connect Link)
+          </button>
+          <button type="button" class="btn btn-secondary btn-sm js-octuvia-sync-channel" data-channel="instagram">
+            Sincronizar Chats de Instagram
+          </button>
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+export function bindOctuviaConnectionsEvents(callbacks: {
+  onReloadConnections: () => Promise<void>;
+  notify?: (msg: string, type?: 'success' | 'error' | 'info') => void;
+}): void {
+  const feedback = document.getElementById('octuvia-status-feedback');
+  const showMsg = (msg: string, type: 'success' | 'error' | 'info' = 'info') => {
+    if (feedback) {
+      feedback.textContent = msg;
+      feedback.style.color =
+        type === 'error' ? '#ef4444' : type === 'success' ? '#10b981' : 'var(--text-muted)';
+    }
+    callbacks.notify?.(msg, type);
+  };
+
+  document.getElementById('btn-octuvia-copy-webhook')?.addEventListener('click', async () => {
+    const txt = document.getElementById('octuvia-webhook-url-text')?.textContent?.trim() || '';
+    try {
+      await navigator.clipboard.writeText(txt);
+      showMsg('URL de Webhook copiada al portapapeles.', 'success');
+    } catch {
+      showMsg(`URL de Webhook: ${txt}`, 'info');
+    }
+  });
+
+  // Sincronizar selectores <-> inputs manuales de Account ID
+  const bindSyncPair = (selId: string, manualId: string) => {
+    const sel = document.getElementById(selId) as HTMLSelectElement | null;
+    const man = document.getElementById(manualId) as HTMLInputElement | null;
+    sel?.addEventListener('change', () => {
+      if (man && sel.value) man.value = sel.value;
+    });
+  };
+  bindSyncPair('octuvia-wa-account', 'octuvia-wa-account-manual');
+  bindSyncPair('octuvia-fb-account', 'octuvia-fb-account-manual');
+  bindSyncPair('octuvia-ig-account', 'octuvia-ig-account-manual');
+
+  const getAccountIdValue = (selId: string, manualId: string) =>
+    (document.getElementById(manualId) as HTMLInputElement | null)?.value?.trim() ||
+    (document.getElementById(selId) as HTMLSelectElement | null)?.value?.trim() ||
+    '';
+
+  document.getElementById('btn-octuvia-save')?.addEventListener('click', async () => {
+    try {
+      showMsg('Guardando configuración de Octuvia...');
+      const payload = {
+        enabled: (document.getElementById('octuvia-enabled-toggle') as HTMLInputElement)?.checked,
+        baseUrl: (document.getElementById('octuvia-base-url') as HTMLInputElement)?.value?.trim(),
+        apiKey: (document.getElementById('octuvia-api-key') as HTMLInputElement)?.value?.trim(),
+        webhookSecret: (document.getElementById('octuvia-webhook-secret') as HTMLInputElement)?.value?.trim(),
+        whatsappAccountId: getAccountIdValue('octuvia-wa-account', 'octuvia-wa-account-manual'),
+        facebookAccountId: getAccountIdValue('octuvia-fb-account', 'octuvia-fb-account-manual'),
+        instagramAccountId: getAccountIdValue('octuvia-ig-account', 'octuvia-ig-account-manual'),
+      };
+      await apiOctuvia('/api/octuvia/config', { method: 'PUT', body: JSON.stringify(payload) });
+      showMsg('Configuración de Octuvia guardada y cuentas sincronizadas.', 'success');
+      await callbacks.onReloadConnections();
+    } catch (err: any) {
+      showMsg(`Error guardando Octuvia: ${err.message}`, 'error');
+    }
+  });
+
+  document.getElementById('btn-octuvia-test')?.addEventListener('click', async () => {
+    try {
+      showMsg('Probando conexión con Octuvia API...');
+      const res = await apiOctuvia('/api/octuvia/test-connection', {
+        method: 'POST',
+        body: JSON.stringify({
+          apiKey: (document.getElementById('octuvia-api-key') as HTMLInputElement)?.value?.trim(),
+          baseUrl: (document.getElementById('octuvia-base-url') as HTMLInputElement)?.value?.trim(),
+        }),
+      });
+      showMsg(`Conexión exitosa: ${res.count || 0} cuenta(s) encontrada(s) en Octuvia.`, 'success');
+    } catch (err: any) {
+      showMsg(`Error de conexión: ${err.message}`, 'error');
+    }
+  });
+
+  document.getElementById('btn-octuvia-sync')?.addEventListener('click', async () => {
+    try {
+      showMsg('Sincronizando cuentas y conversaciones desde Octuvia...');
+      const res = await apiOctuvia('/api/octuvia/sync', { method: 'POST', body: JSON.stringify({}) });
+      showMsg(
+        `Sincronización completa: ${res.accounts?.length || 0} cuentas, ${res.syncedConversations || 0} conversaciones, ${res.syncedMessages || 0} mensajes nuevos.`,
+        'success'
+      );
+      await callbacks.onReloadConnections();
+    } catch (err: any) {
+      showMsg(`Error al sincronizar: ${err.message}`, 'error');
+    }
+  });
+
+  document.getElementById('btn-octuvia-register-webhook')?.addEventListener('click', async () => {
+    try {
+      const url = `${window.location.origin}/webhooks/octuvia`;
+      showMsg('Registrando endpoint de Webhook en Octuvia...');
+      const res = await apiOctuvia('/api/octuvia/webhook-endpoints', {
+        method: 'POST',
+        body: JSON.stringify({
+          url,
+          events: ['*'],
+          description: 'TurboNetwork Omnichannel Webhook',
+        }),
+      });
+      showMsg(
+        `Webhook registrado (${res.id || 'ok'}). El signing_secret se guardó automáticamente.`,
+        'success'
+      );
+      await callbacks.onReloadConnections();
+    } catch (err: any) {
+      showMsg(`Error registrando webhook: ${err.message}`, 'error');
+    }
+  });
+
+  document.querySelectorAll('.js-octuvia-connect-link').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      const platform = (btn as HTMLElement).dataset.platform || 'whatsapp';
+      try {
+        showMsg(`Generando enlace de conexión para ${platform}...`);
+        const onboarding =
+          platform === 'whatsapp'
+            ? (document.getElementById('octuvia-wa-onboarding') as HTMLSelectElement | null)?.value || 'cloud_api'
+            : undefined;
+        const res = await apiOctuvia('/api/octuvia/connect-links', {
+          method: 'POST',
+          body: JSON.stringify({ platform, ...(onboarding ? { onboarding } : {}) }),
+        });
+        if (res?.url) {
+          window.open(res.url, '_blank', 'noopener,noreferrer');
+          showMsg(`Enlace de conexión abierto para ${platform} (${res.id || ''}).`, 'success');
+        } else {
+          showMsg(`Connect link creado (${res.id || 'ok'}).`, 'success');
+        }
+      } catch (err: any) {
+        showMsg(`Error creando connect link: ${err.message}`, 'error');
+      }
+    });
+  });
+
+  document.querySelectorAll('.js-octuvia-sync-channel').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      const ch = (btn as HTMLElement).dataset.channel || '';
+      const accountId =
+        ch === 'facebook'
+          ? getAccountIdValue('octuvia-fb-account', 'octuvia-fb-account-manual')
+          : ch === 'instagram'
+          ? getAccountIdValue('octuvia-ig-account', 'octuvia-ig-account-manual')
+          : getAccountIdValue('octuvia-wa-account', 'octuvia-wa-account-manual');
+      try {
+        showMsg(`Sincronizando conversaciones de ${ch || 'Octuvia'}...`);
+        const res = await apiOctuvia('/api/octuvia/sync', {
+          method: 'POST',
+          body: JSON.stringify({ ...(accountId ? { accountId } : {}) }),
+        });
+        showMsg(
+          `Sincronizado (${ch}): ${res.syncedConversations || 0} conversaciones, ${res.syncedMessages || 0} mensajes.`,
+          'success'
+        );
+        await callbacks.onReloadConnections();
+      } catch (err: any) {
+        showMsg(`Error sincronizando ${ch}: ${err.message}`, 'error');
+      }
+    });
+  });
+
+  document.getElementById('btn-octuvia-wa-reconnect')?.addEventListener('click', async () => {
+    const accId = getAccountIdValue('octuvia-wa-account', 'octuvia-wa-account-manual');
+    if (!accId) {
+      showMsg('Selecciona o ingresa el Account ID de WhatsApp primero.', 'error');
+      return;
+    }
+    try {
+      showMsg('Reconectando número de WhatsApp en Octuvia...');
+      await apiOctuvia(`/api/octuvia/accounts/${encodeURIComponent(accId)}/reconnect`, { method: 'POST' });
+      showMsg('Solicitud de reconexión enviada correctamente.', 'success');
+    } catch (err: any) {
+      showMsg(`Error al reconectar: ${err.message}`, 'error');
+    }
+  });
+
+  document.getElementById('btn-octuvia-wa-credentials')?.addEventListener('click', async () => {
+    const waba_id = window.prompt('WhatsApp Business Account ID (waba_id):');
+    if (!waba_id) return;
+    const phone_number_id = window.prompt('Phone Number ID (phone_number_id):');
+    if (!phone_number_id) return;
+    const access_token = window.prompt('System User Access Token (access_token):');
+    if (!access_token) return;
+    const app_secret = window.prompt('Meta App Secret (app_secret):');
+    if (!app_secret) return;
+    const name = window.prompt('Nombre interno del número (opcional, ej. Ventas):') || undefined;
+    try {
+      showMsg('Conectando WhatsApp con credenciales Cloud API en Octuvia...');
+      await apiOctuvia('/api/octuvia/accounts/whatsapp/credentials', {
+        method: 'POST',
+        body: JSON.stringify({ waba_id, phone_number_id, access_token, app_secret, name }),
+      });
+      showMsg('Número WhatsApp conectado exitosamente vía Octuvia.', 'success');
+      await callbacks.onReloadConnections();
+    } catch (err: any) {
+      showMsg(`Error conectando credenciales: ${err.message}`, 'error');
+    }
+  });
+
+  document.getElementById('btn-octuvia-wa-profile')?.addEventListener('click', async () => {
+    const accId = getAccountIdValue('octuvia-wa-account', 'octuvia-wa-account-manual');
+    if (!accId) {
+      showMsg('Selecciona o ingresa el Account ID de WhatsApp primero.', 'error');
+      return;
+    }
+    const about = window.prompt('Texto "Info / About" del perfil WhatsApp (deja vacío para omitir):');
+    const description = window.prompt('Descripción del negocio (deja vacío para omitir):');
+    const timezone = window.prompt('Zona horaria (ej. America/Lima — deja vacío para omitir):');
+    try {
+      if (about || description) {
+        await apiOctuvia(`/api/octuvia/accounts/${encodeURIComponent(accId)}/whatsapp/profile`, {
+          method: 'POST',
+          body: JSON.stringify({
+            ...(about ? { about } : {}),
+            ...(description ? { description } : {}),
+          }),
+        });
+      }
+      if (timezone) {
+        await apiOctuvia(`/api/octuvia/accounts/${encodeURIComponent(accId)}/whatsapp/timezone`, {
+          method: 'POST',
+          body: JSON.stringify({ timezone_id: timezone }),
+        });
+      }
+      showMsg('Perfil/Zona horaria de WhatsApp actualizado en Octuvia.', 'success');
+    } catch (err: any) {
+      showMsg(`Error actualizando perfil WA: ${err.message}`, 'error');
+    }
+  });
+
+  document.getElementById('btn-open-octuvia-hub')?.addEventListener('click', () => {
+    openOctuviaHubModal();
+  });
+}
+
+/**
+ * Modal de Envío Avanzado Octuvia desde la Bandeja (Plantillas WA, Interactivos, Ubicación, Contacto)
+ */
+export function openOctuviaRichComposerModal(
+  conv: OmnichannelConversation,
+  onSent: () => Promise<void>
+): void {
+  document.getElementById('octuvia-rich-modal')?.remove();
+  const isWa = conv.channel === 'whatsapp';
+
+  const modal = document.createElement('div');
+  modal.id = 'octuvia-rich-modal';
+  modal.style.cssText =
+    'position:fixed;inset:0;z-index:9999;background:rgba(15,23,42,0.65);backdrop-filter:blur(4px);display:flex;align-items:center;justify-content:center;padding:1rem;';
+
+  modal.innerHTML = `
+    <div style="background:var(--widget-bg,#fff);color:var(--text-primary,#0f172a);border:1px solid var(--widget-border,#e2e8f0);border-radius:1rem;max-width:640px;width:100%;max-height:90vh;overflow:auto;padding:1.25rem;box-shadow:0 24px 60px rgba(0,0,0,0.3);">
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:1rem;">
+        <div>
+          <h3 style="margin:0;font-size:1.05rem;">Mensaje Avanzado Octuvia (${esc(conv.channel.toUpperCase())})</h3>
+          <p style="margin:0.15rem 0 0;font-size:0.78rem;color:var(--text-muted);">Destinatario: ${esc(conv.contact_name)} (${esc(conv.contact_handle)})</p>
+        </div>
+        <button type="button" id="oct-rich-close" class="btn btn-secondary btn-sm">✕</button>
+      </div>
+
+      <div style="display:flex;gap:0.4rem;flex-wrap:wrap;margin-bottom:1rem;">
+        <button type="button" class="btn btn-primary btn-sm js-oct-rich-tab" data-tab="interactive">Botones / Interactivo</button>
+        ${isWa ? `<button type="button" class="btn btn-secondary btn-sm js-oct-rich-tab" data-tab="template">Plantilla WhatsApp</button>` : ''}
+        ${isWa ? `<button type="button" class="btn btn-secondary btn-sm js-oct-rich-tab" data-tab="location">Ubicación</button>` : ''}
+        ${isWa ? `<button type="button" class="btn btn-secondary btn-sm js-oct-rich-tab" data-tab="contacts">Contacto (vCard)</button>` : ''}
+      </div>
+
+      <!-- TAB INTERACTIVO -->
+      <div id="oct-rich-pane-interactive">
+        <div class="form-group" style="margin-bottom:0.75rem;">
+          <label class="form-label">Tipo de interactivo</label>
+          <select id="oct-int-type" class="form-control">
+            ${
+              isWa
+                ? `<option value="buttons">Botones de respuesta rápida (1–3 botones)</option>
+                   <option value="cta_url">Botón con enlace (CTA URL)</option>
+                   <option value="list">Menú de lista desplegable</option>`
+                : `<option value="quick_replies">Respuestas rápidas (Quick Replies)</option>
+                   <option value="button_template">Plantilla con botones (Postback / URL)</option>
+                   <option value="generic_template">Carrusel de tarjetas (Generic Template)</option>`
+            }
+          </select>
+        </div>
+        <div class="form-group" style="margin-bottom:0.75rem;">
+          <label class="form-label">Texto del mensaje</label>
+          <textarea id="oct-int-body" class="form-control" rows="2" placeholder="Ej. ¿Cómo podemos ayudarte hoy?"></textarea>
+        </div>
+        <div class="form-group" style="margin-bottom:0.75rem;">
+          <label class="form-label">Opciones / Botones (una por línea: <code>Título|ID_o_URL</code>)</label>
+          <textarea id="oct-int-items" class="form-control" rows="3" placeholder="Soporte técnico|SOPORTE&#10;Pagar recibo|PAGAR&#10;Hablar con asesor|ASESOR"></textarea>
+        </div>
+      </div>
+
+      <!-- TAB PLANTILLA WA -->
+      <div id="oct-rich-pane-template" style="display:none;">
+        <div class="form-group" style="margin-bottom:0.75rem;">
+          <label class="form-label">Plantilla aprobada (o escribe nombre + idioma)</label>
+          <div style="display:flex;gap:0.5rem;">
+            <select id="oct-tpl-select" class="form-control"><option value="">Cargando plantillas...</option></select>
+            <button type="button" id="oct-tpl-reload" class="btn btn-secondary btn-sm">↻</button>
+          </div>
+        </div>
+        <div class="config-grid-2" style="gap:0.65rem;margin-bottom:0.75rem;">
+          <div class="form-group">
+            <label class="form-label">Nombre manual (opcional)</label>
+            <input type="text" id="oct-tpl-name" class="form-control" placeholder="ej. recordatorio_pago" />
+          </div>
+          <div class="form-group">
+            <label class="form-label">Idioma</label>
+            <input type="text" id="oct-tpl-lang" class="form-control" value="es" />
+          </div>
+        </div>
+        <div class="form-group" style="margin-bottom:0.75rem;">
+          <label class="form-label">Parámetros del cuerpo ({{1}}, {{2}}… uno por línea)</label>
+          <textarea id="oct-tpl-params" class="form-control" rows="3" placeholder="Juan Pérez&#10;S/ 89.90"></textarea>
+        </div>
+      </div>
+
+      <!-- TAB UBICACIÓN -->
+      <div id="oct-rich-pane-location" style="display:none;">
+        <div class="config-grid-2" style="gap:0.65rem;">
+          <div class="form-group">
+            <label class="form-label">Latitud</label>
+            <input type="number" step="any" id="oct-loc-lat" class="form-control" placeholder="-12.046374" />
+          </div>
+          <div class="form-group">
+            <label class="form-label">Longitud</label>
+            <input type="number" step="any" id="oct-loc-lng" class="form-control" placeholder="-77.042793" />
+          </div>
+          <div class="form-group">
+            <label class="form-label">Nombre del lugar</label>
+            <input type="text" id="oct-loc-name" class="form-control" placeholder="Oficina Principal" />
+          </div>
+          <div class="form-group">
+            <label class="form-label">Dirección</label>
+            <input type="text" id="oct-loc-addr" class="form-control" placeholder="Av. Principal 123, Lima" />
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB CONTACTO -->
+      <div id="oct-rich-pane-contacts" style="display:none;">
+        <div class="config-grid-2" style="gap:0.65rem;">
+          <div class="form-group">
+            <label class="form-label">Nombre completo</label>
+            <input type="text" id="oct-ctc-name" class="form-control" placeholder="Soporte TurboNetwork" />
+          </div>
+          <div class="form-group">
+            <label class="form-label">Teléfono (E.164)</label>
+            <input type="tel" id="oct-ctc-phone" class="form-control" placeholder="+51987654321" />
+          </div>
+          <div class="form-group">
+            <label class="form-label">Correo (opcional)</label>
+            <input type="email" id="oct-ctc-email" class="form-control" placeholder="soporte@empresa.com" />
+          </div>
+          <div class="form-group">
+            <label class="form-label">Empresa (opcional)</label>
+            <input type="text" id="oct-ctc-org" class="form-control" placeholder="TurboNetwork" />
+          </div>
+        </div>
+      </div>
+
+      <div id="oct-rich-error" style="color:#ef4444;font-size:0.8rem;margin:0.5rem 0;"></div>
+
+      <div style="display:flex;justify-content:flex-end;gap:0.5rem;margin-top:1rem;">
+        <button type="button" id="oct-rich-cancel" class="btn btn-secondary btn-sm">Cancelar</button>
+        <button type="button" id="oct-rich-send" class="btn btn-primary btn-sm">Enviar Mensaje</button>
+      </div>
+    </div>
+  `;
+
+  document.body.appendChild(modal);
+
+  let activeTab: 'interactive' | 'template' | 'location' | 'contacts' = 'interactive';
+  const close = () => modal.remove();
+  modal.querySelector('#oct-rich-close')?.addEventListener('click', close);
+  modal.querySelector('#oct-rich-cancel')?.addEventListener('click', close);
+  modal.addEventListener('click', (e) => {
+    if (e.target === modal) close();
+  });
+
+  const loadTemplates = async () => {
+    const sel = modal.querySelector('#oct-tpl-select') as HTMLSelectElement | null;
+    if (!sel) return;
+    try {
+      const cfgRes = await apiOctuvia('/api/octuvia/config');
+      const accId = conv.octuvia_account_id || cfgRes?.config?.whatsappAccountId || '';
+      if (!accId) {
+        sel.innerHTML = '<option value="">Configura cuenta WhatsApp en Octuvia</option>';
+        return;
+      }
+      const tRes = await apiOctuvia(`/api/octuvia/accounts/${encodeURIComponent(accId)}/templates`);
+      const list: any[] = tRes?.data || [];
+      if (!list.length) {
+        sel.innerHTML = '<option value="">Sin plantillas aprobadas</option>';
+        return;
+      }
+      sel.innerHTML =
+        '<option value="">— Selecciona una plantilla —</option>' +
+        list
+          .map(
+            (t) =>
+              `<option value="${esc(t.id)}" data-name="${esc(t.name)}" data-lang="${esc(
+                t.language
+              )}">${esc(t.name)} (${esc(t.language)} · ${esc(t.status || '')})</option>`
+          )
+          .join('');
+    } catch {
+      sel.innerHTML = '<option value="">No se pudieron cargar plantillas</option>';
+    }
+  };
+
+  modal.querySelector('#oct-tpl-reload')?.addEventListener('click', loadTemplates);
+
+  modal.querySelectorAll('.js-oct-rich-tab').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      activeTab = ((btn as HTMLElement).dataset.tab as any) || 'interactive';
+      modal.querySelectorAll('.js-oct-rich-tab').forEach((b) => {
+        b.classList.toggle('btn-primary', b === btn);
+        b.classList.toggle('btn-secondary', b !== btn);
+      });
+      ['interactive', 'template', 'location', 'contacts'].forEach((t) => {
+        const p = modal.querySelector(`#oct-rich-pane-${t}`) as HTMLElement | null;
+        if (p) p.style.display = t === activeTab ? 'block' : 'none';
+      });
+      if (activeTab === 'template') void loadTemplates();
+    });
+  });
+
+  modal.querySelector('#oct-rich-send')?.addEventListener('click', async () => {
+    const errEl = modal.querySelector('#oct-rich-error') as HTMLElement;
+    errEl.textContent = '';
+    try {
+      const payload: Record<string, any> = {};
+
+      if (activeTab === 'interactive') {
+        const iType = (modal.querySelector('#oct-int-type') as HTMLSelectElement).value;
+        const bodyText = (modal.querySelector('#oct-int-body') as HTMLTextAreaElement).value.trim();
+        const lines = (modal.querySelector('#oct-int-items') as HTMLTextAreaElement).value
+          .split('\n')
+          .map((l) => l.trim())
+          .filter(Boolean);
+        const parsed = lines.map((l, idx) => {
+          const [title, idOrUrl] = l.split('|').map((x) => x.trim());
+          return { title: title || `Opción ${idx + 1}`, val: idOrUrl || `OPT_${idx + 1}` };
+        });
+
+        payload.message_type = 'interactive';
+        payload.body = bodyText;
+        if (iType === 'quick_replies') {
+          payload.interactive = {
+            type: 'quick_replies',
+            body: bodyText || 'Elige una opción:',
+            quick_replies: parsed.map((p) => ({ title: p.title.slice(0, 20), payload: p.val })),
+          };
+        } else if (iType === 'button_template') {
+          payload.interactive = {
+            type: 'button_template',
+            body: bodyText || 'Elige una opción:',
+            buttons: parsed.slice(0, 3).map((p) =>
+              /^https?:\/\//i.test(p.val)
+                ? { type: 'web_url', title: p.title.slice(0, 20), url: p.val }
+                : { type: 'postback', title: p.title.slice(0, 20), payload: p.val }
+            ),
+          };
+        } else if (iType === 'generic_template') {
+          payload.interactive = {
+            type: 'generic_template',
+            cards: parsed.slice(0, 10).map((p) => ({
+              title: p.title,
+              subtitle: bodyText || undefined,
+              buttons: [
+                /^https?:\/\//i.test(p.val)
+                  ? { type: 'web_url', title: 'Abrir', url: p.val }
+                  : { type: 'postback', title: 'Seleccionar', payload: p.val },
+              ],
+            })),
+          };
+        } else if (iType === 'cta_url') {
+          const first = parsed[0] || { title: 'Abrir enlace', val: 'https://www.octuvia.com' };
+          payload.interactive = {
+            type: 'cta_url',
+            body: bodyText || 'Visita el enlace:',
+            display_text: first.title,
+            url: first.val,
+          };
+        } else if (iType === 'list') {
+          payload.interactive = {
+            type: 'list',
+            body: bodyText || 'Selecciona una opción:',
+            button_text: 'Ver opciones',
+            sections: [
+              {
+                title: 'Opciones',
+                rows: parsed.slice(0, 10).map((p) => ({ id: p.val, title: p.title.slice(0, 24) })),
+              },
+            ],
+          };
+        } else {
+          payload.interactive = {
+            type: 'buttons',
+            body: bodyText || 'Elige una opción:',
+            buttons: parsed.slice(0, 3).map((p) => ({ id: p.val, title: p.title.slice(0, 20) })),
+          };
+        }
+      } else if (activeTab === 'template') {
+        const selId = (modal.querySelector('#oct-tpl-select') as HTMLSelectElement).value;
+        const manualName = (modal.querySelector('#oct-tpl-name') as HTMLInputElement).value.trim();
+        const lang = (modal.querySelector('#oct-tpl-lang') as HTMLInputElement).value.trim() || 'es';
+        const params = (modal.querySelector('#oct-tpl-params') as HTMLTextAreaElement).value
+          .split('\n')
+          .map((l) => l.trim())
+          .filter(Boolean);
+        if (!selId && !manualName) {
+          errEl.textContent = 'Selecciona una plantilla o ingresa el nombre manual.';
+          return;
+        }
+        payload.message_type = 'template';
+        payload.template = selId
+          ? { id: selId, body_parameters: params }
+          : { name: manualName, language: lang, body_parameters: params };
+      } else if (activeTab === 'location') {
+        const lat = Number((modal.querySelector('#oct-loc-lat') as HTMLInputElement).value);
+        const lng = Number((modal.querySelector('#oct-loc-lng') as HTMLInputElement).value);
+        if (!Number.isFinite(lat) || !Number.isFinite(lng)) {
+          errEl.textContent = 'Ingresa latitud y longitud válidas.';
+          return;
+        }
+        payload.message_type = 'location';
+        payload.location = {
+          latitude: lat,
+          longitude: lng,
+          name: (modal.querySelector('#oct-loc-name') as HTMLInputElement).value.trim() || undefined,
+          address: (modal.querySelector('#oct-loc-addr') as HTMLInputElement).value.trim() || undefined,
+        };
+      } else if (activeTab === 'contacts') {
+        const name = (modal.querySelector('#oct-ctc-name') as HTMLInputElement).value.trim();
+        const phone = (modal.querySelector('#oct-ctc-phone') as HTMLInputElement).value.trim();
+        if (!name || !phone) {
+          errEl.textContent = 'Nombre y teléfono son obligatorios.';
+          return;
+        }
+        const email = (modal.querySelector('#oct-ctc-email') as HTMLInputElement).value.trim();
+        const org = (modal.querySelector('#oct-ctc-org') as HTMLInputElement).value.trim();
+        payload.message_type = 'contacts';
+        payload.contacts = [
+          {
+            name: { formatted_name: name, first_name: name.split(' ')[0] },
+            phones: [{ phone, type: 'WORK' }],
+            ...(email ? { emails: [{ email, type: 'WORK' }] } : {}),
+            ...(org ? { org: { company: org } } : {}),
+          },
+        ];
+      }
+
+      await apiOctuvia(`/api/inbox/conversations/${conv.id}/messages`, {
+        method: 'POST',
+        body: JSON.stringify(payload),
+      });
+      close();
+      await onSent();
+    } catch (err: any) {
+      errEl.textContent = err.message || 'Error al enviar mensaje';
+    }
+  });
+}
+
+/**
+ * Hub Octuvia: Comentarios (FB/IG), Menciones, Leads, Conversiones, Plantillas y Diagnóstico/Webhooks.
+ */
+export function openOctuviaHubModal(): void {
+  document.getElementById('octuvia-hub-modal')?.remove();
+  const modal = document.createElement('div');
+  modal.id = 'octuvia-hub-modal';
+  modal.style.cssText =
+    'position:fixed;inset:0;z-index:9999;background:rgba(15,23,42,0.7);backdrop-filter:blur(4px);display:flex;align-items:center;justify-content:center;padding:1rem;';
+
+  modal.innerHTML = `
+    <div style="background:var(--widget-bg,#fff);color:var(--text-primary,#0f172a);border:1px solid var(--widget-border,#e2e8f0);border-radius:1rem;max-width:920px;width:100%;max-height:90vh;display:flex;flex-direction:column;overflow:hidden;box-shadow:0 24px 60px rgba(0,0,0,0.35);">
+      <div style="display:flex;align-items:center;justify-content:space-between;padding:1rem 1.25rem;border-bottom:1px solid var(--widget-border,#e2e8f0);">
+        <div>
+          <h3 style="margin:0;font-size:1.1rem;">Hub Omnicanal Octuvia</h3>
+          <p style="margin:0.15rem 0 0;font-size:0.78rem;color:var(--text-muted);">Comentarios FB/IG · Menciones · Leads · Conversiones CAPI · Webhooks y Diagnóstico</p>
+        </div>
+        <button type="button" id="oct-hub-close" class="btn btn-secondary btn-sm">✕</button>
+      </div>
+      <div style="display:flex;gap:0.4rem;flex-wrap:wrap;padding:0.75rem 1.25rem;border-bottom:1px solid var(--widget-border,#e2e8f0);background:var(--surface-subtle);">
+        <button type="button" class="btn btn-primary btn-sm js-oct-hub-tab" data-tab="comments">Comentarios</button>
+        <button type="button" class="btn btn-secondary btn-sm js-oct-hub-tab" data-tab="mentions">Menciones</button>
+        <button type="button" class="btn btn-secondary btn-sm js-oct-hub-tab" data-tab="leads">Leads</button>
+        <button type="button" class="btn btn-secondary btn-sm js-oct-hub-tab" data-tab="conversions">Conversiones</button>
+        <button type="button" class="btn btn-secondary btn-sm js-oct-hub-tab" data-tab="events">Webhooks & Eventos</button>
+        <button type="button" class="btn btn-secondary btn-sm js-oct-hub-tab" data-tab="diagnostics">Diagnóstico</button>
+      </div>
+      <div id="oct-hub-content" style="padding:1.25rem;overflow:auto;flex:1;font-size:0.84rem;">
+        Cargando...
+      </div>
+    </div>
+  `;
+
+  document.body.appendChild(modal);
+  modal.querySelector('#oct-hub-close')?.addEventListener('click', () => modal.remove());
+  modal.addEventListener('click', (e) => {
+    if (e.target === modal) modal.remove();
+  });
+
+  const content = modal.querySelector('#oct-hub-content') as HTMLElement;
+
+  const loadTab = async (tab: string) => {
+    content.innerHTML = '<div style="color:var(--text-muted);">Cargando datos desde Octuvia...</div>';
+    try {
+      if (tab === 'comments') {
+        const res = await apiOctuvia('/api/octuvia/comments?limit=25');
+        const items: any[] = res?.data || [];
+        if (!items.length) {
+          content.innerHTML = '<p style="color:var(--text-muted);">No hay comentarios registrados aún.</p>';
+          return;
+        }
+        content.innerHTML = items
+          .map(
+            (c) => `
+            <div style="padding:0.75rem;border:1px solid var(--widget-border);border-radius:0.65rem;margin-bottom:0.65rem;">
+              <div style="display:flex;justify-content:space-between;gap:0.5rem;">
+                <strong>${esc(c.author?.name || c.from?.name || 'Usuario')}</strong>
+                <span style="font-size:0.74rem;color:var(--text-muted);">${esc(c.platform || '')} · ${esc(c.status || '')}</span>
+              </div>
+              <p style="margin:0.35rem 0;">${esc(c.text || c.message || '')}</p>
+              <div style="display:flex;gap:0.4rem;flex-wrap:wrap;">
+                <button type="button" class="btn btn-secondary btn-sm js-cmt-action" data-id="${esc(c.id)}" data-act="reply">Responder público</button>
+                <button type="button" class="btn btn-secondary btn-sm js-cmt-action" data-id="${esc(c.id)}" data-act="private">Responder DM</button>
+                <button type="button" class="btn btn-secondary btn-sm js-cmt-action" data-id="${esc(c.id)}" data-act="like">Me gusta</button>
+                <button type="button" class="btn btn-secondary btn-sm js-cmt-action" data-id="${esc(c.id)}" data-act="hide">Ocultar</button>
+                <button type="button" class="btn btn-danger btn-sm js-cmt-action" data-id="${esc(c.id)}" data-act="delete">Borrar</button>
+              </div>
+            </div>`
+          )
+          .join('');
+        content.querySelectorAll('.js-cmt-action').forEach((b) => {
+          b.addEventListener('click', async () => {
+            const id = (b as HTMLElement).dataset.id!;
+            const act = (b as HTMLElement).dataset.act!;
+            try {
+              if (act === 'reply' || act === 'private') {
+                const txt = window.prompt(act === 'reply' ? 'Respuesta pública:' : 'Mensaje directo privado:');
+                if (!txt) return;
+                await apiOctuvia(
+                  `/api/octuvia/comments/${encodeURIComponent(id)}/${act === 'reply' ? 'replies' : 'private-reply'}`,
+                  { method: 'POST', body: JSON.stringify({ text: txt }) }
+                );
+              } else if (act === 'delete') {
+                await apiOctuvia(`/api/octuvia/comments/${encodeURIComponent(id)}`, { method: 'DELETE' });
+              } else {
+                await apiOctuvia(`/api/octuvia/comments/${encodeURIComponent(id)}/${act}`, { method: 'POST' });
+              }
+              void loadTab('comments');
+            } catch (err: any) {
+              window.alert(err.message);
+            }
+          });
+        });
+      } else if (tab === 'mentions') {
+        const res = await apiOctuvia('/api/octuvia/mentions?limit=25');
+        const items: any[] = res?.data || [];
+        content.innerHTML = items.length
+          ? items
+              .map(
+                (m) => `
+                <div style="padding:0.75rem;border:1px solid var(--widget-border);border-radius:0.65rem;margin-bottom:0.65rem;">
+                  <strong>${esc(m.author?.username || m.author?.name || m.id)}</strong> (${esc(m.platform || '')})
+                  <p style="margin:0.35rem 0;">${esc(m.text || m.caption || '')}</p>
+                  <button type="button" class="btn btn-secondary btn-sm js-mention-reply" data-id="${esc(m.id)}">Responder mención</button>
+                </div>`
+              )
+              .join('')
+          : '<p style="color:var(--text-muted);">No hay menciones registradas aún.</p>';
+        content.querySelectorAll('.js-mention-reply').forEach((b) => {
+          b.addEventListener('click', async () => {
+            const id = (b as HTMLElement).dataset.id!;
+            const txt = window.prompt('Respuesta a la mención:');
+            if (!txt) return;
+            await apiOctuvia(`/api/octuvia/mentions/${encodeURIComponent(id)}/replies`, {
+              method: 'POST',
+              body: JSON.stringify({ text: txt }),
+            }).catch((e) => window.alert(e.message));
+          });
+        });
+      } else if (tab === 'leads') {
+        const res = await apiOctuvia('/api/octuvia/leads?limit=25');
+        const items: any[] = res?.data || [];
+        content.innerHTML = items.length
+          ? items
+              .map(
+                (l) => `
+                <div style="padding:0.75rem;border:1px solid var(--widget-border);border-radius:0.65rem;margin-bottom:0.65rem;">
+                  <strong>Lead ${esc(l.id)}</strong> · Form: ${esc(l.form_id || '')}
+                  <pre style="margin:0.4rem 0 0;font-size:0.75rem;white-space:pre-wrap;">${esc(JSON.stringify(l.field_data || l.fields || l, null, 2))}</pre>
+                </div>`
+              )
+              .join('')
+          : '<p style="color:var(--text-muted);">No hay leads registrados aún.</p>';
+      } else if (tab === 'conversions') {
+        const res = await apiOctuvia('/api/octuvia/conversions?limit=25');
+        const items: any[] = res?.data || [];
+        content.innerHTML = items.length
+          ? items
+              .map(
+                (cv) => `
+                <div style="padding:0.75rem;border:1px solid var(--widget-border);border-radius:0.65rem;margin-bottom:0.65rem;">
+                  <strong>${esc(cv.event_name || cv.id)}</strong> — Estado: ${esc(cv.status || '')} · Valor: ${esc(cv.value ?? '-')}
+                </div>`
+              )
+              .join('')
+          : '<p style="color:var(--text-muted);">No hay conversiones enviadas aún.</p>';
+      } else if (tab === 'events') {
+        const res = await apiOctuvia('/api/octuvia/local-events?limit=40');
+        const items: any[] = res?.data || [];
+        content.innerHTML = items.length
+          ? items
+              .map(
+                (ev) => `
+                <div style="padding:0.6rem 0.75rem;border:1px solid var(--widget-border);border-radius:0.55rem;margin-bottom:0.5rem;">
+                  <div style="display:flex;justify-content:space-between;">
+                    <strong>${esc(ev.event_type)}</strong>
+                    <span style="font-size:0.74rem;color:var(--text-muted);">${esc(ev.platform || '')} · ${esc(ev.event_id)}</span>
+                  </div>
+                </div>`
+              )
+              .join('')
+          : '<p style="color:var(--text-muted);">Aún no se han recibido webhooks de Octuvia en este servidor.</p>';
+      } else if (tab === 'diagnostics') {
+        const res = await apiOctuvia('/api/octuvia/diagnostics/requests?limit=25');
+        const items: any[] = res?.data || [];
+        content.innerHTML = items.length
+          ? items
+              .map(
+                (r) => `
+                <div style="padding:0.6rem 0.75rem;border:1px solid var(--widget-border);border-radius:0.55rem;margin-bottom:0.5rem;">
+                  <strong>${esc(r.method || '')} ${esc(r.path || '')}</strong> · HTTP ${esc(r.status_code || r.status || '')} · <code>${esc(r.id || r.request_id || '')}</code>
+                </div>`
+              )
+              .join('')
+          : '<p style="color:var(--text-muted);">Sin peticiones recientes en diagnóstico.</p>';
+      }
+    } catch (err: any) {
+      content.innerHTML = `<div style="color:#ef4444;">Error consultando Octuvia: ${esc(err.message)}</div>`;
+    }
+  };
+
+  modal.querySelectorAll('.js-oct-hub-tab').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      modal.querySelectorAll('.js-oct-hub-tab').forEach((b) => {
+        b.classList.toggle('btn-primary', b === btn);
+        b.classList.toggle('btn-secondary', b !== btn);
+      });
+      void loadTab((btn as HTMLElement).dataset.tab || 'comments');
+    });
+  });
+
+  void loadTab('comments');
+}

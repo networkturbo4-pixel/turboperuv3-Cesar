@@ -29,6 +29,14 @@ import {
   syncInstagramConversations,
   sendInstagramMessage,
 } from "./instagram-service";
+import {
+  dispatchOctuviaMessageForConversation,
+  getOctuviaClient,
+  getOctuviaConfig,
+  resolveOctuviaAccountIdForChannel,
+  syncOctuviaAccounts,
+  syncOctuviaConversations,
+} from "./octuvia.service";
 
 interface NetworkSyncTaskState {
   active: boolean;
@@ -221,8 +229,15 @@ export const omnichannelRoutes: FastifyPluginAsync = async (fastify) => {
           tt_client_key = COALESCE($26, tt_client_key),
           tt_access_token = COALESCE($27, tt_access_token),
           tt_sync_leads = COALESCE($28, tt_sync_leads),
+          octuvia_enabled = COALESCE($29, octuvia_enabled),
+          octuvia_api_key = COALESCE($30, octuvia_api_key),
+          octuvia_base_url = COALESCE($31, octuvia_base_url),
+          octuvia_webhook_secret = COALESCE($32, octuvia_webhook_secret),
+          octuvia_whatsapp_account_id = COALESCE($33, octuvia_whatsapp_account_id),
+          octuvia_facebook_account_id = COALESCE($34, octuvia_facebook_account_id),
+          octuvia_instagram_account_id = COALESCE($35, octuvia_instagram_account_id),
           updated_at = CURRENT_TIMESTAMP
-        WHERE tenant_id = $29
+        WHERE tenant_id = $36
         RETURNING *`,
         [
           b.wa_active_mode ?? null,
@@ -253,6 +268,13 @@ export const omnichannelRoutes: FastifyPluginAsync = async (fastify) => {
           b.tt_client_key ?? null,
           b.tt_access_token ?? null,
           typeof b.tt_sync_leads === "boolean" ? b.tt_sync_leads : null,
+          typeof b.octuvia_enabled === "boolean" ? b.octuvia_enabled : null,
+          typeof b.octuvia_api_key === "string" && !b.octuvia_api_key.includes("••••") ? b.octuvia_api_key.trim() : null,
+          b.octuvia_base_url ?? null,
+          typeof b.octuvia_webhook_secret === "string" && !b.octuvia_webhook_secret.includes("••••") ? b.octuvia_webhook_secret.trim() : null,
+          b.octuvia_whatsapp_account_id ?? null,
+          b.octuvia_facebook_account_id ?? null,
+          b.octuvia_instagram_account_id ?? null,
           tenantId,
         ]
       );
@@ -864,6 +886,19 @@ export const omnichannelRoutes: FastifyPluginAsync = async (fastify) => {
         );
       }
 
+      if (conn.octuvia_enabled && (conn.octuvia_api_key || process.env.OCTUVIA_API_KEY)) {
+        const tenantId = resolveTenantId(_request);
+        tasks.push(
+          (async () => {
+            await syncOctuviaAccounts(tenantId);
+            return syncOctuviaConversations(tenantId, { limit: 25, includeMessages: true });
+          })().catch((e) => ({
+            channel: "octuvia",
+            error: (e as Error).message,
+          }))
+        );
+      }
+
       const results = await Promise.allSettled(tasks);
       clearNetworkSync();
 
@@ -932,6 +967,7 @@ export const omnichannelRoutes: FastifyPluginAsync = async (fastify) => {
       const convId = Number(params.id);
       const {
         body,
+        message_type = "text",
         media_type = "none",
         media_url = "",
         media_filename = "",
@@ -941,12 +977,19 @@ export const omnichannelRoutes: FastifyPluginAsync = async (fastify) => {
         reply_to_body = "",
         reply_to_media_url = "",
         reply_to_media_type = "none",
+        template = null,
+        interactive = null,
+        location = null,
+        contacts = null,
+        tag = undefined,
+        metadata = undefined,
       } = (request.body as any) || {};
 
       const cleanBody = String(body || "").trim();
       const hasMedia = media_type && media_type !== "none" && Boolean(media_url);
+      const hasStructuredPayload = Boolean(template || interactive || location || (Array.isArray(contacts) && contacts.length > 0));
 
-      if (!cleanBody && !hasMedia) {
+      if (!cleanBody && !hasMedia && !hasStructuredPayload) {
         return reply.status(400).send({ error: "El mensaje o archivo adjunto no puede estar vacío." });
       }
 
@@ -956,9 +999,21 @@ export const omnichannelRoutes: FastifyPluginAsync = async (fastify) => {
       }
 
       const conv = convRes.rows[0];
-      const connRes = await db.query("SELECT * FROM channel_connections WHERE id = 1");
-      const conn = connRes.rows[0] || {};
+      const convTenantId = conv.tenant_id || resolveTenantId(request);
+      const conn = (await db.getOrCreateChannelConnection(convTenantId)) || {};
       const agentName = request.authUser?.name || "Agente";
+
+      const structuredFallbackLabel = template
+        ? `[Plantilla: ${template.name || template.id || "WhatsApp"}]`
+        : interactive
+        ? (typeof interactive.body === "string"
+            ? interactive.body
+            : interactive.body?.text || `[Interactivo: ${interactive.type || "botones"}]`)
+        : location
+        ? `📍 ${[location.name, location.address].filter(Boolean).join(" — ") || `${location.latitude}, ${location.longitude}`}`
+        : Array.isArray(contacts) && contacts.length > 0
+        ? `👤 Contacto: ${contacts.map((c: any) => c?.name?.formatted_name || "vCard").join(", ")}`
+        : "";
 
       const mediaFallbackLabel =
         media_type === "image"
@@ -972,7 +1027,7 @@ export const omnichannelRoutes: FastifyPluginAsync = async (fastify) => {
           : media_type === "document"
           ? `[Documento: ${media_filename || "Archivo"}]`
           : "";
-      const finalBody = cleanBody || mediaFallbackLabel;
+      const finalBody = cleanBody || structuredFallbackLabel || mediaFallbackLabel;
 
       let persistedMediaUrl = String(media_url || "");
       let persistedMediaFilename = String(media_filename || "");
@@ -1019,9 +1074,69 @@ export const omnichannelRoutes: FastifyPluginAsync = async (fastify) => {
 
       let deliveryVia = "meta";
       let waMsgId = "";
+      let octuviaMsgId = "";
+      let errorDetail = "";
       let initialDeliveryStatus = "sent";
 
-      if (conv.channel === "whatsapp") {
+      const octCfg = await getOctuviaConfig(convTenantId);
+      const octAccountForChannel =
+        String(conv.octuvia_account_id || "").trim() ||
+        resolveOctuviaAccountIdForChannel(octCfg, conv.channel);
+      const useOctuvia =
+        octCfg.enabled &&
+        (["whatsapp", "facebook", "instagram"].includes(conv.channel)) &&
+        (Boolean(conv.octuvia_conversation_id) || Boolean(octAccountForChannel));
+
+      // Resolver octuvia_message_id del mensaje citado si existe
+      let replyToOctuviaMessageId = "";
+      if (reply_to_id) {
+        const origRef = await db.query(
+          "SELECT octuvia_message_id FROM omnichannel_messages WHERE id = $1 LIMIT 1",
+          [Number(reply_to_id)]
+        );
+        replyToOctuviaMessageId = String(origRef.rows[0]?.octuvia_message_id || "");
+      }
+
+      if (useOctuvia) {
+        deliveryVia = "octuvia";
+        const resolvedType =
+          template
+            ? "template"
+            : interactive
+            ? "interactive"
+            : location
+            ? "location"
+            : Array.isArray(contacts) && contacts.length > 0
+            ? "contacts"
+            : media_type && media_type !== "none"
+            ? media_type
+            : message_type || "text";
+
+        const octRes = await dispatchOctuviaMessageForConversation(convTenantId, conv, {
+          type: resolvedType,
+          body: cleanBody,
+          mediaType: media_type,
+          mediaUrl: persistedMediaUrl,
+          mediaFilename: persistedMediaFilename,
+          mediaMimetype: persistedMediaMimetype,
+          template: template || undefined,
+          interactive: interactive || undefined,
+          location: location || undefined,
+          contacts: Array.isArray(contacts) ? contacts : undefined,
+          replyToOctuviaMessageId: replyToOctuviaMessageId || undefined,
+          tag: tag === "human_agent" ? "human_agent" : undefined,
+          metadata: metadata && typeof metadata === "object" ? metadata : undefined,
+        });
+
+        if (octRes.success) {
+          octuviaMsgId = octRes.octuviaMessageId || "";
+          initialDeliveryStatus = octRes.status === "sent" || octRes.status === "delivered" ? octRes.status : "sent";
+        } else {
+          initialDeliveryStatus = "failed";
+          errorDetail = octRes.error || "Error enviando por Octuvia";
+          console.warn("[OCTUVIA-SEND] Error enviando mensaje:", errorDetail);
+        }
+      } else if (conv.channel === "whatsapp") {
         const useCloudApi =
           conn.wa_active_mode === "api" &&
           Boolean(conn.wa_access_token) &&
@@ -1117,10 +1232,29 @@ export const omnichannelRoutes: FastifyPluginAsync = async (fastify) => {
         }
       }
 
+      const finalMsgType = template
+        ? "template"
+        : interactive
+        ? "interactive"
+        : location
+        ? "location"
+        : Array.isArray(contacts) && contacts.length > 0
+        ? "contacts"
+        : media_type && media_type !== "none"
+        ? media_type
+        : message_type || "text";
+
+      const metaObj: Record<string, any> = {
+        ...(metadata && typeof metadata === "object" ? metadata : {}),
+        ...(template ? { template } : {}),
+        ...(location ? { location } : {}),
+        ...(Array.isArray(contacts) && contacts.length > 0 ? { contacts } : {}),
+      };
+
       const insertedMsg = await db.query(
         `INSERT INTO omnichannel_messages
-         (conversation_id, sender_type, sender_name, body, delivery_via, time_label, media_type, media_url, media_filename, media_mimetype, delivery_status, reply_to_id, reply_to_sender, reply_to_body, reply_to_media_url, reply_to_media_type, wa_message_id, queued_at)
-         VALUES ($1, 'agent', $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17::timestamptz)
+         (conversation_id, sender_type, sender_name, body, delivery_via, time_label, media_type, media_url, media_filename, media_mimetype, delivery_status, reply_to_id, reply_to_sender, reply_to_body, reply_to_media_url, reply_to_media_type, wa_message_id, octuvia_message_id, message_type, interactive_json, metadata_json, error_detail, queued_at)
+         VALUES ($1, 'agent', $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19::jsonb, $20::jsonb, $21, $22::timestamptz)
          RETURNING *`,
         [
           convId,
@@ -1139,6 +1273,11 @@ export const omnichannelRoutes: FastifyPluginAsync = async (fastify) => {
           finalReplyMediaUrl,
           finalReplyMediaType,
           waMsgId,
+          octuviaMsgId,
+          finalMsgType,
+          interactive ? JSON.stringify(interactive) : null,
+          JSON.stringify(metaObj),
+          errorDetail,
           initialDeliveryStatus === "queued" ? new Date().toISOString() : null,
         ]
       );
@@ -1172,7 +1311,7 @@ export const omnichannelRoutes: FastifyPluginAsync = async (fastify) => {
       const msgId = Number((request.params as { id: string }).id);
       const emoji = String(((request.body as any) || {}).emoji ?? "").slice(0, 16);
       const found = await db.query(
-        `SELECT m.id, m.conversation_id, m.sender_type, m.wa_message_id, m.reactions_json, c.channel, c.contact_handle
+        `SELECT m.id, m.conversation_id, m.sender_type, m.wa_message_id, m.octuvia_message_id, m.reactions_json, c.channel, c.contact_handle, c.tenant_id
          FROM omnichannel_messages m
          JOIN omnichannel_conversations c ON c.id = m.conversation_id
          WHERE m.id = $1`,
@@ -1182,8 +1321,23 @@ export const omnichannelRoutes: FastifyPluginAsync = async (fastify) => {
         return reply.status(404).send({ error: "Mensaje no encontrado." });
       }
       const row = found.rows[0];
+      const msgTenant = row.tenant_id || resolveTenantId(request);
+      const octCfg = await getOctuviaConfig(msgTenant);
 
-      if (row.channel === "whatsapp" && row.wa_message_id) {
+      if (octCfg.enabled && row.octuvia_message_id) {
+        try {
+          const octClient = await getOctuviaClient(msgTenant);
+          if (emoji) {
+            await octClient.reactToMessage(row.octuvia_message_id, emoji);
+          } else {
+            await octClient.removeMessageReaction(row.octuvia_message_id);
+          }
+        } catch (octErr: any) {
+          return reply.status(502).send({
+            error: `No se pudo enviar la reacción vía Octuvia: ${octErr?.message || "Error"}`,
+          });
+        }
+      } else if (row.channel === "whatsapp" && row.wa_message_id) {
         const ok = await sendWhatsAppQrReaction(
           row.contact_handle,
           row.wa_message_id,
@@ -1721,8 +1875,101 @@ export const omnichannelRoutes: FastifyPluginAsync = async (fastify) => {
     try {
       const params = request.params as { id: string };
       const convId = Number(params.id);
+      const b = (request.body as any) || {};
       await db.query("UPDATE omnichannel_conversations SET unread_count = 0 WHERE id = $1", [convId]);
+
+      // Notificar lectura a Octuvia si la conversación está vinculada (WhatsApp, Messenger, Instagram)
+      const convRes = await db.query(
+        "SELECT octuvia_conversation_id, tenant_id FROM omnichannel_conversations WHERE id = $1 LIMIT 1",
+        [convId]
+      );
+      const octConvId = convRes.rows[0]?.octuvia_conversation_id;
+      if (octConvId) {
+        const tenantId = convRes.rows[0]?.tenant_id || resolveTenantId(request);
+        const octCfg = await getOctuviaConfig(tenantId);
+        if (octCfg.enabled) {
+          let upToMsgId = b.up_to_message_id ? String(b.up_to_message_id) : undefined;
+          if (!upToMsgId) {
+            const lastIn = await db.query(
+              `SELECT octuvia_message_id FROM omnichannel_messages
+               WHERE conversation_id = $1 AND sender_type = 'contact' AND octuvia_message_id <> ''
+               ORDER BY id DESC LIMIT 1`,
+              [convId]
+            );
+            upToMsgId = lastIn.rows[0]?.octuvia_message_id || undefined;
+          }
+          getOctuviaClient(tenantId)
+            .then((c) => c.markConversationRead(octConvId, upToMsgId))
+            .catch(() => {});
+        }
+      }
       return reply.send({ success: true });
+    } catch (err) {
+      return reply.status(500).send({ error: (err as Error).message });
+    }
+  });
+
+  // Indicador «escribiendo…» (WhatsApp, Messenger, Instagram vía Octuvia)
+  fastify.post("/inbox/conversations/:id/typing", async (request, reply) => {
+    try {
+      const convId = Number((request.params as { id: string }).id);
+      const action = ((request.body as any)?.action === "typing_off" ? "typing_off" : "typing_on") as
+        | "typing_on"
+        | "typing_off";
+      const convRes = await db.query(
+        "SELECT octuvia_conversation_id, tenant_id FROM omnichannel_conversations WHERE id = $1 LIMIT 1",
+        [convId]
+      );
+      const octConvId = convRes.rows[0]?.octuvia_conversation_id;
+      if (!octConvId) {
+        return reply.send({ success: true, skipped: true });
+      }
+      const tenantId = convRes.rows[0]?.tenant_id || resolveTenantId(request);
+      const octCfg = await getOctuviaConfig(tenantId);
+      if (!octCfg.enabled) {
+        return reply.send({ success: true, skipped: true });
+      }
+      const client = await getOctuviaClient(tenantId);
+      await client.sendConversationTyping(octConvId, action);
+      return reply.send({ success: true, action });
+    } catch (err) {
+      return reply.status(500).send({ error: (err as Error).message });
+    }
+  });
+
+  // Cerrar o reabrir conversación (sincroniza estado y metadata con Octuvia)
+  fastify.patch("/inbox/conversations/:id/status", async (request, reply) => {
+    try {
+      const convId = Number((request.params as { id: string }).id);
+      const b = (request.body as any) || {};
+      const status = b.status === "closed" ? "closed" : "open";
+      const updated = await db.query(
+        `UPDATE omnichannel_conversations
+         SET conversation_status = $1, updated_at = CURRENT_TIMESTAMP
+         WHERE id = $2
+         RETURNING *`,
+        [status, convId]
+      );
+      if (updated.rowCount === 0) {
+        return reply.status(404).send({ error: "Conversación no encontrada." });
+      }
+      const conv = updated.rows[0];
+      if (conv.octuvia_conversation_id) {
+        const tenantId = conv.tenant_id || resolveTenantId(request);
+        const octCfg = await getOctuviaConfig(tenantId);
+        if (octCfg.enabled) {
+          getOctuviaClient(tenantId)
+            .then((c) =>
+              c.updateConversation(conv.octuvia_conversation_id, {
+                status,
+                ...(b.metadata ? { metadata: b.metadata } : {}),
+              })
+            )
+            .catch(() => {});
+        }
+      }
+      emitInboxEvent({ type: "new_message", tenantId: conv.tenant_id, conversationId: convId });
+      return reply.send({ success: true, conversation: conv });
     } catch (err) {
       return reply.status(500).send({ error: (err as Error).message });
     }

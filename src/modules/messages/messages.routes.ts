@@ -4,6 +4,12 @@ import fs from "fs";
 import path from "path";
 import { resolveTenantId, getTenantFilePath } from "../tenants/tenants.service";
 import { WhatsAppService } from "./whatsapp.service";
+import {
+  getOctuviaClient,
+  getOctuviaConfig,
+  resolveOctuviaAccountIdForChannel,
+} from "./octuvia.service";
+import { normalizeChannelHandle } from "./handle-utils";
 
 export interface TaskChecklistItem {
   id: string;
@@ -1505,20 +1511,135 @@ export const messagesRoutes: FastifyPluginAsync = async (fastify) => {
       lastMessageTime: conv.lastMessageTime
     });
 
-    // Si el remitente es un operador y el chat tiene teléfono real, despachar copia a WhatsApp
+    // Si el remitente es un operador y el chat tiene teléfono/handle real, despachar por Octuvia (todos los canales) o WhatsApp
+    const rawBody = (request.body as any) || {};
     if (sender === "agent" && conv.phone && !conv.phone.includes("(Interno)")) {
-      WhatsAppService.sendMessage(tenantId, {
-        to: conv.phone,
-        text: fallbackText,
-        attachmentUrl: attachment?.url,
-        attachmentType: attachment?.type as any,
-      }).catch((waErr) => {
-        console.warn("Aviso al reenviar mensaje de operador a WhatsApp:", waErr?.message);
-      });
+      const octChannel = String(rawBody.channel || "whatsapp").toLowerCase();
+      const octCfg = await getOctuviaConfig(tenantId).catch(() => null);
+      const octAccId = octCfg ? resolveOctuviaAccountIdForChannel(octCfg, octChannel) : "";
+
+      if (octCfg?.enabled && octAccId && (rawBody.template || rawBody.interactive || rawBody.location || rawBody.contacts || octChannel !== "whatsapp")) {
+        const octClient = await getOctuviaClient(tenantId);
+        const toTarget = octChannel === "whatsapp" ? normalizeChannelHandle("whatsapp", conv.phone) : conv.phone;
+        const msgType = rawBody.template
+          ? "template"
+          : rawBody.interactive
+          ? "interactive"
+          : rawBody.location
+          ? "location"
+          : Array.isArray(rawBody.contacts) && rawBody.contacts.length > 0
+          ? "contacts"
+          : "text";
+        const payload: any = {
+          account_id: octAccId,
+          to: toTarget,
+          type: msgType,
+          ...(rawBody.tag === "human_agent" ? { tag: "human_agent" } : {}),
+        };
+        if (msgType === "template") payload.template = rawBody.template;
+        else if (msgType === "interactive") payload.interactive = rawBody.interactive;
+        else if (msgType === "location") payload.location = rawBody.location;
+        else if (msgType === "contacts") payload.contacts = rawBody.contacts;
+        else payload.text = { body: fallbackText };
+
+        octClient.sendMessage(payload).catch((octErr: any) => {
+          console.warn("[/messages -> Octuvia] Aviso despachando mensaje:", octErr?.message);
+        });
+      } else {
+        WhatsAppService.sendMessage(tenantId, {
+          to: conv.phone,
+          text: fallbackText,
+          attachmentUrl: attachment?.url,
+          attachmentType: attachment?.type as any,
+        }).catch((waErr) => {
+          console.warn("Aviso al reenviar mensaje de operador a WhatsApp:", waErr?.message);
+        });
+      }
     }
 
     return reply.status(201).send({ success: true, message: "Mensaje enviado", data: newMsg });
   });
+
+  // 7.00 Envío directo multicanal Octuvia (/api/message y /api/messages/send)
+  const handleDirectOctuviaSend = async (request: any, reply: any) => {
+    try {
+      const tenantId = resolveTenantId(request);
+      const b = (request.body as any) || {};
+      const channel = String(b.channel || b.platform || "whatsapp").toLowerCase();
+      const cfg = await getOctuviaConfig(tenantId);
+      const accountId = String(b.account_id || "").trim() || resolveOctuviaAccountIdForChannel(cfg, channel);
+
+      if (!cfg.apiKey) {
+        return reply.status(400).send({
+          success: false,
+          message: "Octuvia API Key no configurada. Configúrala en Conexiones → Octuvia Omnicanal.",
+        });
+      }
+      if (!accountId && !b.conversation_id) {
+        return reply.status(400).send({
+          success: false,
+          message: `No hay cuenta de Octuvia configurada para el canal ${channel}.`,
+        });
+      }
+
+      const client = await getOctuviaClient(tenantId);
+      const idemKey = (request.headers["idempotency-key"] as string | undefined) || undefined;
+      const msgType =
+        b.type ||
+        (b.template
+          ? "template"
+          : b.interactive
+          ? "interactive"
+          : b.location
+          ? "location"
+          : Array.isArray(b.contacts) && b.contacts.length > 0
+          ? "contacts"
+          : "text");
+
+      const basePayload: any = {
+        type: msgType,
+        ...(b.reply_to ? { reply_to: b.reply_to } : {}),
+        ...(b.tag === "human_agent" ? { tag: "human_agent" } : {}),
+        ...(b.metadata ? { metadata: b.metadata } : {}),
+      };
+
+      if (msgType === "text") {
+        basePayload.text = typeof b.text === "object" ? b.text : { body: String(b.text || b.body || "") };
+      } else if (msgType === "template") {
+        basePayload.template = b.template;
+      } else if (msgType === "interactive") {
+        basePayload.interactive = b.interactive;
+      } else if (msgType === "location") {
+        basePayload.location = b.location;
+      } else if (msgType === "contacts") {
+        basePayload.contacts = b.contacts;
+      } else if (["image", "video", "audio", "document", "sticker"].includes(msgType)) {
+        basePayload[msgType] = b[msgType] || { url: b.url || b.media_url, caption: b.caption };
+      }
+
+      const res = b.conversation_id
+        ? await client.sendConversationMessage(String(b.conversation_id), basePayload, idemKey)
+        : await client.sendMessage(
+            {
+              account_id: accountId,
+              to: channel === "whatsapp" ? normalizeChannelHandle("whatsapp", String(b.to || "")) : String(b.to || ""),
+              ...basePayload,
+            },
+            idemKey
+          );
+
+      return reply.status(202).send({ success: true, data: res });
+    } catch (err: any) {
+      return reply.status(err?.statusCode || 400).send({
+        success: false,
+        message: err?.message || "Error enviando mensaje por Octuvia",
+        code: err?.code,
+      });
+    }
+  };
+
+  fastify.post("/message", handleDirectOctuviaSend);
+  fastify.post("/messages/send", handleDirectOctuviaSend);
 
   // 7.01 Marcar conversación como leída
   fastify.post("/messages/conversations/:id/read", async (request, reply) => {

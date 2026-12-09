@@ -118,6 +118,7 @@ class OmnichannelDatabase {
       "bot_runs",
       "bot_support_tickets",
       "bot_payment_claims",
+      "octuvia_webhook_events",
     ];
     const salvaged: Record<string, any[]> = {};
     if (this.pglite) {
@@ -407,9 +408,45 @@ class OmnichannelDatabase {
       ALTER TABLE omnichannel_messages ADD COLUMN IF NOT EXISTS is_forwarded BOOLEAN NOT NULL DEFAULT false;
       ALTER TABLE omnichannel_messages ADD COLUMN IF NOT EXISTS is_edited BOOLEAN NOT NULL DEFAULT false;
       ALTER TABLE omnichannel_messages ADD COLUMN IF NOT EXISTS is_deleted BOOLEAN NOT NULL DEFAULT false;
-ALTER TABLE omnichannel_messages ADD COLUMN IF NOT EXISTS send_attempts INTEGER NOT NULL DEFAULT 0;
-ALTER TABLE omnichannel_messages ADD COLUMN IF NOT EXISTS queued_at TIMESTAMPTZ;
-ALTER TABLE omnichannel_messages ADD COLUMN IF NOT EXISTS reactions_json JSONB NOT NULL DEFAULT '[]'::jsonb;
+      ALTER TABLE omnichannel_messages ADD COLUMN IF NOT EXISTS send_attempts INTEGER NOT NULL DEFAULT 0;
+      ALTER TABLE omnichannel_messages ADD COLUMN IF NOT EXISTS queued_at TIMESTAMPTZ;
+      ALTER TABLE omnichannel_messages ADD COLUMN IF NOT EXISTS reactions_json JSONB NOT NULL DEFAULT '[]'::jsonb;
+      ALTER TABLE omnichannel_messages ADD COLUMN IF NOT EXISTS octuvia_message_id VARCHAR(120) NOT NULL DEFAULT '';
+      ALTER TABLE omnichannel_messages ADD COLUMN IF NOT EXISTS message_type VARCHAR(30) NOT NULL DEFAULT 'text';
+      ALTER TABLE omnichannel_messages ADD COLUMN IF NOT EXISTS interactive_json JSONB;
+      ALTER TABLE omnichannel_messages ADD COLUMN IF NOT EXISTS metadata_json JSONB NOT NULL DEFAULT '{}'::jsonb;
+      ALTER TABLE omnichannel_messages ADD COLUMN IF NOT EXISTS error_detail TEXT NOT NULL DEFAULT '';
+
+      ALTER TABLE channel_connections ADD COLUMN IF NOT EXISTS octuvia_enabled BOOLEAN NOT NULL DEFAULT FALSE;
+      ALTER TABLE channel_connections ADD COLUMN IF NOT EXISTS octuvia_api_key TEXT NOT NULL DEFAULT '';
+      ALTER TABLE channel_connections ADD COLUMN IF NOT EXISTS octuvia_base_url VARCHAR(200) NOT NULL DEFAULT 'https://api.octuvia.com/v1';
+      ALTER TABLE channel_connections ADD COLUMN IF NOT EXISTS octuvia_webhook_secret TEXT NOT NULL DEFAULT '';
+      ALTER TABLE channel_connections ADD COLUMN IF NOT EXISTS octuvia_whatsapp_account_id VARCHAR(100) NOT NULL DEFAULT '';
+      ALTER TABLE channel_connections ADD COLUMN IF NOT EXISTS octuvia_facebook_account_id VARCHAR(100) NOT NULL DEFAULT '';
+      ALTER TABLE channel_connections ADD COLUMN IF NOT EXISTS octuvia_instagram_account_id VARCHAR(100) NOT NULL DEFAULT '';
+      ALTER TABLE channel_connections ADD COLUMN IF NOT EXISTS octuvia_accounts_json JSONB NOT NULL DEFAULT '[]'::jsonb;
+
+      ALTER TABLE omnichannel_conversations ADD COLUMN IF NOT EXISTS octuvia_conversation_id VARCHAR(120) NOT NULL DEFAULT '';
+      ALTER TABLE omnichannel_conversations ADD COLUMN IF NOT EXISTS octuvia_account_id VARCHAR(120) NOT NULL DEFAULT '';
+      ALTER TABLE omnichannel_conversations ADD COLUMN IF NOT EXISTS conversation_status VARCHAR(20) NOT NULL DEFAULT 'open';
+      ALTER TABLE omnichannel_conversations ADD COLUMN IF NOT EXISTS window_expires_at TIMESTAMPTZ;
+      ALTER TABLE omnichannel_conversations ADD COLUMN IF NOT EXISTS human_agent_window_expires_at TIMESTAMPTZ;
+
+      CREATE TABLE IF NOT EXISTS octuvia_webhook_events (
+        id SERIAL PRIMARY KEY,
+        tenant_id VARCHAR(64) NOT NULL DEFAULT 'turbonetwork',
+        event_id VARCHAR(120) NOT NULL UNIQUE,
+        event_type VARCHAR(80) NOT NULL,
+        platform VARCHAR(30) NOT NULL DEFAULT '',
+        account_id VARCHAR(120) NOT NULL DEFAULT '',
+        payload_json JSONB NOT NULL DEFAULT '{}'::jsonb,
+        processed BOOLEAN NOT NULL DEFAULT TRUE,
+        error_text TEXT NOT NULL DEFAULT '',
+        created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
+      );
+      CREATE INDEX IF NOT EXISTS idx_octuvia_events_tenant_type ON octuvia_webhook_events (tenant_id, event_type, created_at DESC);
+      CREATE INDEX IF NOT EXISTS idx_omnichannel_conv_octuvia_id ON omnichannel_conversations (octuvia_conversation_id) WHERE octuvia_conversation_id <> '';
+      CREATE INDEX IF NOT EXISTS idx_omnichannel_msg_octuvia_id ON omnichannel_messages (octuvia_message_id) WHERE octuvia_message_id <> '';
 
       ALTER TABLE channel_connections ADD COLUMN IF NOT EXISTS tenant_id VARCHAR(64) NOT NULL DEFAULT 'turbonetwork';
       ALTER TABLE channel_connections DROP CONSTRAINT IF EXISTS channel_connections_id_check;

@@ -15,6 +15,12 @@ import {
 import { svgIcon, IconName, filledBrandIcon, BrandChannelName } from './icons';
 import { openWhatsAppPhotoEditor } from './photo-editor';
 import { openBotStudioModal } from './bot-panel';
+import {
+  renderOctuviaConnectionsCardHtml,
+  bindOctuviaConnectionsEvents,
+  openOctuviaRichComposerModal,
+  openOctuviaHubModal,
+} from './octuvia-panel';
 import { computeCleanInitials } from '../modules/messages/handle-utils';
 import { formatDateSeparatorLabel, dayKey } from '../modules/messages/message-utils';
 
@@ -519,6 +525,8 @@ function deliveryBadgeLabel(via: OmnichannelMessage['delivery_via']): string {
       return 'Masivo API';
     case 'tiktok':
       return 'TikTok';
+    case 'octuvia':
+      return 'Octuvia API';
     default:
       return 'Meta Inbox';
   }
@@ -1317,6 +1325,25 @@ export function renderOmnichannelInboxModuleHtml(
                 </button>
                 <button
                   type="button"
+                  class="chat-header-action-btn"
+                  id="btn-open-octuvia-hub-header"
+                  title="Hub Octuvia: Comentarios, Menciones, Leads, Conversiones y Diagnóstico"
+                >
+                  <span style="display:inline-flex;align-items:center;justify-content:center;width:16px;height:16px;border-radius:4px;background:#6D28D9;color:#fff;font-size:10px;font-weight:800;">O</span>
+                  <span class="chat-btn-label-desktop">Octuvia</span>
+                </button>
+                <button
+                  type="button"
+                  class="chat-header-action-btn ${activeConv.conversation_status === 'closed' ? 'active' : ''}"
+                  id="btn-toggle-conv-status"
+                  data-status="${activeConv.conversation_status === 'closed' ? 'closed' : 'open'}"
+                  title="${activeConv.conversation_status === 'closed' ? 'Reabrir conversación' : 'Cerrar conversación'}"
+                >
+                  ${svgIcon(activeConv.conversation_status === 'closed' ? 'refresh' : 'checkCircle', 15)}
+                  <span class="chat-btn-label-desktop">${activeConv.conversation_status === 'closed' ? 'Reabrir' : 'Cerrar'}</span>
+                </button>
+                <button
+                  type="button"
                   class="chat-header-action-btn ${sub.messageSearch?.open ? 'active' : ''}"
                   id="btn-toggle-chat-search"
                   title="Buscar en la conversación"
@@ -1555,11 +1582,21 @@ export function renderOmnichannelInboxModuleHtml(
                       type="button"
                       class="btn btn-secondary btn-sm"
                       id="btn-attach-media-file"
-                      title="Adjuntar Foto, Video, Audio o Documento para enviar a WhatsApp"
+                      title="Adjuntar Foto, Video, Audio o Documento para enviar"
                       style="height:42px;width:42px;padding:0;display:inline-flex;align-items:center;justify-content:center;border-radius:50%;flex-shrink:0;"
                       ${composerDisabledAttr}
                     >
                       ${svgIcon('paperclip', 18)}
+                    </button>
+                    <button
+                      type="button"
+                      class="btn btn-secondary btn-sm"
+                      id="btn-open-octuvia-rich"
+                      title="Octuvia: Enviar Plantilla, Botones Interactivos, Ubicación o Contacto"
+                      style="height:42px;width:42px;padding:0;display:inline-flex;align-items:center;justify-content:center;border-radius:50%;flex-shrink:0;color:#6D28D9;font-weight:800;"
+                      ${composerDisabledAttr}
+                    >
+                      ⚡
                     </button>
 
                     <label for="chat-composer-input" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0);">
@@ -2426,351 +2463,32 @@ export function renderTabConnectionsHtml(
   }
 
   const disabledAttr = canEdit ? '' : 'disabled';
-  const isQrMode = conn.wa_active_mode === 'qr';
-  const webhookUrl = `${window.location.origin}/api/webhooks/omnichannel`;
 
   return `
     <div style="display:flex;flex-direction:column;gap:1.5rem;">
-      <!-- 1. ARQUITECTURA DUAL DE WHATSAPP: SERVIDOR QR (WHATSAPP NORMAL O BUSINESS) VS WHATSAPP CLOUD API -->
-      <div class="crm-widget crm-widget-accent-top">
-        <div style="display:flex;flex-wrap:wrap;align-items:flex-start;justify-content:space-between;gap:1rem;margin-bottom:1.15rem;">
-          <div>
-            <h3 style="font-size:1.15rem;display:flex;align-items:center;gap:0.5rem;">
-              ${svgIcon('whatsapp', 20)}
-              <span>Conexión de WhatsApp (Normal y Business) — Selector de Modalidad</span>
-            </h3>
-            <p style="font-size:0.84rem;color:var(--text-muted);margin-top:0.2rem;">
-              Compatible con <strong>WhatsApp Business</strong> y <strong>WhatsApp Normal</strong>. Sincroniza automáticamente todos sus chats existentes y mensajes entrantes/salientes.
-            </p>
-          </div>
-          <span class="badge">
-            Modalidad Activa: ${isQrMode ? 'Servidor QR Interno (WhatsApp Normal / Business)' : 'WhatsApp Cloud API (Masivos y Chatbot)'}
-          </span>
-        </div>
+      <!-- OCTUVIA API OMNICANAL (WHATSAPP, MESSENGER E INSTAGRAM DM) -->
+      ${renderOctuviaConnectionsCardHtml(conn, canEdit)}
 
-        <!-- Selector de las 2 modalidades de WhatsApp -->
-        <div class="wa-mode-selector-grid">
-          <button type="button" class="wa-mode-card ${isQrMode ? 'active' : ''} js-select-wa-mode" data-mode="qr" ${disabledAttr}>
-            <div style="display:flex;align-items:center;justify-content:space-between;width:100%;">
-              <strong style="font-size:0.98rem;display:inline-flex;align-items:center;gap:0.5rem;color:var(--text-primary);">
-                ${svgIcon('qrCode', 18)}
-                <span>Opción 1: Servidor QR Interno (WhatsApp Normal o Business)</span>
-              </strong>
-              ${isQrMode ? `<span class="micro-perm-pill on">${svgIcon('check', 12)} <span>Activo</span></span>` : ''}
-            </div>
-            <p style="font-size:0.8rem;color:var(--text-secondary);line-height:1.45;">
-              Ideal para sincronizar todos sus chats de <strong>WhatsApp Business o WhatsApp Normal</strong> escaneando el código QR oficial, con envío de texto, fotos, videos, audios y documentos.
-            </p>
-          </button>
-
-          <button type="button" class="wa-mode-card ${!isQrMode ? 'active' : ''} js-select-wa-mode" data-mode="api" ${disabledAttr}>
-            <div style="display:flex;align-items:center;justify-content:space-between;width:100%;">
-              <strong style="font-size:0.98rem;display:inline-flex;align-items:center;gap:0.5rem;color:var(--text-primary);">
-                ${svgIcon('bot', 18)}
-                <span>Opción 2: WhatsApp Cloud API (Masivos + Chatbot)</span>
-              </strong>
-              ${!isQrMode ? `<span class="micro-perm-pill on">${svgIcon('check', 12)} <span>Activo</span></span>` : ''}
-            </div>
-            <p style="font-size:0.8rem;color:var(--text-secondary);line-height:1.45;">
-              Ideal para <strong>mensajes masivos (Broadcast)</strong>, <strong>chatbots inteligentes</strong>, flujos automatizados y multi-agente de alto volumen mediante la API oficial de Meta.
-            </p>
-          </button>
-        </div>
-
-        <!-- Panel Dinámico según la modalidad de WhatsApp elegida -->
-        ${
-          isQrMode
-            ? `
-          <div id="wa-qr-live-panel" style="padding:1.25rem;border-radius:0.95rem;background:var(--surface-subtle);border:1px solid var(--widget-border);">
-            <div class="config-grid-2" style="align-items:center;">
-              <div style="display:flex;flex-direction:column;gap:0.85rem;">
-                <div style="display:flex;flex-wrap:wrap;align-items:center;gap:0.5rem;">
-                  <span class="micro-perm-pill ${conn.wa_qr_status === 'connected' ? 'on' : 'off'}">
-                    <span class="status-dot"></span>
-                    <span>${
-                      conn.wa_qr_status === 'connected'
-                        ? 'Sesión QR Vinculada y Sincronizando Chats'
-                        : conn.wa_qr_status === 'awaiting_scan'
-                        ? 'Código QR Oficial Listo para Escanear'
-                        : 'Servidor QR Desconectado'
-                    }</span>
-                  </span>
-                  <span style="font-size:0.75rem;color:var(--text-muted);">Soporta WhatsApp Normal y WhatsApp Business</span>
-                </div>
-
-                <h4 style="font-size:1.05rem;">Vinculación Directa por Código QR (Servidor Interno)</h4>
-                <p style="font-size:0.83rem;color:var(--text-secondary);line-height:1.5;">
-                  1. Abra <strong>WhatsApp</strong> o <strong>WhatsApp Business</strong> en su teléfono.<br/>
-                  2. Toque en <strong>Dispositivos vinculados</strong> y luego en <strong>Vincular un dispositivo</strong>.<br/>
-                  3. Escanee el código QR de la derecha para sincronizar todos sus chats e historial en la Bandeja de Entrada.
-                </p>
-
-                <div class="config-grid-2">
-                  <div class="form-group">
-                    <label class="form-label" for="conn-wa-qr-phone">Número de WhatsApp Vinculado</label>
-                    <input type="tel" id="conn-wa-qr-phone" class="form-control" value="${conn.wa_qr_phone}" ${disabledAttr} />
-                  </div>
-                  <div class="form-group">
-                    <label class="form-label" for="conn-wa-qr-device">Nombre del Servidor / Nodo</label>
-                    <input type="text" id="conn-wa-qr-device" class="form-control" value="${conn.wa_qr_device}" ${disabledAttr} />
-                  </div>
-                </div>
-
-                <div style="display:flex;flex-wrap:wrap;gap:0.55rem;margin-top:0.25rem;">
-                  <button type="button" class="btn btn-primary btn-sm" id="btn-wa-qr-generate" ${disabledAttr}>
-                    ${svgIcon('refresh', 14)}
-                    <span>Generar Nuevo Código QR</span>
-                  </button>
-                  ${
-                    conn.wa_qr_status === 'connected'
-                      ? `<button type="button" class="btn btn-danger btn-sm" id="btn-wa-qr-disconnect" ${disabledAttr}>
-                          ${svgIcon('xCircle', 14)}
-                          <span>Cerrar Sesión QR / Desvincular</span>
-                        </button>`
-                      : ''
-                  }
-                </div>
-              </div>
-
-              <!-- Visor del Código QR Oficial de WhatsApp Web -->
-              <div style="text-align:center;">
-                <div class="qr-scanner-box" id="wa-qr-box-container">
-                  ${
-                    conn.wa_qr_status === 'connected'
-                      ? `
-                        <div style="padding:1.2rem 0.5rem;display:flex;flex-direction:column;align-items:center;gap:0.65rem;color:#059669;">
-                          ${svgIcon('checkCircle', 62)}
-                          <strong style="font-size:0.95rem;color:#0f172a;">WhatsApp Vinculado</strong>
-                          <span style="font-size:0.8rem;color:#475569;font-weight:600;">${conn.wa_qr_phone}</span>
-                          <span style="font-size:0.72rem;color:#64748b;">Chats sincronizados en Bandeja de Mensajes</span>
-                        </div>
-                      `
-                      : conn.wa_qr_session_code && conn.wa_qr_session_code.startsWith('data:image/')
-                      ? `
-                        <img
-                          id="wa-real-qr-img"
-                          src="${conn.wa_qr_session_code}"
-                          alt="Código QR Oficial de WhatsApp Web"
-                          style="width:236px;height:236px;display:block;border-radius:0.5rem;"
-                        />
-                        <span style="font-size:0.75rem;font-weight:700;margin-top:0.5rem;color:#0f172a;">
-                          Escanee con WhatsApp o WhatsApp Business
-                        </span>
-                      `
-                      : `
-                        <div style="padding:1.5rem 0.75rem;display:flex;flex-direction:column;align-items:center;gap:0.65rem;color:#475569;">
-                          ${svgIcon('qrCode', 48)}
-                          <strong style="font-size:0.84rem;color:#0f172a;">Generando QR oficial de WhatsApp...</strong>
-                          <span style="font-size:0.74rem;color:#64748b;">Conectando con servidores de WhatsApp Web</span>
-                        </div>
-                      `
-                  }
-                </div>
-              </div>
-            </div>
-          </div>
-        `
-            : `
-          <!-- PANEL MODO 2: WHATSAPP CLOUD API OFICIAL (MASIVOS + CHATBOT IA) -->
-          <div style="padding:1.25rem;border-radius:0.95rem;background:var(--surface-subtle);border:1px solid var(--widget-border);display:flex;flex-direction:column;gap:1.1rem;">
-            <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:0.75rem;">
+      <!-- TIKTOK BUSINESS MESSAGING (OPCIONAL) -->
+      <div class="crm-widget" style="border-top:3px solid #14b8a6;display:flex;flex-direction:column;justify-content:space-between;gap:1rem;">
+        <div style="display:flex;flex-direction:column;gap:0.85rem;">
+          <div style="display:flex;align-items:center;justify-content:space-between;">
+            <div style="display:flex;align-items:center;gap:0.55rem;">
+              <span style="width:36px;height:36px;border-radius:10px;background:#0f172a;color:#fff;display:inline-flex;align-items:center;justify-content:center;border:1px solid var(--widget-border);">
+                ${svgIcon('tiktok', 18)}
+              </span>
               <div>
-                <h4 style="font-size:1.05rem;">Credenciales de WhatsApp Cloud API, Mensajes Masivos y Chatbot</h4>
-                <p style="font-size:0.8rem;color:var(--text-muted);">
-                  Conecte su cuenta de Meta for Developers para habilitar envíos masivos, plantillas verificadas y respuestas de Chatbot.
-                </p>
-              </div>
-              <span class="micro-perm-pill on">
-                ${svgIcon('checkCircle', 13)}
-                <span>API Lista para Masivos y Chatbot</span>
-              </span>
-            </div>
-
-            <div class="config-grid-3">
-              <div class="form-group">
-                <label class="form-label" for="conn-wa-phone-id">Phone Number ID *</label>
-                <input type="text" id="conn-wa-phone-id" class="form-control" placeholder="Ej. 102938475610293" value="${conn.wa_phone_number_id || ''}" ${disabledAttr} />
-              </div>
-              <div class="form-group">
-                <label class="form-label" for="conn-wa-waba-id">WhatsApp Business Account ID *</label>
-                <input type="text" id="conn-wa-waba-id" class="form-control" placeholder="Ej. 192837465019283" value="${conn.wa_business_account_id || ''}" ${disabledAttr} />
-              </div>
-              <div class="form-group">
-                <label class="form-label" for="conn-wa-verify-token">Webhook Verify Token *</label>
-                <input type="text" id="conn-wa-verify-token" class="form-control" placeholder="Token de verificación" value="${conn.wa_verify_token || ''}" ${disabledAttr} />
+                <h4 style="font-size:1rem;">TikTok Business</h4>
+                <span style="font-size:0.73rem;color:var(--text-muted);">Bandeja de Entrada y TikTok Leads</span>
               </div>
             </div>
-
-            <div class="config-grid-2">
-              <div class="form-group">
-                <label class="form-label" for="conn-wa-access-token">Token Permanente de Acceso (System User Token) *</label>
-                <input type="password" id="conn-wa-access-token" class="form-control" placeholder="EAAG..." value="${conn.wa_access_token || ''}" ${disabledAttr} />
-              </div>
-              <div class="form-group">
-                <label class="form-label">URL de Webhook para Meta App Dashboard</label>
-                <div style="display:flex;gap:0.45rem;">
-                  <input type="text" class="form-control" value="${webhookUrl}" readonly />
-                  <button type="button" class="btn btn-secondary btn-sm" id="btn-copy-webhook" data-url="${webhookUrl}">
-                    ${svgIcon('copy', 14)}
-                    <span>Copiar</span>
-                  </button>
-                </div>
-              </div>
-            </div>
-
-            <div class="config-grid-2" style="padding-top:0.5rem;border-top:1px dashed var(--widget-border);">
-              <div style="display:flex;flex-direction:column;gap:0.55rem;">
-                <label style="display:flex;align-items:center;gap:0.65rem;font-size:0.88rem;font-weight:600;cursor:pointer;">
-                  <input type="checkbox" id="conn-wa-mass-enabled" switch ${conn.wa_mass_messaging_enabled ? 'checked' : ''} ${disabledAttr} />
-                  <span>Habilitar Módulo de Mensajes Masivos (Campañas / Broadcast)</span>
-                </label>
-                <label style="display:flex;align-items:center;gap:0.65rem;font-size:0.88rem;font-weight:600;cursor:pointer;">
-                  <input type="checkbox" id="conn-wa-chatbot-enabled" switch ${conn.wa_chatbot_enabled ? 'checked' : ''} ${disabledAttr} />
-                  <span>Habilitar Respuesta Automática de Chatbot IA al recibir mensajes</span>
-                </label>
-              </div>
-
-              <div class="form-group">
-                <label class="form-label" for="conn-wa-chatbot-prompt">Mensaje / Prompt de Bienvenida del Chatbot Automático</label>
-                <textarea id="conn-wa-chatbot-prompt" class="form-control" rows="2" placeholder="Escribe el mensaje inicial del asistente..." ${disabledAttr}>${conn.wa_chatbot_prompt || ''}</textarea>
-              </div>
-            </div>
-          </div>
-        `
-        }
-      </div>
-
-      <!-- 2. CONEXIÓN FÁCIL DE BANDEJAS DE FACEBOOK MESSENGER, INSTAGRAM DIRECT Y TIKTOK -->
-      <div class="config-grid-3">
-        <!-- FACEBOOK MESSENGER -->
-        <div class="crm-widget" style="border-top:3px solid #2563eb;display:flex;flex-direction:column;justify-content:space-between;gap:1rem;">
-          <div style="display:flex;flex-direction:column;gap:0.85rem;">
-            <div style="display:flex;align-items:center;justify-content:space-between;">
-              <div style="display:flex;align-items:center;gap:0.55rem;">
-                <span style="width:36px;height:36px;border-radius:10px;background:#2563eb;color:#fff;display:inline-flex;align-items:center;justify-content:center;">
-                  ${svgIcon('facebook', 18)}
-                </span>
-                <div>
-                  <h4 style="font-size:1rem;">Facebook Messenger</h4>
-                  <span style="font-size:0.73rem;color:var(--text-muted);">Bandeja de Página Comercial</span>
-                </div>
-              </div>
-              <span class="micro-perm-pill ${conn.fb_connected ? 'on' : 'off'}">
-                <span class="status-dot"></span>
-                <span>${conn.fb_connected ? 'Conectado' : 'Desconectado'}</span>
-              </span>
-            </div>
-
-            <div class="form-group">
-              <label class="form-label" for="conn-fb-page-name">Nombre de la Página de Facebook</label>
-              <input type="text" id="conn-fb-page-name" class="form-control" placeholder="Ej. Mi Empresa ISP" value="${conn.fb_page_name || ''}" ${disabledAttr} />
-            </div>
-
-            <div class="form-group">
-              <label class="form-label" for="conn-fb-page-id">ID de Página (Page ID)</label>
-              <input type="text" id="conn-fb-page-id" class="form-control" placeholder="Ej. 10492837465" value="${conn.fb_page_id || ''}" ${disabledAttr} />
-            </div>
-
-            <div class="form-group">
-              <label class="form-label" for="conn-fb-token">Token de Acceso de Página</label>
-              <input type="password" id="conn-fb-token" class="form-control" placeholder="EAAG..." value="${conn.fb_access_token || ''}" ${disabledAttr} />
-            </div>
-
-            <label style="display:flex;align-items:center;gap:0.55rem;font-size:0.82rem;font-weight:600;cursor:pointer;">
-              <input type="checkbox" id="conn-fb-sync" switch ${conn.fb_auto_sync ? 'checked' : ''} ${disabledAttr} />
-              <span>Recibir mensajes y comentarios de Facebook en Bandeja</span>
-            </label>
+            <span class="micro-perm-pill ${conn.tt_connected ? 'on' : 'off'}">
+              <span class="status-dot"></span>
+              <span>${conn.tt_connected ? 'Conectado' : 'Sin activar'}</span>
+            </span>
           </div>
 
-          <div style="display:flex;gap:0.45rem;">
-            <button type="button" class="btn ${conn.fb_connected ? 'btn-secondary' : 'btn-primary'} btn-sm js-verify-fb-conn" style="flex:1;" ${disabledAttr}>
-              ${svgIcon('facebook', 14)}
-              <span>${conn.fb_connected ? 'Reconectar / Sincronizar Facebook' : 'Conectar Facebook Messenger'}</span>
-            </button>
-            ${
-              conn.fb_connected
-                ? `<button type="button" class="btn btn-outline-danger btn-sm js-disconnect-fb-conn" title="Desconectar página" ${disabledAttr}>
-                    ${svgIcon('close', 14)}
-                  </button>`
-                : ''
-            }
-          </div>
-        </div>
-
-        <!-- INSTAGRAM DIRECT -->
-        <div class="crm-widget" style="border-top:3px solid #ec4899;display:flex;flex-direction:column;justify-content:space-between;gap:1rem;">
-          <div style="display:flex;flex-direction:column;gap:0.85rem;">
-            <div style="display:flex;align-items:center;justify-content:space-between;">
-              <div style="display:flex;align-items:center;gap:0.55rem;">
-                <span style="width:36px;height:36px;border-radius:10px;background:linear-gradient(135deg,#f59e0b,#ec4899,#8b5cf6);color:#fff;display:inline-flex;align-items:center;justify-content:center;">
-                  ${svgIcon('instagram', 18)}
-                </span>
-                <div>
-                  <h4 style="font-size:1rem;">Instagram Direct</h4>
-                  <span style="font-size:0.73rem;color:var(--text-muted);">DMs, Historias y Reels</span>
-                </div>
-              </div>
-              <span class="micro-perm-pill ${conn.ig_connected ? 'on' : 'off'}">
-                <span class="status-dot"></span>
-                <span>${conn.ig_connected ? 'Conectado' : 'Sin activar'}</span>
-              </span>
-            </div>
-
-            <div class="form-group">
-              <label class="form-label" for="conn-ig-username">Usuario de Instagram Profesional</label>
-              <input type="text" id="conn-ig-username" class="form-control" placeholder="@tuempresa" value="${conn.ig_username || ''}" ${disabledAttr} />
-            </div>
-
-            <div class="form-group">
-              <label class="form-label" for="conn-ig-id">Instagram Business Account ID</label>
-              <input type="text" id="conn-ig-id" class="form-control" placeholder="17841..." value="${conn.ig_account_id || ''}" ${disabledAttr} />
-            </div>
-
-            <div class="form-group">
-              <label class="form-label" for="conn-ig-token">Token de Mensajería Instagram</label>
-              <input type="password" id="conn-ig-token" class="form-control" placeholder="Token de Instagram Graph API" value="${conn.ig_access_token || ''}" ${disabledAttr} />
-            </div>
-
-            <label style="display:flex;align-items:center;gap:0.55rem;font-size:0.82rem;font-weight:600;cursor:pointer;">
-              <input type="checkbox" id="conn-ig-stories" switch ${conn.ig_sync_stories ? 'checked' : ''} ${disabledAttr} />
-              <span>Sincronizar menciones en Historias y mensajes directos</span>
-            </label>
-          </div>
-
-          <div style="display:flex;gap:0.45rem;">
-            <button type="button" class="btn ${conn.ig_connected ? 'btn-secondary' : 'btn-primary'} btn-sm js-verify-ig-conn" style="flex:1;" ${disabledAttr}>
-              ${svgIcon('instagram', 14)}
-              <span>${conn.ig_connected ? 'Reconectar / Verificar Instagram' : 'Conectar Instagram Direct'}</span>
-            </button>
-            ${
-              conn.ig_connected
-                ? `<button type="button" class="btn btn-outline-danger btn-sm js-disconnect-ig-conn" title="Desconectar Instagram" ${disabledAttr}>
-                    ${svgIcon('close', 14)}
-                  </button>`
-                : ''
-            }
-          </div>
-        </div>
-
-        <!-- TIKTOK BUSINESS MESSAGING -->
-        <div class="crm-widget" style="border-top:3px solid #14b8a6;display:flex;flex-direction:column;justify-content:space-between;gap:1rem;">
-          <div style="display:flex;flex-direction:column;gap:0.85rem;">
-            <div style="display:flex;align-items:center;justify-content:space-between;">
-              <div style="display:flex;align-items:center;gap:0.55rem;">
-                <span style="width:36px;height:36px;border-radius:10px;background:#0f172a;color:#fff;display:inline-flex;align-items:center;justify-content:center;border:1px solid var(--widget-border);">
-                  ${svgIcon('tiktok', 18)}
-                </span>
-                <div>
-                  <h4 style="font-size:1rem;">TikTok Business</h4>
-                  <span style="font-size:0.73rem;color:var(--text-muted);">Bandeja de Entrada y TikTok Leads</span>
-                </div>
-              </div>
-              <span class="micro-perm-pill ${conn.tt_connected ? 'on' : 'off'}">
-                <span class="status-dot"></span>
-                <span>${conn.tt_connected ? 'Conectado' : 'Sin activar'}</span>
-              </span>
-            </div>
-
+          <div class="config-grid-3" style="gap:0.85rem;">
             <div class="form-group">
               <label class="form-label" for="conn-tt-handle">Cuenta Oficial de TikTok</label>
               <input type="text" id="conn-tt-handle" class="form-control" placeholder="@tunegocio" value="${conn.tt_account_handle || ''}" ${disabledAttr} />
@@ -2785,26 +2503,26 @@ export function renderTabConnectionsHtml(
               <label class="form-label" for="conn-tt-token">Token de Acceso TikTok Business</label>
               <input type="password" id="conn-tt-token" class="form-control" placeholder="Access Token de TikTok" value="${conn.tt_access_token || ''}" ${disabledAttr} />
             </div>
-
-            <label style="display:flex;align-items:center;gap:0.55rem;font-size:0.82rem;font-weight:600;cursor:pointer;">
-              <input type="checkbox" id="conn-tt-leads" switch ${conn.tt_sync_leads ? 'checked' : ''} ${disabledAttr} />
-              <span>Recibir mensajes directos y formularios de TikTok Ads</span>
-            </label>
           </div>
 
-          <div style="display:flex;gap:0.45rem;">
-            <button type="button" class="btn ${conn.tt_connected ? 'btn-secondary' : 'btn-primary'} btn-sm js-verify-tt-conn" style="flex:1;" ${disabledAttr}>
-              ${svgIcon('tiktok', 14)}
-              <span>${conn.tt_connected ? 'Reconectar / Verificar TikTok' : 'Conectar TikTok Business'}</span>
-            </button>
-            ${
-              conn.tt_connected
-                ? `<button type="button" class="btn btn-outline-danger btn-sm js-disconnect-tt-conn" title="Desconectar TikTok" ${disabledAttr}>
-                    ${svgIcon('close', 14)}
-                  </button>`
-                : ''
-            }
-          </div>
+          <label style="display:flex;align-items:center;gap:0.55rem;font-size:0.82rem;font-weight:600;cursor:pointer;">
+            <input type="checkbox" id="conn-tt-leads" switch ${conn.tt_sync_leads ? 'checked' : ''} ${disabledAttr} />
+            <span>Recibir mensajes directos y formularios de TikTok Ads</span>
+          </label>
+        </div>
+
+        <div style="display:flex;gap:0.45rem;">
+          <button type="button" class="btn ${conn.tt_connected ? 'btn-secondary' : 'btn-primary'} btn-sm js-verify-tt-conn" ${disabledAttr}>
+            ${svgIcon('tiktok', 14)}
+            <span>${conn.tt_connected ? 'Reconectar / Verificar TikTok' : 'Conectar TikTok Business'}</span>
+          </button>
+          ${
+            conn.tt_connected
+              ? `<button type="button" class="btn btn-outline-danger btn-sm js-disconnect-tt-conn" title="Desconectar TikTok" ${disabledAttr}>
+                  ${svgIcon('close', 14)}
+                </button>`
+              : ''
+          }
         </div>
       </div>
 
@@ -4369,6 +4087,50 @@ export function bindOmnichannelInboxEvents(callbacks: {
   }
   document.getElementById('btn-open-bot-studio')?.addEventListener('click', () => {
     void openBotStudioModal(apiFetch);
+  });
+  document.getElementById('btn-open-octuvia-hub-header')?.addEventListener('click', () => {
+    openOctuviaHubModal();
+  });
+  document.getElementById('btn-toggle-conv-status')?.addEventListener('click', async () => {
+    const activeConv = sub.conversations.find((c) => c.id === sub.activeConversationId);
+    if (!activeConv) return;
+    const nextStatus = activeConv.conversation_status === 'closed' ? 'open' : 'closed';
+    try {
+      await apiFetch(`/api/inbox/conversations/${activeConv.id}/status`, {
+        method: 'PATCH',
+        body: JSON.stringify({ status: nextStatus }),
+      });
+      activeConv.conversation_status = nextStatus;
+      showSystemToast(
+        nextStatus === 'closed' ? 'Conversación cerrada' : 'Conversación reabierta',
+        'Estado sincronizado correctamente.',
+        'success'
+      );
+      rerender();
+    } catch (err) {
+      showSystemToast('Error', (err as Error).message, 'danger');
+    }
+  });
+  document.getElementById('btn-open-octuvia-rich')?.addEventListener('click', () => {
+    const activeConv = sub.conversations.find((c) => c.id === sub.activeConversationId);
+    if (!activeConv) return;
+    openOctuviaRichComposerModal(activeConv, async () => {
+      await refreshInbox();
+    });
+  });
+
+  // Indicador «escribiendo…» hacia Octuvia (debounced cada 8 s)
+  let lastOctuviaTypingAt = 0;
+  document.getElementById('chat-composer-input')?.addEventListener('input', () => {
+    const activeConv = sub.conversations.find((c) => c.id === sub.activeConversationId);
+    if (!activeConv?.octuvia_conversation_id) return;
+    const now = Date.now();
+    if (now - lastOctuviaTypingAt < 8000) return;
+    lastOctuviaTypingAt = now;
+    apiFetch(`/api/inbox/conversations/${activeConv.id}/typing`, {
+      method: 'POST',
+      body: JSON.stringify({ action: 'typing_on' }),
+    }).catch(() => {});
   });
 
   document.getElementById('btn-toggle-chat-search')?.addEventListener('click', () => {
@@ -6683,6 +6445,21 @@ export function bindTabConnectionsEvents(callbacks: {
   const conn = sub.connections || ({} as any);
   if (!conn) return;
 
+  bindOctuviaConnectionsEvents({
+    onReloadConnections: async () => {
+      const res = await apiFetch<{ connections: ChannelConnections }>('/api/connections');
+      sub.connections = res.connections;
+      rerender();
+    },
+    notify: (msg, type) => {
+      showSystemToast(
+        'Octuvia API',
+        msg,
+        type === 'error' ? 'danger' : type === 'success' ? 'success' : 'info'
+      );
+    },
+  });
+
   clearLiveTimers();
 
   if (conn.wa_active_mode === 'qr') {
@@ -6920,27 +6697,16 @@ export function bindTabConnectionsEvents(callbacks: {
     const chk = (id: string) => (document.getElementById(id) as HTMLInputElement | null)?.checked;
 
     const payload: Partial<ChannelConnections> = {
-      wa_qr_phone: val('conn-wa-qr-phone') ?? conn.wa_qr_phone,
-      wa_qr_device: val('conn-wa-qr-device') ?? conn.wa_qr_device,
-      wa_phone_number_id: val('conn-wa-phone-id') ?? conn.wa_phone_number_id,
-      wa_business_account_id: val('conn-wa-waba-id') ?? conn.wa_business_account_id,
-      wa_verify_token: val('conn-wa-verify-token') ?? conn.wa_verify_token,
-      wa_access_token: val('conn-wa-access-token') ?? conn.wa_access_token,
-      wa_mass_messaging_enabled: chk('conn-wa-mass-enabled') ?? conn.wa_mass_messaging_enabled,
-      wa_chatbot_enabled: chk('conn-wa-chatbot-enabled') ?? conn.wa_chatbot_enabled,
-      wa_chatbot_prompt:
-        (document.getElementById('conn-wa-chatbot-prompt') as HTMLTextAreaElement | null)?.value?.trim() ??
-        conn.wa_chatbot_prompt,
-
-      fb_page_name: val('conn-fb-page-name') ?? conn.fb_page_name,
-      fb_page_id: val('conn-fb-page-id') ?? conn.fb_page_id,
-      fb_access_token: val('conn-fb-token') ?? conn.fb_access_token,
-      fb_auto_sync: chk('conn-fb-sync') ?? conn.fb_auto_sync,
-
-      ig_username: val('conn-ig-username') ?? conn.ig_username,
-      ig_account_id: val('conn-ig-id') ?? conn.ig_account_id,
-      ig_access_token: val('conn-ig-token') ?? conn.ig_access_token,
-      ig_sync_stories: chk('conn-ig-stories') ?? conn.ig_sync_stories,
+      octuvia_enabled: chk('octuvia-enabled-toggle') ?? conn.octuvia_enabled,
+      octuvia_api_key: val('octuvia-api-key') ?? conn.octuvia_api_key,
+      octuvia_base_url: val('octuvia-base-url') ?? conn.octuvia_base_url,
+      octuvia_webhook_secret: val('octuvia-webhook-secret') ?? conn.octuvia_webhook_secret,
+      octuvia_whatsapp_account_id:
+        val('octuvia-wa-account-manual') || val('octuvia-wa-account') || conn.octuvia_whatsapp_account_id,
+      octuvia_facebook_account_id:
+        val('octuvia-fb-account-manual') || val('octuvia-fb-account') || conn.octuvia_facebook_account_id,
+      octuvia_instagram_account_id:
+        val('octuvia-ig-account-manual') || val('octuvia-ig-account') || conn.octuvia_instagram_account_id,
 
       tt_account_handle: val('conn-tt-handle') ?? conn.tt_account_handle,
       tt_client_key: val('conn-tt-key') ?? conn.tt_client_key,
@@ -6956,7 +6722,7 @@ export function bindTabConnectionsEvents(callbacks: {
       sub.connections = res.connections;
       showSystemToast(
         'Conexiones Omnicanal Guardadas',
-        'Los parámetros de WhatsApp (QR / API), Facebook, Instagram y TikTok se han actualizado.',
+        'La configuración de Octuvia (WhatsApp, Messenger, Instagram) y TikTok se ha actualizado.',
         'success'
       );
       rerender();

@@ -4,6 +4,11 @@ import { loadConnectionsConfig, EvolutionSettings, MetaSettings } from "../setti
 import { getTenantFilePath } from "../tenants/tenants.service";
 import { Conversation, MessageItem, broadcastMessageEvent, getFormattedTime } from "./messages.routes";
 import { loadTenantCustomers } from "../customers/customers.routes";
+import {
+  getOctuviaConfig,
+  resolveOctuviaAccountIdForChannel,
+} from "./octuvia.service";
+import { OctuviaClient } from "./octuvia.client";
 
 export function cleanPhoneNumber(rawPhone: string): string {
   if (!rawPhone) return "";
@@ -19,7 +24,7 @@ export function cleanPhoneNumber(rawPhone: string): string {
 
 export interface SendWhatsAppResult {
   success: boolean;
-  provider: "evolution" | "meta" | "none";
+  provider: "evolution" | "meta" | "octuvia" | "none";
   messageId?: string;
   error?: string;
   rawResponse?: any;
@@ -48,6 +53,39 @@ export class WhatsAppService {
     const cleanPhone = cleanPhoneNumber(options.to);
     if (!cleanPhone) {
       return { success: false, provider: "none", error: "Número de teléfono inválido" };
+    }
+
+    // Priorizar Octuvia API si está habilitado para este tenant
+    try {
+      const octCfg = await getOctuviaConfig(tenantId);
+      const waAccId = resolveOctuviaAccountIdForChannel(octCfg, "whatsapp");
+      if (octCfg.enabled && octCfg.apiKey && waAccId) {
+        const octClient = new OctuviaClient({ apiKey: octCfg.apiKey, baseUrl: octCfg.baseUrl });
+        const toE164 = cleanPhone.startsWith("+") ? cleanPhone : `+${cleanPhone}`;
+        const hasAttach = Boolean(options.attachmentUrl && options.attachmentType);
+        const payload: any = {
+          account_id: waAccId,
+          to: toE164,
+          type: hasAttach ? options.attachmentType : "text",
+        };
+        if (hasAttach && options.attachmentType) {
+          payload[options.attachmentType] = {
+            url: options.attachmentUrl,
+            ...(options.caption || options.text ? { caption: options.caption || options.text } : {}),
+          };
+        } else {
+          payload.text = { body: options.text };
+        }
+        const octRes = await octClient.sendMessage(payload);
+        return {
+          success: true,
+          provider: "octuvia",
+          messageId: octRes.id,
+          rawResponse: octRes,
+        };
+      }
+    } catch (octErr: any) {
+      console.warn("[WhatsAppService->Octuvia] Fallback tras aviso:", octErr?.message || octErr);
     }
 
     const activeProvider = waConfig.activeProvider || "evolution";

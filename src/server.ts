@@ -35,6 +35,7 @@ import { startMailBackgroundWorkers } from "./modules/mail/mail.service";
 import { botRoutes } from "./modules/bot/bot.routes";
 import { startBotEngine } from "./modules/bot/bot.engine";
 import { whatsappRoutes } from "./modules/messages/whatsapp.routes";
+import { octuviaRoutes, octuviaWebhookRoutes } from "./modules/messages/octuvia.routes";
 import { mapsRoutes } from "./modules/maps/maps.routes";
 import { databaseRoutes } from "./modules/database/database.routes";
 import { apartadosRoutes } from "./modules/apartados/apartados.routes";
@@ -80,8 +81,10 @@ export async function buildApp() {
   });
 
   // Permitir peticiones con Content-Type: application/json sin cuerpo (evita error FST_ERR_CTP_EMPTY_JSON_BODY)
+  // y conservar rawBody para verificación HMAC-SHA256 de webhooks (Octuvia, Meta, etc.)
   fastify.addContentTypeParser("application/json", { parseAs: "string" }, (req, body, done) => {
     try {
+      (req as any).rawBody = typeof body === "string" ? body : "";
       const json = (body && typeof body === "string" && body.trim().length > 0) ? JSON.parse(body) : {};
       done(null, json);
     } catch (err: any) {
@@ -325,6 +328,10 @@ export async function buildApp() {
       return serveDynamicChatHtml(req, reply);
     });
 
+    fastify.get("/message", async (req, reply) => {
+      return serveDynamicChatHtml(req, reply);
+    });
+
     fastify.get("/messages", async (req, reply) => {
       return serveDynamicChatHtml(req, reply);
     });
@@ -466,6 +473,11 @@ export async function buildApp() {
       return serveDynamicChatHtml(req, reply, tenantSlug);
     });
 
+    fastify.get("/t/:tenantSlug/message", async (req, reply) => {
+      const { tenantSlug } = req.params as { tenantSlug: string };
+      return serveDynamicChatHtml(req, reply, tenantSlug);
+    });
+
     fastify.get("/t/:tenantSlug/messages", async (req, reply) => {
       const { tenantSlug } = req.params as { tenantSlug: string };
       return serveDynamicChatHtml(req, reply, tenantSlug);
@@ -561,6 +573,9 @@ export async function buildApp() {
   await fastify.register(botRoutes, { prefix: "/api" });
   await fastify.register(whatsappRoutes, { prefix: "/api" });
   await fastify.register(whatsappRoutes); // Permite /webhooks/whatsapp directo sin /api
+  await fastify.register(octuviaRoutes, { prefix: "/api" });
+  await fastify.register(octuviaWebhookRoutes, { prefix: "/api" }); // /api/webhooks/octuvia
+  await fastify.register(octuviaWebhookRoutes); // /webhooks/octuvia directo sin /api
   await fastify.register(mapsRoutes, { prefix: "/api" });
   await fastify.register(databaseRoutes, { prefix: "/api" });
   await fastify.register(apartadosRoutes, { prefix: "/api" });

@@ -75,6 +75,15 @@ export interface ChannelConnections {
   tt_client_key: string;
   tt_access_token: string;
   tt_sync_leads: boolean;
+
+  octuvia_enabled?: boolean;
+  octuvia_api_key?: string;
+  octuvia_base_url?: string;
+  octuvia_webhook_secret?: string;
+  octuvia_whatsapp_account_id?: string;
+  octuvia_facebook_account_id?: string;
+  octuvia_instagram_account_id?: string;
+  octuvia_accounts_json?: any[];
 }
 
 export interface OmnichannelConversation {
@@ -90,6 +99,11 @@ export interface OmnichannelConversation {
   assigned_user_id?: number | null;
   last_message_text: string;
   last_message_time: string;
+  octuvia_conversation_id?: string;
+  octuvia_account_id?: string;
+  conversation_status?: 'open' | 'closed' | string;
+  window_expires_at?: string | null;
+  human_agent_window_expires_at?: string | null;
 }
 
 export interface OmnichannelMessage {
@@ -98,7 +112,7 @@ export interface OmnichannelMessage {
   sender_type: 'contact' | 'agent' | 'chatbot' | 'bot' | 'broadcast';
   sender_name: string;
   body: string;
-  delivery_via: 'wa-qr' | 'wa-api' | 'wa-chatbot' | 'wa-broadcast' | 'meta' | 'tiktok' | 'bot';
+  delivery_via: 'wa-qr' | 'wa-api' | 'wa-chatbot' | 'wa-broadcast' | 'meta' | 'tiktok' | 'bot' | 'octuvia';
   time_label: string;
   media_type?: 'none' | 'image' | 'video' | 'audio' | 'document' | 'sticker';
   media_url?: string;
@@ -115,6 +129,11 @@ export interface OmnichannelMessage {
   is_forwarded?: boolean;
   is_edited?: boolean;
   is_deleted?: boolean;
+  octuvia_message_id?: string;
+  message_type?: string;
+  interactive_json?: any;
+  metadata_json?: Record<string, any>;
+  error_detail?: string;
 }
 
 export interface QuickReplyItem {

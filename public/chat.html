@@ -616,6 +616,11 @@
                         <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M14.828 14.828a4 4 0 01-5.656 0M9 10h.01M15 10h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
                       </button>
 
+                      <!-- Botón Octuvia Omnicanal (Plantillas, Botones Interactivos, Ubicación, Contacto, Todos los Canales) -->
+                      <button type="button" id="chat-octuvia-btn" onclick="openChatOctuviaModal()" class="w-8 h-8 rounded-full text-violet-600 dark:text-violet-400 hover:bg-violet-500/10 flex items-center justify-center flex-shrink-0 transition font-bold text-sm" title="Octuvia API: Enviar por WhatsApp, Messenger o Instagram (Plantillas, Botones, Ubicación, Contacto)">
+                        ⚡
+                      </button>
+
                       <!-- Campo de entrada de texto -->
                       <input type="text" id="chat-input-text" autocomplete="off" oninput="updateChatInputState()" placeholder="Mensaje... (Ctrl+V para capturas)" title="Escribe un mensaje o pega capturas de pantalla directamente con Ctrl+V" class="flex-1 min-w-0 bg-transparent border-0 px-2 py-1.5 text-xs sm:text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:ring-0">
 
@@ -12660,6 +12665,183 @@ async function sendCurrentLocation(isLive) {
       }
       const menu = document.getElementById('customer-call-menu-dropdown');
       if (menu) menu.classList.add('hidden');
+    }
+
+    function openChatOctuviaModal() {
+      const existing = document.getElementById('chat-octuvia-send-modal');
+      if (existing) existing.remove();
+      const conv = (typeof currentConversations !== 'undefined' ? currentConversations : []).find(c => c.id === activeConversationId);
+      const defaultTo = (conv && conv.phone && !String(conv.phone).includes('(Interno)')) ? conv.phone : '';
+
+      const modal = document.createElement('div');
+      modal.id = 'chat-octuvia-send-modal';
+      modal.className = 'fixed inset-0 z-[9999] bg-slate-950/70 backdrop-blur-sm flex items-center justify-center p-4';
+      modal.innerHTML = `
+        <div class="bg-white dark:bg-[#111827] border border-slate-200 dark:border-white/10 rounded-2xl shadow-2xl w-full max-w-lg max-h-[90vh] overflow-y-auto p-5 text-slate-900 dark:text-slate-100">
+          <div class="flex items-center justify-between mb-4">
+            <div>
+              <h3 class="text-base font-bold">Enviar Mensaje Octuvia (Todos los Canales)</h3>
+              <p class="text-xs text-slate-500">WhatsApp · Messenger · Instagram DM — Texto, Plantillas, Interactivos, Ubicación y Contactos</p>
+            </div>
+            <button type="button" id="chat-oct-close" class="px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-white/10 text-xs font-semibold">✕</button>
+          </div>
+
+          <div class="grid grid-cols-2 gap-3 mb-3">
+            <div>
+              <label class="block text-xs font-semibold mb-1">Canal</label>
+              <select id="chat-oct-channel" class="w-full rounded-xl border border-slate-300 dark:border-white/10 bg-white dark:bg-slate-900 px-3 py-2 text-xs">
+                <option value="whatsapp">WhatsApp</option>
+                <option value="facebook">Facebook Messenger</option>
+                <option value="instagram">Instagram DM</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-xs font-semibold mb-1">Tipo de mensaje</label>
+              <select id="chat-oct-type" class="w-full rounded-xl border border-slate-300 dark:border-white/10 bg-white dark:bg-slate-900 px-3 py-2 text-xs">
+                <option value="text">Texto</option>
+                <option value="template">Plantilla (WhatsApp)</option>
+                <option value="interactive">Botones / Interactivo</option>
+                <option value="location">Ubicación</option>
+                <option value="contacts">Contacto (vCard)</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="mb-3">
+            <label class="block text-xs font-semibold mb-1">Destinatario (Teléfono E.164, PSID o IGSID)</label>
+            <input type="text" id="chat-oct-to" value="${String(defaultTo).replace(/"/g, '&quot;')}" placeholder="+51987654321 o PSID/IGSID" class="w-full rounded-xl border border-slate-300 dark:border-white/10 bg-white dark:bg-slate-900 px-3 py-2 text-xs" />
+          </div>
+
+          <div id="chat-oct-fields" class="space-y-3 mb-3"></div>
+          <div id="chat-oct-msg" class="text-xs mb-3"></div>
+
+          <div class="flex justify-end gap-2">
+            <button type="button" id="chat-oct-cancel" class="px-4 py-2 rounded-xl bg-slate-100 dark:bg-white/10 text-xs font-semibold">Cancelar</button>
+            <button type="button" id="chat-oct-submit" class="px-4 py-2 rounded-xl bg-violet-600 hover:bg-violet-700 text-white text-xs font-semibold">Enviar por Octuvia</button>
+          </div>
+        </div>
+      `;
+      document.body.appendChild(modal);
+
+      const close = () => modal.remove();
+      modal.querySelector('#chat-oct-close').onclick = close;
+      modal.querySelector('#chat-oct-cancel').onclick = close;
+      modal.onclick = (e) => { if (e.target === modal) close(); };
+
+      const fieldsBox = modal.querySelector('#chat-oct-fields');
+      const typeSel = modal.querySelector('#chat-oct-type');
+      const chanSel = modal.querySelector('#chat-oct-channel');
+
+      const renderFields = () => {
+        const t = typeSel.value;
+        if (t === 'text') {
+          fieldsBox.innerHTML = `
+            <div>
+              <label class="block text-xs font-semibold mb-1">Mensaje</label>
+              <textarea id="chat-oct-body" rows="3" placeholder="Escribe tu mensaje..." class="w-full rounded-xl border border-slate-300 dark:border-white/10 bg-white dark:bg-slate-900 px-3 py-2 text-xs"></textarea>
+            </div>`;
+        } else if (t === 'template') {
+          fieldsBox.innerHTML = `
+            <div class="grid grid-cols-2 gap-2">
+              <div><label class="block text-xs font-semibold mb-1">Nombre de plantilla</label><input id="chat-oct-tpl-name" placeholder="ej. recordatorio_pago" class="w-full rounded-xl border border-slate-300 dark:border-white/10 bg-white dark:bg-slate-900 px-3 py-2 text-xs" /></div>
+              <div><label class="block text-xs font-semibold mb-1">Idioma</label><input id="chat-oct-tpl-lang" value="es" class="w-full rounded-xl border border-slate-300 dark:border-white/10 bg-white dark:bg-slate-900 px-3 py-2 text-xs" /></div>
+            </div>
+            <div>
+              <label class="block text-xs font-semibold mb-1">Parámetros ({{1}}, {{2}}… uno por línea)</label>
+              <textarea id="chat-oct-tpl-params" rows="3" placeholder="Juan Pérez&#10;S/ 89.90" class="w-full rounded-xl border border-slate-300 dark:border-white/10 bg-white dark:bg-slate-900 px-3 py-2 text-xs"></textarea>
+            </div>`;
+        } else if (t === 'interactive') {
+          fieldsBox.innerHTML = `
+            <div>
+              <label class="block text-xs font-semibold mb-1">Texto del mensaje</label>
+              <textarea id="chat-oct-int-body" rows="2" placeholder="¿Qué opción prefieres?" class="w-full rounded-xl border border-slate-300 dark:border-white/10 bg-white dark:bg-slate-900 px-3 py-2 text-xs"></textarea>
+            </div>
+            <div>
+              <label class="block text-xs font-semibold mb-1">Botones (uno por línea: Título|ID_o_URL)</label>
+              <textarea id="chat-oct-int-btns" rows="3" placeholder="Soporte|SOPORTE&#10;Pagar|PAGAR" class="w-full rounded-xl border border-slate-300 dark:border-white/10 bg-white dark:bg-slate-900 px-3 py-2 text-xs"></textarea>
+            </div>`;
+        } else if (t === 'location') {
+          fieldsBox.innerHTML = `
+            <div class="grid grid-cols-2 gap-2">
+              <input id="chat-oct-lat" type="number" step="any" placeholder="Latitud (-12.046)" class="w-full rounded-xl border border-slate-300 dark:border-white/10 bg-white dark:bg-slate-900 px-3 py-2 text-xs" />
+              <input id="chat-oct-lng" type="number" step="any" placeholder="Longitud (-77.042)" class="w-full rounded-xl border border-slate-300 dark:border-white/10 bg-white dark:bg-slate-900 px-3 py-2 text-xs" />
+              <input id="chat-oct-loc-name" placeholder="Nombre del lugar" class="w-full rounded-xl border border-slate-300 dark:border-white/10 bg-white dark:bg-slate-900 px-3 py-2 text-xs" />
+              <input id="chat-oct-loc-addr" placeholder="Dirección" class="w-full rounded-xl border border-slate-300 dark:border-white/10 bg-white dark:bg-slate-900 px-3 py-2 text-xs" />
+            </div>`;
+        } else if (t === 'contacts') {
+          fieldsBox.innerHTML = `
+            <div class="grid grid-cols-2 gap-2">
+              <input id="chat-oct-ctc-name" placeholder="Nombre completo" class="w-full rounded-xl border border-slate-300 dark:border-white/10 bg-white dark:bg-slate-900 px-3 py-2 text-xs" />
+              <input id="chat-oct-ctc-phone" placeholder="Teléfono (+51...)" class="w-full rounded-xl border border-slate-300 dark:border-white/10 bg-white dark:bg-slate-900 px-3 py-2 text-xs" />
+            </div>`;
+        }
+      };
+
+      typeSel.onchange = renderFields;
+      renderFields();
+
+      modal.querySelector('#chat-oct-submit').onclick = async () => {
+        const msgBox = modal.querySelector('#chat-oct-msg');
+        msgBox.textContent = 'Enviando...';
+        msgBox.className = 'text-xs mb-3 text-slate-500';
+        try {
+          const channel = chanSel.value;
+          const type = typeSel.value;
+          const to = modal.querySelector('#chat-oct-to').value.trim();
+          if (!to) throw new Error('Ingresa el destinatario.');
+
+          const payload = { channel, to, type };
+          if (type === 'text') {
+            payload.text = { body: modal.querySelector('#chat-oct-body').value.trim() };
+            if (!payload.text.body) throw new Error('Escribe el mensaje.');
+          } else if (type === 'template') {
+            payload.template = {
+              name: modal.querySelector('#chat-oct-tpl-name').value.trim(),
+              language: modal.querySelector('#chat-oct-tpl-lang').value.trim() || 'es',
+              body_parameters: modal.querySelector('#chat-oct-tpl-params').value.split('\n').map(s => s.trim()).filter(Boolean),
+            };
+          } else if (type === 'interactive') {
+            const body = modal.querySelector('#chat-oct-int-body').value.trim() || 'Elige una opción:';
+            const btns = modal.querySelector('#chat-oct-int-btns').value.split('\n').map(s => s.trim()).filter(Boolean).map((l, i) => {
+              const [title, val] = l.split('|').map(x => x.trim());
+              return { title: title || `Opción ${i + 1}`, val: val || `OPT_${i + 1}` };
+            });
+            payload.interactive = channel === 'whatsapp'
+              ? { type: 'buttons', body, buttons: btns.slice(0, 3).map(b => ({ id: b.val, title: b.title.slice(0, 20) })) }
+              : { type: 'quick_replies', body, quick_replies: btns.slice(0, 13).map(b => ({ title: b.title.slice(0, 20), payload: b.val })) };
+          } else if (type === 'location') {
+            payload.location = {
+              latitude: Number(modal.querySelector('#chat-oct-lat').value),
+              longitude: Number(modal.querySelector('#chat-oct-lng').value),
+              name: modal.querySelector('#chat-oct-loc-name').value.trim() || undefined,
+              address: modal.querySelector('#chat-oct-loc-addr').value.trim() || undefined,
+            };
+          } else if (type === 'contacts') {
+            const name = modal.querySelector('#chat-oct-ctc-name').value.trim();
+            const phone = modal.querySelector('#chat-oct-ctc-phone').value.trim();
+            payload.contacts = [{ name: { formatted_name: name }, phones: [{ phone, type: 'WORK' }] }];
+          }
+
+          const token = localStorage.getItem('tn_token') || localStorage.getItem('token') || '';
+          const res = await fetch('/api/message', {
+            method: 'POST',
+            credentials: 'include',
+            headers: {
+              'Content-Type': 'application/json',
+              ...(token ? { Authorization: `Bearer ${token}` } : {}),
+            },
+            body: JSON.stringify(payload),
+          });
+          const data = await res.json().catch(() => ({}));
+          if (!res.ok) throw new Error(data.message || data.error || `HTTP ${res.status}`);
+          msgBox.textContent = '✅ Mensaje enviado correctamente vía Octuvia.';
+          msgBox.className = 'text-xs mb-3 text-emerald-600 font-semibold';
+          setTimeout(close, 900);
+        } catch (err) {
+          msgBox.textContent = `❌ ${err.message}`;
+          msgBox.className = 'text-xs mb-3 text-rose-500 font-semibold';
+        }
+      };
     }
   </script>
 
