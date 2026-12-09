@@ -177,6 +177,7 @@ export interface OmnichannelSubState {
   messageLimit?: number;
   messageSearch?: { open: boolean; query: string };
   searchQuery: string;
+  searchOpen?: boolean;
   sideDrawerTab: 'none' | 'notes' | 'tags' | 'customer';
   crmRightTab?: CrmRightTab;
   crmNoteDraft?: string;
@@ -1061,68 +1062,6 @@ export function renderOmnichannelInboxModuleHtml(
 
   return `
     <div class="inbox-workspace-100vh">
-      <header class="inbox-compact-header">
-        <div class="inbox-header-title-box" style="display:flex;align-items:center;gap:0.65rem;flex-wrap:wrap;">
-          ${
-            conn.octuvia_enabled
-              ? `<span class="tag-pill-minimal" style="--tag-color:#10b981;">
-                  <span class="tag-dot" style="background:#10b981;"></span>
-                  <span>Octuvia activo</span>
-                </span>`
-              : conn.wa_active_mode === 'qr'
-              ? `<span id="inbox-wa-live-pill" class="tag-pill-minimal" style="--tag-color:${conn.wa_qr_status === 'connected' ? '#10b981' : '#f59e0b'};">
-                  <span class="tag-dot" id="inbox-wa-live-dot"></span>
-                  <span id="inbox-wa-live-label">${conn.wa_qr_status === 'connected' ? 'WhatsApp en vivo' : conn.wa_qr_status === 'reconnecting' ? 'Reconectando...' : 'QR pendiente'}</span>
-                </span>`
-              : ''
-          }
-        </div>
-
-        <!-- Menú Desplegable para PC con las Opciones de Bandeja -->
-        <div class="inbox-pc-dropdown-wrapper">
-          <button type="button" class="btn btn-secondary btn-sm" id="btn-inbox-pc-menu" style="gap:0.45rem;">
-            ${svgIcon('sliders', 14)}
-            <span>Opciones</span>
-            ${svgIcon('chevronDown', 11)}
-          </button>
-          <div class="inbox-pc-dropdown-menu" id="inbox-pc-dropdown-menu" style="display:none;">
-            <button type="button" class="inbox-dropdown-item js-opt-new-contact">
-              ${svgIcon('plus', 14)}
-              <span>Añadir contacto / Iniciar chat</span>
-            </button>
-            <button type="button" class="inbox-dropdown-item js-opt-sync-all">
-              ${svgIcon('refresh', 14)}
-              <span>Sincronizar Todas las Redes</span>
-            </button>
-            <button type="button" class="inbox-dropdown-item js-opt-sync-wa">
-              ${svgIcon('whatsapp', 14)}
-              <span>Sincronizar WhatsApp</span>
-            </button>
-            <button type="button" class="inbox-dropdown-item js-opt-sync-ig">
-              ${svgIcon('instagram', 14)}
-              <span>Sincronizar Instagram Direct</span>
-            </button>
-            <button type="button" class="inbox-dropdown-item js-opt-sync-fb">
-              ${svgIcon('facebook', 14)}
-              <span>Sincronizar Facebook</span>
-            </button>
-            <button type="button" class="inbox-dropdown-item js-opt-quick-replies">
-              ${svgIcon('zap', 14)}
-              <span>Respuestas Rápidas (/)</span>
-            </button>
-            <button type="button" class="inbox-dropdown-item js-opt-tags">
-              ${svgIcon('tag', 14)}
-              <span>Etiquetas</span>
-            </button>
-            <div class="inbox-dropdown-divider"></div>
-            <button type="button" class="inbox-dropdown-item js-opt-broadcast" style="color:var(--btn-bg);">
-              ${svgIcon('megaphone', 14)}
-              <strong>Mensaje Masivo</strong>
-            </button>
-          </div>
-        </div>
-      </header>
-
       ${
         showNotifBanner
           ? `
@@ -1150,14 +1089,6 @@ export function renderOmnichannelInboxModuleHtml(
         <!-- Columna Izquierda: Lista de Conversaciones, Filtros de Red y Filtro Minimalista de Etiquetas -->
         <aside class="inbox-sidebar">
           <div class="inbox-filter-bar">
-            <input
-              type="search"
-              id="inbox-search-input"
-              class="form-control"
-              placeholder="Buscar contacto, número, mensaje o etiqueta..."
-              value="${sub.searchQuery}"
-              style="padding:0.42rem 0.68rem;font-size:0.82rem;"
-            />
             <div class="channel-pills-row" role="tablist" aria-label="Filtrar por canal de mensajería">
               ${(
                 [
@@ -1203,26 +1134,55 @@ export function renderOmnichannelInboxModuleHtml(
                 : ''
             }
 
-            <!-- Filtro rápido por Etiquetas Minimalistas -->
-            <div style="display:flex;align-items:center;flex-wrap:wrap;gap:0.3rem;overflow:visible;padding-bottom:0.15rem;">
+            <!-- Etiquetas en UNA sola línea scrollable + Botón redondo para desplegar buscador -->
+            <div class="inbox-tags-search-row">
+              <div class="inbox-tags-single-line" role="tablist" aria-label="Filtrar por etiquetas">
+                <button
+                  type="button"
+                  class="tag-pill-minimal interactive ${!sub.tagFilter || sub.tagFilter === 'all' ? 'active-filter' : ''} js-filter-tag"
+                  data-tag=""
+                  style="--tag-color:var(--widget-accent);"
+                >
+                  <span>Todas (${sub.conversations.length})</span>
+                </button>
+                ${sub.tags
+                  .map((t) =>
+                    renderMinimalTagPill(
+                      t.name,
+                      sub.tags,
+                      `interactive ${sub.tagFilter.toLowerCase() === t.name.toLowerCase() ? 'active-filter' : ''} js-filter-tag`,
+                      `data-tag="${t.name}" role="button" tabindex="0"`
+                    )
+                  )
+                  .join('')}
+              </div>
+
               <button
                 type="button"
-                class="tag-pill-minimal interactive ${!sub.tagFilter || sub.tagFilter === 'all' ? 'active-filter' : ''} js-filter-tag"
-                data-tag=""
-                style="--tag-color:var(--widget-accent);"
+                id="btn-toggle-inbox-search"
+                class="inbox-round-search-btn ${sub.searchOpen || sub.searchQuery ? 'is-open' : ''}"
+                title="${sub.searchOpen || sub.searchQuery ? 'Cerrar buscador' : 'Buscar chats'}"
+                aria-label="${sub.searchOpen || sub.searchQuery ? 'Cerrar buscador' : 'Buscar chats'}"
+                aria-expanded="${sub.searchOpen || sub.searchQuery ? 'true' : 'false'}"
               >
-                <span>Todas (${sub.conversations.length})</span>
+                <i class="${sub.searchOpen || sub.searchQuery ? 'ri-close-line' : 'ri-search-line'}"></i>
               </button>
-              ${sub.tags
-                .map((t) =>
-                  renderMinimalTagPill(
-                    t.name,
-                    sub.tags,
-                    `interactive ${sub.tagFilter.toLowerCase() === t.name.toLowerCase() ? 'active-filter' : ''} js-filter-tag`,
-                    `data-tag="${t.name}" role="button" tabindex="0"`
-                  )
-                )
-                .join('')}
+            </div>
+
+            <!-- Buscador desplegable con animación -->
+            <div id="inbox-search-collapse" class="inbox-search-collapse ${sub.searchOpen || sub.searchQuery ? 'is-open' : ''}">
+              <div class="inbox-search-collapse-inner">
+                <div class="inbox-search-field-wrap">
+                  <i class="ri-search-line inbox-search-field-ico" aria-hidden="true"></i>
+                  <input
+                    type="search"
+                    id="inbox-search-input"
+                    class="form-control inbox-search-input"
+                    placeholder="Buscar contacto, número, mensaje o etiqueta..."
+                    value="${escapeHtml(sub.searchQuery)}"
+                  />
+                </div>
+              </div>
             </div>
           </div>
 
@@ -1818,9 +1778,7 @@ export function renderOmnichannelInboxModuleHtml(
       </div>
 
       <!-- Botón Flotante para Móvil (FAB de Opciones de Bandeja) -->
-      <button type="button" class="inbox-mobile-fab" id="btn-inbox-mobile-fab" aria-label="Opciones de Bandeja" title="Opciones de Bandeja">
-        ${svgIcon('sliders', 22)}
-      </button>
+      <!-- Botón flotante móvil eliminado para interfaz limpia -->
 
       <!-- Bottom Sheet de Opciones para Móvil -->
       <div class="inbox-mobile-sheet-overlay" id="inbox-mobile-sheet-overlay" style="display:none;">
@@ -4594,6 +4552,34 @@ export function bindOmnichannelInboxEvents(callbacks: {
 
   // Búsqueda
   const searchInput = document.getElementById('inbox-search-input') as HTMLInputElement | null;
+  document.getElementById('btn-toggle-inbox-search')?.addEventListener('click', () => {
+    const currentlyOpen = Boolean(sub.searchOpen || sub.searchQuery);
+    if (currentlyOpen) {
+      sub.searchOpen = false;
+      if (sub.searchQuery) {
+        sub.searchQuery = '';
+      }
+      rerender();
+    } else {
+      sub.searchOpen = true;
+      const box = document.getElementById('inbox-search-collapse');
+      const btn = document.getElementById('btn-toggle-inbox-search');
+      if (box && btn) {
+        box.classList.add('is-open');
+        btn.classList.add('is-open');
+        btn.setAttribute('aria-expanded', 'true');
+        btn.innerHTML = '<i class="ri-close-line"></i>';
+        setTimeout(() => {
+          (document.getElementById('inbox-search-input') as HTMLInputElement | null)?.focus();
+        }, 160);
+      } else {
+        rerender();
+        setTimeout(() => {
+          (document.getElementById('inbox-search-input') as HTMLInputElement | null)?.focus();
+        }, 120);
+      }
+    }
+  });
   searchInput?.addEventListener('input', () => {
     sub.searchQuery = searchInput.value;
     rerender();

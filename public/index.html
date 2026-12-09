@@ -2234,11 +2234,15 @@
         display: none !important;
       }
 
-      /* Chat móvil pantalla completa: oculta top header y bottom navbar para maximizar espacio */
+      /* Chat y Bandeja móvil pantalla completa: oculta bottom navbar y maximiza espacio */
+      body:has(main.tab-messages-active) #mobile-bottom-nav,
       body.mobile-chat-open #mobile-bottom-nav,
       body.mobile-chat-open header.lg\:hidden,
       body.mobile-chat-open header.pro-header {
         display: none !important;
+      }
+      body:has(main.tab-messages-active) #content-container {
+        padding-bottom: 0 !important;
       }
       body.mobile-chat-open #content-container {
         padding-top: 0 !important;
