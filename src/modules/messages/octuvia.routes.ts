@@ -46,21 +46,68 @@ function decodeBase64File(input: string, fallbackMime = "application/octet-strea
 }
 
 /**
+ * Resuelve el tenantId dueño de un account_id de Octuvia buscando en channel_connections.
+ */
+async function resolveTenantForOctuviaAccount(
+  accountId: string | undefined,
+  fallbackTenant: string
+): Promise<string> {
+  const acc = String(accountId || "").trim();
+  if (!acc) return fallbackTenant;
+  try {
+    const res = await db.query<{ tenant_id: string }>(
+      `SELECT tenant_id FROM channel_connections
+       WHERE octuvia_whatsapp_account_id = $1
+          OR octuvia_facebook_account_id = $1
+          OR octuvia_instagram_account_id = $1
+          OR octuvia_accounts_json::text LIKE $2
+       LIMIT 1`,
+      [acc, `%${acc}%`]
+    );
+    if (res.rows[0]?.tenant_id) return res.rows[0].tenant_id;
+  } catch {
+    // fallback
+  }
+  return fallbackTenant;
+}
+
+/**
  * Receptor público de Webhooks de Octuvia (montado en /webhooks/octuvia y /api/webhooks/octuvia).
- * Verifica firma HMAC-SHA256 sobre el cuerpo crudo, responde 200 rápido y procesa el evento.
+ * Verifica firma HMAC-SHA256 sobre el cuerpo crudo, resuelve el tenant automáticamente por account_id,
+ * responde 200 rápido y procesa el evento.
  */
 export const octuviaWebhookRoutes: FastifyPluginAsync = async (fastify) => {
-  fastify.post("/webhooks/octuvia", async (request, reply) => {
-    const q = (request.query as Record<string, any>) || {};
-    const tenantId = String(q.tenantId || resolveTenantId(request) || "turbonetwork");
-    const cfg = await getOctuviaConfig(tenantId);
+  fastify.get("/webhooks/octuvia", async (_request, reply) => {
+    return reply.send({ ok: true, service: "octuvia-webhook-receiver" });
+  });
 
+  fastify.post("/webhooks/octuvia", async (request, reply) => {
     const rawBody: string =
       typeof (request as any).rawBody === "string"
         ? (request as any).rawBody
         : typeof request.body === "string"
         ? request.body
         : JSON.stringify(request.body ?? {});
+
+    let event: OctuviaWebhookEvent;
+    try {
+      event = (
+        typeof request.body === "object" && request.body !== null
+          ? request.body
+          : JSON.parse(rawBody || "{}")
+      ) as OctuviaWebhookEvent;
+    } catch {
+      return reply.status(400).send({ success: false, error: "JSON inválido en webhook Octuvia." });
+    }
+
+    const q = (request.query as Record<string, any>) || {};
+    const fallbackTenant = String(q.tenantId || resolveTenantId(request) || "turbonetwork");
+    const eventAccountId = event?.account_id || event?.data?.object?.account_id;
+    const tenantId = q.tenantId
+      ? String(q.tenantId)
+      : await resolveTenantForOctuviaAccount(eventAccountId, fallbackTenant);
+
+    const cfg = await getOctuviaConfig(tenantId);
 
     // Si hay signing secret configurado, verificar la firma HMAC-SHA256 obligatoriamente
     if (cfg.webhookSecret) {
@@ -70,6 +117,9 @@ export const octuviaWebhookRoutes: FastifyPluginAsync = async (fastify) => {
         cfg.webhookSecret
       );
       if (!valid) {
+        console.warn(
+          `[OCTUVIA-WEBHOOK] Firma inválida para tenant='${tenantId}' type='${event?.type}' account='${eventAccountId || ""}'. Verifica que el Webhook Signing Secret coincida con el del endpoint registrado en Octuvia.`
+        );
         return reply.status(400).send({
           success: false,
           error: "Firma X-Octuvia-Signature inválida o timestamp expirado.",
@@ -77,22 +127,19 @@ export const octuviaWebhookRoutes: FastifyPluginAsync = async (fastify) => {
       }
     }
 
-    const event = (
-      typeof request.body === "object" && request.body !== null
-        ? request.body
-        : JSON.parse(rawBody || "{}")
-    ) as OctuviaWebhookEvent;
-
     try {
       const result = await processOctuviaWebhookEvent(tenantId, event);
+      console.log(
+        `[OCTUVIA-WEBHOOK] Procesado type='${event?.type}' tenant='${tenantId}' conv=${result.conversationId ?? "-"} dup=${result.duplicate}`
+      );
       return reply.status(200).send({
         success: true,
         received: true,
+        tenantId,
         ...result,
       });
     } catch (err: any) {
       console.error("[OCTUVIA-WEBHOOK] Error procesando evento:", err?.message || err);
-      // Respondemos 200 si ya se recibió para no provocar tormentas, o 500 si es error transitorio
       return reply.status(500).send({ success: false, error: err?.message || "Error interno" });
     }
   });

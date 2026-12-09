@@ -43,7 +43,7 @@ export function renderOctuviaConnectionsCardHtml(
 ): string {
   const disabledAttr = canEdit ? '' : 'disabled';
   const enabled = Boolean(conn.octuvia_enabled);
-  const webhookUrl = `${window.location.origin}/webhooks/octuvia`;
+  const webhookUrl = `${window.location.origin}/api/webhooks/octuvia`;
   const accounts: any[] = Array.isArray(conn.octuvia_accounts_json)
     ? conn.octuvia_accounts_json
     : [];
@@ -166,6 +166,7 @@ export function renderOctuviaConnectionsCardHtml(
         <div style="display:flex;flex-wrap:wrap;gap:0.45rem;">
           <button type="button" class="btn btn-secondary btn-sm" id="btn-octuvia-copy-webhook">Copiar URL</button>
           <button type="button" class="btn btn-secondary btn-sm" id="btn-octuvia-register-webhook" ${disabledAttr}>Registrar Webhook Automático</button>
+          <button type="button" class="btn btn-secondary btn-sm" id="btn-octuvia-test-webhook">Probar Webhook</button>
         </div>
       </div>
 
@@ -421,7 +422,7 @@ export function bindOctuviaConnectionsEvents(callbacks: {
 
   document.getElementById('btn-octuvia-register-webhook')?.addEventListener('click', async () => {
     try {
-      const url = `${window.location.origin}/webhooks/octuvia`;
+      const url = `${window.location.origin}/api/webhooks/octuvia`;
       showMsg('Registrando endpoint de Webhook en Octuvia...');
       const res = await apiOctuvia('/api/octuvia/webhook-endpoints', {
         method: 'POST',
@@ -432,12 +433,33 @@ export function bindOctuviaConnectionsEvents(callbacks: {
         }),
       });
       showMsg(
-        `Webhook registrado (${res.id || 'ok'}). El signing_secret se guardó automáticamente.`,
+        `Webhook registrado (${res.id || 'ok'}) en ${url}. El signing_secret se guardó automáticamente.`,
         'success'
       );
       await callbacks.onReloadConnections();
     } catch (err: any) {
       showMsg(`Error registrando webhook: ${err.message}`, 'error');
+    }
+  });
+
+  document.getElementById('btn-octuvia-test-webhook')?.addEventListener('click', async () => {
+    try {
+      showMsg('Buscando endpoint registrado en Octuvia para enviar evento de prueba...');
+      const list = await apiOctuvia('/api/octuvia/webhook-endpoints');
+      const endpoints: any[] = list?.data || [];
+      const target =
+        endpoints.find((ep) => String(ep.url || '').includes(window.location.host)) || endpoints[0];
+      if (!target?.id) {
+        showMsg('No hay ningún Webhook registrado en Octuvia. Pulsa "Registrar Webhook Automático" primero.', 'error');
+        return;
+      }
+      await apiOctuvia(`/api/octuvia/webhook-endpoints/${encodeURIComponent(target.id)}/test`, {
+        method: 'POST',
+        body: JSON.stringify({ type: 'webhook.test' }),
+      });
+      showMsg(`Evento de prueba enviado a ${target.url}. Revisa "Abrir Hub Octuvia → Webhooks & Eventos".`, 'success');
+    } catch (err: any) {
+      showMsg(`Error probando webhook: ${err.message}`, 'error');
     }
   });
 

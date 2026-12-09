@@ -696,11 +696,23 @@ async function start() {
 
     await app.listen({ port, host });
 
-    // Iniciar motor de WhatsApp QR automáticamente en segundo plano al arrancar el servidor real
-    initWhatsAppQrEngineOnBoot().catch((waErr) => {
-      console.error("⚠️ [WA-QR] Error en auto-arranque de sesión WhatsApp:", waErr);
-    });
-    startWhatsAppSendQueueWorker();
+    // Iniciar motor de WhatsApp QR legacy solo si Octuvia NO está activado como motor principal
+    import("./modules/messages/omnichannel-db")
+      .then(async ({ omnichannelDb }) => {
+        const res = await omnichannelDb
+          .query("SELECT COUNT(*)::int AS cnt FROM channel_connections WHERE octuvia_enabled = TRUE")
+          .catch(() => ({ rows: [{ cnt: 0 }] }));
+        const hasOctuvia = Number(res.rows[0]?.cnt || 0) > 0;
+        if (!hasOctuvia) {
+          initWhatsAppQrEngineOnBoot().catch((waErr) => {
+            console.error("⚠️ [WA-QR] Error en auto-arranque de sesión WhatsApp:", waErr);
+          });
+          startWhatsAppSendQueueWorker();
+        } else {
+          console.log("✅ [Octuvia] Motor Octuvia activo — servidor WhatsApp QR legacy omitido en arranque.");
+        }
+      })
+      .catch(() => {});
     startBotEngine();
     startMailBackgroundWorkers();
     startGt06TrackerServer();
