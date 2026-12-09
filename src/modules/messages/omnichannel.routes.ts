@@ -2133,6 +2133,66 @@ export const omnichannelRoutes: FastifyPluginAsync = async (fastify) => {
     }
   });
 
+  // Subir o actualizar foto de perfil manual del contacto (guardada y comprimida en VPS)
+  fastify.post("/inbox/conversations/:id/avatar", async (request, reply) => {
+    try {
+      const convId = Number((request.params as { id: string }).id);
+      const b = (request.body as any) || {};
+      const dataUrl = String(b.data_url || "").trim();
+      if (!dataUrl.startsWith("data:image/") || !dataUrl.includes(";base64,")) {
+        return reply.status(400).send({ error: "Envía una imagen válida en base64." });
+      }
+
+      const found = await db.query(
+        `SELECT id, tenant_id, avatar_url FROM omnichannel_conversations WHERE id = $1 LIMIT 1`,
+        [convId]
+      );
+      if (found.rowCount === 0) {
+        return reply.status(404).send({ error: "Conversación no encontrada." });
+      }
+      const prevAvatar = String(found.rows[0].avatar_url || "");
+      const tenantId = found.rows[0].tenant_id || resolveTenantId(request);
+
+      const mediaDir = path.join(process.cwd(), "data", "media");
+      if (!fs.existsSync(mediaDir)) fs.mkdirSync(mediaDir, { recursive: true });
+      const meta = dataUrl.slice(5, dataUrl.indexOf(";base64,"));
+      const mime = (meta.split(";")[0] || "image/jpeg").toLowerCase();
+      const ext = mime.includes("png") ? "png" : mime.includes("webp") ? "webp" : "jpg";
+      const rawBuf = Buffer.from(dataUrl.slice(dataUrl.indexOf(";base64,") + 8), "base64");
+      const filename = `avatar_${convId}_${Date.now()}.${ext}`;
+      let finalDiskPath = path.join(mediaDir, filename);
+      fs.writeFileSync(finalDiskPath, rawBuf);
+
+      try {
+        const comp = await compressMediaFileInPlace(finalDiskPath, "image");
+        finalDiskPath = comp.finalPath;
+      } catch {
+        // mantener imagen original si falla compresión
+      }
+
+      const finalUrl = `/media/${path.basename(finalDiskPath)}`;
+      await db.query(
+        `UPDATE omnichannel_conversations SET avatar_url = $1, updated_at = CURRENT_TIMESTAMP WHERE id = $2`,
+        [finalUrl, convId]
+      );
+
+      // Limpiar avatar anterior del VPS si era local
+      if (prevAvatar.startsWith("/media/avatar_")) {
+        const oldPath = path.join(mediaDir, path.basename(prevAvatar));
+        if (oldPath !== finalDiskPath && fs.existsSync(oldPath)) {
+          try {
+            fs.unlinkSync(oldPath);
+          } catch {}
+        }
+      }
+
+      emitInboxEvent({ type: "new_message", tenantId, conversationId: convId });
+      return reply.send({ success: true, avatar_url: finalUrl });
+    } catch (err) {
+      return reply.status(500).send({ error: (err as Error).message });
+    }
+  });
+
   fastify.post("/inbox/simulate-incoming", async (request, reply) => {
     try {
       const { channel, customText } = (request.body as any) || {};

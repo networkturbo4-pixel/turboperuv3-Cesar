@@ -265,7 +265,7 @@ export const botRoutes: FastifyPluginAsync = async (fastify) => {
     }
   });
 
-  // Fase 2: Tickets de soporte generados por el Bot
+  // Fase 2: Tickets de soporte generados por el Bot o manualmente desde el Panel CRM
   fastify.get("/bot/tickets", async (request, reply) => {
     try {
       const tenantId = resolveTenantId(request);
@@ -274,6 +274,38 @@ export const botRoutes: FastifyPluginAsync = async (fastify) => {
         [tenantId]
       );
       return reply.send({ tickets: res.rows });
+    } catch (err) {
+      return reply.status(500).send({ error: (err as Error).message });
+    }
+  });
+
+  fastify.post("/bot/tickets", async (request, reply) => {
+    try {
+      const tenantId = resolveTenantId(request);
+      const b = (request.body as any) || {};
+      const subject = String(b.subject || "").trim();
+      if (!subject) {
+        return reply.status(400).send({ error: "El asunto del ticket es obligatorio." });
+      }
+      const res = await db.query(
+        `INSERT INTO bot_support_tickets
+         (tenant_id, conversation_id, customer_id, customer_name, category, priority, subject, description, status, assigned_technician)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+         RETURNING *`,
+        [
+          tenantId,
+          b.conversationId ? Number(b.conversationId) : null,
+          b.customerId ? Number(b.customerId) : null,
+          String(b.customerName || "").trim(),
+          String(b.category || "soporte").trim(),
+          String(b.priority || "normal").trim(),
+          subject,
+          String(b.description || "").trim(),
+          String(b.status || "open").trim(),
+          String(b.assignedTechnician || "").trim(),
+        ]
+      );
+      return reply.send({ success: true, ticket: res.rows[0] });
     } catch (err) {
       return reply.status(500).send({ error: (err as Error).message });
     }

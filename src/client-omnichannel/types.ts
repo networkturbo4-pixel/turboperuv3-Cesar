@@ -108,6 +108,7 @@ export interface OmnichannelConversation {
   assigned_to_name?: string;
   pinned_message_id?: number | null;
   pinned_message_body?: string;
+  avatar_url?: string;
 }
 
 export interface OmnichannelMessage {

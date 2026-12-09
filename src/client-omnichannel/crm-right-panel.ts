@@ -4,6 +4,7 @@ import {
   OmnichannelConversation,
 } from './types';
 import { showSystemToast } from './theme-engine';
+import { renderTicketCardDataUrl, getTicketStatusLabel, TicketCardData } from './ticket-card';
 
 export type CrmRightTab = 'profile' | 'tickets' | 'notes';
 
@@ -71,9 +72,22 @@ export function renderCrmRightPanelHtml(input: CrmPanelRenderInput): string {
     <div class="crm-rp-section">
       <div class="crm-rp-identity-card">
         <div class="crm-rp-identity-top">
-          <div class="crm-rp-avatar" style="background:${esc(conv.avatar_color || '#2563eb')};">
-            ${esc((customer?.fullName || conv.contact_name || '?').slice(0, 2).toUpperCase())}
-          </div>
+          <input type="file" id="crm-rp-avatar-input" accept="image/*" style="display:none;" />
+          <button
+            type="button"
+            id="btn-crm-rp-upload-avatar"
+            class="crm-rp-avatar crm-rp-avatar-btn"
+            style="background:${esc(conv.avatar_color || '#2563eb')};"
+            title="Cambiar foto del contacto"
+            aria-label="Cambiar foto del contacto"
+          >
+            ${
+              conv.avatar_url
+                ? `<img src="${esc(conv.avatar_url)}" alt="" class="crm-rp-avatar-img" />`
+                : `<span>${esc((customer?.fullName || conv.contact_name || '?').slice(0, 2).toUpperCase())}</span>`
+            }
+            <span class="crm-rp-avatar-cam" aria-hidden="true"><i class="ri-camera-line"></i></span>
+          </button>
           <div style="min-width:0;flex:1;">
             <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;">
               <strong class="crm-rp-name">${esc(customer?.fullName || conv.contact_name)}</strong>
@@ -163,9 +177,48 @@ export function renderCrmRightPanelHtml(input: CrmPanelRenderInput): string {
     <div class="crm-rp-section">
       <div class="crm-rp-block">
         <div class="crm-rp-block-head">
-          <span><i class="ri-ticket-2-line"></i> Historial de Tickets</span>
-          <span class="crm-rp-count-pill" id="crm-rp-tickets-count">…</span>
+          <span><i class="ri-ticket-2-line"></i> Tickets de soporte</span>
+          <div style="display:inline-flex;align-items:center;gap:6px;">
+            <span class="crm-rp-count-pill" id="crm-rp-tickets-count">…</span>
+            <button type="button" id="btn-crm-toggle-new-ticket" class="btn btn-primary btn-sm" style="padding:3px 9px;font-size:0.72rem;border-radius:999px;">
+              <i class="ri-add-line"></i> Nuevo
+            </button>
+          </div>
         </div>
+
+        <!-- Formulario moderno para crear ticket y enviar tarjeta visual por WhatsApp -->
+        <form id="crm-rp-new-ticket-form" class="crm-rp-ticket-form" style="display:none;">
+          <input type="text" id="crm-tkt-subject" class="form-control" placeholder="Asunto (ej. Sin señal de internet / Router rojo)" required />
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;">
+            <select id="crm-tkt-category" class="form-control">
+              <option value="Sin internet">Sin internet</option>
+              <option value="Lentitud / Cortes">Lentitud / Cortes</option>
+              <option value="Instalación">Instalación</option>
+              <option value="Cambio de equipo">Cambio de equipo</option>
+              <option value="Facturación">Facturación</option>
+              <option value="Soporte Técnico">Soporte Técnico</option>
+            </select>
+            <select id="crm-tkt-priority" class="form-control">
+              <option value="normal">Prioridad Normal</option>
+              <option value="high">Prioridad Alta</option>
+              <option value="urgent">Urgente</option>
+              <option value="low">Baja</option>
+            </select>
+          </div>
+          <input type="text" id="crm-tkt-tech" class="form-control" placeholder="Técnico asignado (opcional)" />
+          <textarea id="crm-tkt-desc" rows="2" class="form-control" placeholder="Detalle o diagnóstico breve (opcional)…"></textarea>
+          <label style="display:flex;align-items:center;gap:6px;font-size:0.74rem;color:var(--ui-text-2);cursor:pointer;">
+            <input type="checkbox" id="crm-tkt-notify" checked />
+            <span>Enviar tarjeta visual del ticket al cliente</span>
+          </label>
+          <div style="display:flex;gap:6px;">
+            <button type="submit" class="btn btn-primary btn-sm" style="flex:1;justify-content:center;">
+              <i class="ri-ticket-2-line"></i> Crear ticket
+            </button>
+            <button type="button" id="btn-crm-cancel-new-ticket" class="btn btn-secondary btn-sm">Cancelar</button>
+          </div>
+        </form>
+
         <div id="crm-rp-tickets-list" class="crm-rp-list">
           <div class="crm-rp-empty">Cargando tickets de soporte…</div>
         </div>
@@ -298,6 +351,149 @@ export function bindCrmRightPanelEvents(cb: CrmPanelBindCallbacks): void {
   if (!panel) return;
 
   panel.querySelector('#btn-close-side-drawer')?.addEventListener('click', onClose);
+
+  // Subir foto manual del contacto (recorte cuadrado 512x512 + compresión VPS)
+  const avatarInput = panel.querySelector('#crm-rp-avatar-input') as HTMLInputElement | null;
+  panel.querySelector('#btn-crm-rp-upload-avatar')?.addEventListener('click', () => {
+    avatarInput?.click();
+  });
+  avatarInput?.addEventListener('change', async () => {
+    const file = avatarInput.files?.[0];
+    avatarInput.value = '';
+    if (!file) return;
+    try {
+      const imgUrl = URL.createObjectURL(file);
+      const squareDataUrl = await new Promise<string>((resolve, reject) => {
+        const img = new Image();
+        img.onload = () => {
+          try {
+            const size = 512;
+            const canvas = document.createElement('canvas');
+            canvas.width = size;
+            canvas.height = size;
+            const ctx = canvas.getContext('2d');
+            if (!ctx) return reject(new Error('Canvas no disponible'));
+            const minSide = Math.min(img.width, img.height);
+            const sx = (img.width - minSide) / 2;
+            const sy = (img.height - minSide) / 2;
+            ctx.drawImage(img, sx, sy, minSide, minSide, 0, 0, size, size);
+            URL.revokeObjectURL(imgUrl);
+            resolve(canvas.toDataURL('image/jpeg', 0.86));
+          } catch (e) {
+            URL.revokeObjectURL(imgUrl);
+            reject(e);
+          }
+        };
+        img.onerror = () => {
+          URL.revokeObjectURL(imgUrl);
+          reject(new Error('No se pudo leer la imagen'));
+        };
+        img.src = imgUrl;
+      });
+
+      const res = await apiFetch<{ success: boolean; avatar_url?: string }>(
+        `/api/inbox/conversations/${conv.id}/avatar`,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ data_url: squareDataUrl }),
+        }
+      );
+      if (res?.avatar_url) {
+        conv.avatar_url = res.avatar_url;
+        showSystemToast('Foto actualizada', 'Guardada y optimizada en tu VPS.', 'success');
+        await refreshInbox();
+      }
+    } catch (err) {
+      showSystemToast('Error subiendo foto', (err as Error).message, 'danger');
+    }
+  });
+
+  // Helper para enviar la Tarjeta Visual del Ticket (Apple Wallet style) al chat del cliente
+  const sendTicketCardToClient = async (ticket: TicketCardData) => {
+    const brandName =
+      String((window as any).__turboSystemSettings?.commercial_name || 'Soporte Técnico');
+    const dataUrl = renderTicketCardDataUrl(ticket, brandName);
+    if (!dataUrl) return;
+    const code = ticket.code || `TKT-${String(ticket.id).padStart(4, '0')}`;
+    const stLabel = getTicketStatusLabel(ticket.status);
+    const caption = `🎫 Ticket #${code} — Estado: ${stLabel}${ticket.assignedTechnician ? ` · Técnico: ${ticket.assignedTechnician}` : ''}`;
+    await apiFetch(`/api/inbox/conversations/${conv.id}/messages`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        body: caption,
+        media_type: 'image',
+        media_url: dataUrl,
+        media_filename: `${code.toLowerCase()}.jpg`,
+        media_mimetype: 'image/jpeg',
+      }),
+    });
+  };
+
+  // Toggle formulario "+ Nuevo Ticket"
+  const newTicketForm = panel.querySelector('#crm-rp-new-ticket-form') as HTMLFormElement | null;
+  panel.querySelector('#btn-crm-toggle-new-ticket')?.addEventListener('click', () => {
+    if (!newTicketForm) return;
+    const show = newTicketForm.style.display === 'none';
+    newTicketForm.style.display = show ? 'flex' : 'none';
+    if (show) {
+      (panel.querySelector('#crm-tkt-subject') as HTMLInputElement | null)?.focus();
+    }
+  });
+  panel.querySelector('#btn-crm-cancel-new-ticket')?.addEventListener('click', () => {
+    if (newTicketForm) newTicketForm.style.display = 'none';
+  });
+
+  newTicketForm?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const subject = String((panel.querySelector('#crm-tkt-subject') as HTMLInputElement)?.value || '').trim();
+    if (!subject) return;
+    const category = String((panel.querySelector('#crm-tkt-category') as HTMLSelectElement)?.value || 'Soporte Técnico');
+    const priority = String((panel.querySelector('#crm-tkt-priority') as HTMLSelectElement)?.value || 'normal');
+    const assignedTechnician = String((panel.querySelector('#crm-tkt-tech') as HTMLInputElement)?.value || '').trim();
+    const description = String((panel.querySelector('#crm-tkt-desc') as HTMLTextAreaElement)?.value || '').trim();
+    const notifyClient = Boolean((panel.querySelector('#crm-tkt-notify') as HTMLInputElement)?.checked);
+
+    try {
+      const created = await apiFetch<{ success: boolean; ticket: any }>('/api/bot/tickets', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          conversationId: conv.id,
+          customerId: customer?.id || null,
+          customerName: customer?.fullName || conv.contact_name,
+          category,
+          priority,
+          subject,
+          description,
+          status: 'open',
+          assignedTechnician,
+        }),
+      });
+      newTicketForm.reset();
+      newTicketForm.style.display = 'none';
+
+      if (notifyClient && created?.ticket) {
+        await sendTicketCardToClient({
+          id: created.ticket.id,
+          subject: created.ticket.subject,
+          category: created.ticket.category,
+          priority: created.ticket.priority,
+          status: created.ticket.status,
+          customerName: customer?.fullName || conv.contact_name,
+          assignedTechnician: created.ticket.assigned_technician,
+          updatedAt: created.ticket.created_at,
+        });
+        showSystemToast('Ticket creado y enviado', 'Se envió la tarjeta visual del ticket al chat.', 'success');
+      } else {
+        showSystemToast('Ticket creado', `#TKT-${String(created?.ticket?.id || '').padStart(4, '0')}`, 'success');
+      }
+      await refreshInbox();
+    } catch (err) {
+      showSystemToast('Error creando ticket', (err as Error).message, 'danger');
+    }
+  });
 
   panel.querySelectorAll('.js-crm-rp-tab').forEach((btn) => {
     btn.addEventListener('click', () => {
@@ -440,19 +636,27 @@ export function bindCrmRightPanelEvents(cb: CrmPanelBindCallbacks): void {
 
       const unified = [
         ...matchedBotTickets.map((t: any) => ({
-          code: `TKT-${t.id}`,
+          rawId: Number(t.id),
+          isSupportTicket: true,
+          code: `TKT-${String(t.id).padStart(4, '0')}`,
           subject: t.subject || t.category || 'Ticket de soporte',
+          category: t.category || 'Soporte Técnico',
           detail: t.description || '',
           status: String(t.status || 'open'),
           priority: String(t.priority || 'normal'),
-          date: t.created_at || '',
+          technician: String(t.assigned_technician || ''),
+          date: t.updated_at || t.created_at || '',
         })),
         ...matchedOps.map((o: any) => ({
+          rawId: Number(o.id),
+          isSupportTicket: false,
           code: o.orderCode || `ORD-${o.id}`,
           subject: o.title || o.type || 'Orden técnica',
+          category: o.type || 'Operaciones',
           detail: o.notes || o.address || '',
           status: String(o.status || 'pending'),
           priority: String(o.priority || 'normal'),
+          technician: String(o.assignedTechnician || ''),
           date: o.createdAt || '',
         })),
       ];
@@ -469,25 +673,104 @@ export function bindCrmRightPanelEvents(cb: CrmPanelBindCallbacks): void {
 
       if (tktListEl) {
         if (unified.length === 0) {
-          tktListEl.innerHTML = '<div class="crm-rp-empty">No hay tickets de soporte registrados para este cliente.</div>';
+          tktListEl.innerHTML = '<div class="crm-rp-empty">No hay tickets registrados. Pulsa «+ Nuevo» para crear uno y enviar su tarjeta visual.</div>';
         } else {
           tktListEl.innerHTML = unified
-            .map((t) => {
+            .map((t, idx) => {
               const st = t.status.toLowerCase();
               const isDone = ['closed', 'resolved', 'completed'].includes(st);
-              const badgeCls = isDone ? 'is-ok' : st === 'urgent' || t.priority === 'high' ? 'is-danger' : 'is-warn';
+              const badgeCls = isDone ? 'is-ok' : st === 'urgent' || t.priority === 'high' || t.priority === 'urgent' ? 'is-danger' : 'is-warn';
               return `
-                <div class="crm-rp-row-card" style="flex-direction:column;align-items:stretch;gap:4px;">
+                <div class="crm-rp-row-card" style="flex-direction:column;align-items:stretch;gap:6px;">
                   <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;">
                     <strong class="crm-rp-row-title">${esc(t.code)} · ${esc(t.subject)}</strong>
-                    <span class="crm-rp-badge ${badgeCls}">${esc(t.status)}</span>
+                    <span class="crm-rp-badge ${badgeCls}">${esc(getTicketStatusLabel(t.status))}</span>
                   </div>
                   ${t.detail ? `<div class="crm-rp-row-sub" style="white-space:normal;">${esc(t.detail.slice(0, 120))}</div>` : ''}
-                  <div class="crm-rp-row-sub">${t.date ? new Date(t.date).toLocaleDateString('es-PE', { day: '2-digit', month: 'short', year: 'numeric' }) : ''}</div>
+                  <div class="crm-rp-row-sub">
+                    ${t.technician ? `Técnico: <strong>${esc(t.technician)}</strong> · ` : ''}${t.date ? new Date(t.date).toLocaleDateString('es-PE', { day: '2-digit', month: 'short', year: 'numeric' }) : ''}
+                  </div>
+                  <div style="display:flex;align-items:center;gap:6px;margin-top:2px;">
+                    ${
+                      t.isSupportTicket
+                        ? `<select class="form-control js-crm-tkt-status" data-tkt-idx="${idx}" style="flex:1;padding:4px 8px;font-size:0.74rem;height:30px;">
+                            <option value="open" ${st === 'open' ? 'selected' : ''}>Abierto</option>
+                            <option value="in_progress" ${st === 'in_progress' ? 'selected' : ''}>En proceso</option>
+                            <option value="on_the_way" ${st === 'on_the_way' ? 'selected' : ''}>Técnico en camino</option>
+                            <option value="resolved" ${st === 'resolved' ? 'selected' : ''}>Resuelto</option>
+                            <option value="closed" ${st === 'closed' ? 'selected' : ''}>Cerrado</option>
+                          </select>`
+                        : ''
+                    }
+                    <button type="button" class="btn btn-secondary btn-sm js-crm-tkt-send-card" data-tkt-idx="${idx}" style="padding:4px 9px;font-size:0.72rem;height:30px;white-space:nowrap;" title="Enviar tarjeta visual del ticket por WhatsApp">
+                      <i class="ri-image-2-line"></i> Tarjeta
+                    </button>
+                  </div>
                 </div>
               `;
             })
             .join('');
+
+          tktListEl.querySelectorAll('.js-crm-tkt-status').forEach((sel) => {
+            sel.addEventListener('change', async () => {
+              const idx = Number((sel as HTMLElement).dataset.tktIdx);
+              const t = unified[idx];
+              const nextStatus = (sel as HTMLSelectElement).value;
+              if (!t || !t.isSupportTicket) return;
+              try {
+                await apiFetch(`/api/bot/tickets/${t.rawId}`, {
+                  method: 'PUT',
+                  headers: { 'Content-Type': 'application/json' },
+                  body: JSON.stringify({ status: nextStatus }),
+                });
+                t.status = nextStatus;
+                await sendTicketCardToClient({
+                  id: t.rawId,
+                  code: t.code,
+                  subject: t.subject,
+                  category: t.category,
+                  priority: t.priority,
+                  status: nextStatus,
+                  customerName: customer?.fullName || conv.contact_name,
+                  assignedTechnician: t.technician,
+                  updatedAt: new Date().toISOString(),
+                });
+                showSystemToast(
+                  `Ticket ${t.code} actualizado`,
+                  `Estado: ${getTicketStatusLabel(nextStatus)} — Tarjeta enviada al cliente.`,
+                  'success'
+                );
+                await refreshInbox();
+              } catch (err) {
+                showSystemToast('Error actualizando ticket', (err as Error).message, 'danger');
+              }
+            });
+          });
+
+          tktListEl.querySelectorAll('.js-crm-tkt-send-card').forEach((btn) => {
+            btn.addEventListener('click', async () => {
+              const idx = Number((btn as HTMLElement).dataset.tktIdx);
+              const t = unified[idx];
+              if (!t) return;
+              try {
+                await sendTicketCardToClient({
+                  id: t.rawId,
+                  code: t.code,
+                  subject: t.subject,
+                  category: t.category,
+                  priority: t.priority,
+                  status: t.status,
+                  customerName: customer?.fullName || conv.contact_name,
+                  assignedTechnician: t.technician,
+                  updatedAt: new Date().toISOString(),
+                });
+                showSystemToast('Tarjeta enviada', `Se envió la imagen del ticket ${t.code} al chat.`, 'success');
+                await refreshInbox();
+              } catch (err) {
+                showSystemToast('Error enviando tarjeta', (err as Error).message, 'danger');
+              }
+            });
+          });
         }
       }
     } catch {

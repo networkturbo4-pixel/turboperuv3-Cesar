@@ -8411,3 +8411,70 @@ html.dark #omnichannel-inbox-root .chat-msg-row.incoming .chat-msg-via-label {
     animation: none !important;
   }
 }
+
+/* ============================================================================
+   AVATAR MANUAL EN VPS + FORMULARIO MODERNO DE TICKETS EN PANEL CRM
+   ============================================================================ */
+#omnichannel-inbox-root .chat-avatar-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: 50%;
+  display: block;
+}
+
+#omnichannel-inbox-root .crm-rp-avatar-btn {
+  position: relative;
+  border: none;
+  padding: 0;
+  cursor: pointer;
+  overflow: hidden;
+  border-radius: 50% !important;
+  width: 48px !important;
+  height: 48px !important;
+  transition: transform 120ms ease;
+}
+
+#omnichannel-inbox-root .crm-rp-avatar-btn:active {
+  transform: scale(0.95);
+}
+
+#omnichannel-inbox-root .crm-rp-avatar-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+#omnichannel-inbox-root .crm-rp-avatar-cam {
+  position: absolute;
+  inset: 0;
+  background: rgba(15, 23, 42, 0.52);
+  color: #ffffff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.05rem;
+  opacity: 0;
+  transition: opacity 150ms ease;
+}
+
+#omnichannel-inbox-root .crm-rp-avatar-btn:hover .crm-rp-avatar-cam {
+  opacity: 1;
+}
+
+#omnichannel-inbox-root .crm-rp-ticket-form {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  padding: 10px;
+  border-radius: 12px;
+  background: var(--ui-panel-alt);
+  border: 1px solid var(--ui-border);
+  animation: fluidModalIn 160ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+#omnichannel-inbox-root .crm-rp-ticket-form .form-control {
+  font-size: 0.78rem;
+  padding: 6px 9px;
+}

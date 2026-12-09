@@ -441,6 +441,7 @@ class OmnichannelDatabase {
       ALTER TABLE omnichannel_conversations ADD COLUMN IF NOT EXISTS assigned_to_name VARCHAR(120) NOT NULL DEFAULT '';
       ALTER TABLE omnichannel_conversations ADD COLUMN IF NOT EXISTS pinned_message_id INTEGER;
       ALTER TABLE omnichannel_conversations ADD COLUMN IF NOT EXISTS pinned_message_body TEXT NOT NULL DEFAULT '';
+      ALTER TABLE omnichannel_conversations ADD COLUMN IF NOT EXISTS avatar_url TEXT NOT NULL DEFAULT '';
 
       CREATE TABLE IF NOT EXISTS octuvia_webhook_events (
         id SERIAL PRIMARY KEY,

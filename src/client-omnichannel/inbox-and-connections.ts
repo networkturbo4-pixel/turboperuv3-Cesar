@@ -717,7 +717,7 @@ export function renderOmnichannelInboxModuleHtml(
       return `
         <button type="button" class="conv-item ${isSelected ? 'active' : ''} js-select-conv" data-conv-id="${c.id}">
           <div class="conv-avatar" style="background:${c.avatar_color};">
-            <span>${initials || 'WA'}</span>
+            ${c.avatar_url ? `<img src="${escapeHtml(c.avatar_url)}" alt="" class="chat-avatar-img" />` : `<span>${initials || 'WA'}</span>`}
             <span class="conv-channel-badge ch-${c.channel}" title="${channelLabel(c.channel)}">
               ${filledBrandIcon(c.channel, 11)}
             </span>
@@ -1312,7 +1312,7 @@ export function renderOmnichannelInboxModuleHtml(
                   ${svgIcon('arrowLeft', 18)}
                 </button>
                 <div class="conv-avatar" style="background:${activeConv.avatar_color};width:36px;height:36px;font-size:0.82rem;">
-                  <span>${computeCleanInitials(activeConv.contact_name, 'WA')}</span>
+                  ${activeConv.avatar_url ? `<img src="${escapeHtml(activeConv.avatar_url)}" alt="" class="chat-avatar-img" />` : `<span>${computeCleanInitials(activeConv.contact_name, 'WA')}</span>`}
                   <span class="conv-channel-badge ch-${activeConv.channel}">
                     ${svgIcon(channelIconName(activeConv.channel), 10)}
                   </span>
