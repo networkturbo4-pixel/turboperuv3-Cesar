@@ -53,13 +53,24 @@ export interface OctuviaRequestOptions {
  * - X-Octuvia-Signature: v1=hex(HMAC_SHA256(secret, "<ts>." + rawBody))
  *   Soporta rotación de secreto: "v1=nuevo,v1=anterior"
  */
-export function verifyOctuviaWebhookSignature(
+export interface OctuviaSignatureCheckResult {
+  valid: boolean;
+  reason?:
+    | "missing_secret"
+    | "missing_headers"
+    | "invalid_timestamp"
+    | "timestamp_expired"
+    | "signature_mismatch";
+  deltaSeconds?: number;
+}
+
+export function verifyOctuviaWebhookSignatureDetailed(
   rawBody: string | Buffer,
   headers: Record<string, string | string[] | undefined>,
   signingSecret: string,
   maxAgeSeconds = 300
-): boolean {
-  if (!signingSecret) return false;
+): OctuviaSignatureCheckResult {
+  if (!signingSecret) return { valid: false, reason: "missing_secret" };
   const getHeader = (name: string): string => {
     const val = headers[name] ?? headers[name.toLowerCase()];
     if (Array.isArray(val)) return val[0] || "";
@@ -68,22 +79,26 @@ export function verifyOctuviaWebhookSignature(
 
   const tsRaw = getHeader("x-octuvia-timestamp");
   const sigHeader = getHeader("x-octuvia-signature");
-  if (!tsRaw || !sigHeader) return false;
+  if (!tsRaw || !sigHeader) return { valid: false, reason: "missing_headers" };
 
   const tsNum = Number(tsRaw);
-  if (!Number.isFinite(tsNum)) return false;
-  if (Math.abs(Date.now() / 1000 - tsNum) > maxAgeSeconds) return false;
+  if (!Number.isFinite(tsNum)) return { valid: false, reason: "invalid_timestamp" };
+
+  const deltaSeconds = Math.round(Math.abs(Date.now() / 1000 - tsNum));
+  if (deltaSeconds > maxAgeSeconds) {
+    return { valid: false, reason: "timestamp_expired", deltaSeconds };
+  }
 
   const bodyStr = Buffer.isBuffer(rawBody) ? rawBody.toString("utf8") : rawBody;
   const expected =
     "v1=" +
     crypto
-      .createHmac("sha256", signingSecret)
+      .createHmac("sha256", signingSecret.trim())
       .update(`${tsRaw}.${bodyStr}`)
       .digest("hex");
 
   const expectedBuf = Buffer.from(expected, "utf8");
-  return sigHeader.split(",").some((part) => {
+  const matched = sigHeader.split(",").some((part) => {
     const trimmed = part.trim();
     if (!trimmed) return false;
     const candidateBuf = Buffer.from(trimmed, "utf8");
@@ -94,6 +109,19 @@ export function verifyOctuviaWebhookSignature(
       return false;
     }
   });
+
+  return matched
+    ? { valid: true, deltaSeconds }
+    : { valid: false, reason: "signature_mismatch", deltaSeconds };
+}
+
+export function verifyOctuviaWebhookSignature(
+  rawBody: string | Buffer,
+  headers: Record<string, string | string[] | undefined>,
+  signingSecret: string,
+  maxAgeSeconds = 300
+): boolean {
+  return verifyOctuviaWebhookSignatureDetailed(rawBody, headers, signingSecret, maxAgeSeconds).valid;
 }
 
 /**

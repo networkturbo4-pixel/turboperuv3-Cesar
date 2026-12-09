@@ -4,7 +4,7 @@ import { omnichannelDb as db } from "./omnichannel-db";
 import {
   OctuviaClient,
   OCTUVIA_DEFAULT_BASE_URL,
-  verifyOctuviaWebhookSignature,
+  verifyOctuviaWebhookSignatureDetailed,
 } from "./octuvia.client";
 import { OctuviaApiError, OctuviaWebhookEvent } from "./octuvia.types";
 import {
@@ -111,18 +111,26 @@ export const octuviaWebhookRoutes: FastifyPluginAsync = async (fastify) => {
 
     // Si hay signing secret configurado, verificar la firma HMAC-SHA256 obligatoriamente
     if (cfg.webhookSecret) {
-      const valid = verifyOctuviaWebhookSignature(
+      const check = verifyOctuviaWebhookSignatureDetailed(
         rawBody,
         request.headers as Record<string, string | string[] | undefined>,
         cfg.webhookSecret
       );
-      if (!valid) {
+      if (!check.valid) {
         console.warn(
-          `[OCTUVIA-WEBHOOK] Firma inválida para tenant='${tenantId}' type='${event?.type}' account='${eventAccountId || ""}'. Verifica que el Webhook Signing Secret coincida con el del endpoint registrado en Octuvia.`
+          `[OCTUVIA-WEBHOOK] Firma rechazada (${check.reason}, delta=${check.deltaSeconds ?? "?"}s) para tenant='${tenantId}' type='${event?.type}' account='${eventAccountId || ""}'.`
         );
         return reply.status(400).send({
           success: false,
-          error: "Firma X-Octuvia-Signature inválida o timestamp expirado.",
+          reason: check.reason,
+          deltaSeconds: check.deltaSeconds,
+          tenantId,
+          error:
+            check.reason === "timestamp_expired"
+              ? `Timestamp expirado (diferencia de reloj: ${check.deltaSeconds}s). Sincroniza la hora del servidor (NTP).`
+              : check.reason === "missing_headers"
+              ? "Faltan cabeceras X-Octuvia-Timestamp o X-Octuvia-Signature."
+              : "Firma X-Octuvia-Signature no coincide con el Webhook Signing Secret (whsec_…) guardado en TurboNetwork. Copia el secret de este endpoint o usa 'Registrar Webhook Automático'.",
         });
       }
     }
