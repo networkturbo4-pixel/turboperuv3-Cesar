@@ -865,131 +865,158 @@ export function openOctuviaRichComposerModal(
 
   const modal = document.createElement('div');
   modal.id = 'octuvia-rich-modal';
-  modal.style.cssText =
-    'position:fixed;inset:0;z-index:9999;background:rgba(15,23,42,0.65);backdrop-filter:blur(4px);display:flex;align-items:center;justify-content:center;padding:1rem;';
+  modal.className = 'apple-modal-overlay';
 
   modal.innerHTML = `
-    <div style="background:var(--widget-bg,#fff);color:var(--text-primary,#0f172a);border:1px solid var(--widget-border,#e2e8f0);border-radius:1rem;max-width:640px;width:100%;max-height:90vh;overflow:auto;padding:1.25rem;box-shadow:0 24px 60px rgba(0,0,0,0.3);">
-      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:1rem;">
-        <div>
-          <h3 style="margin:0;font-size:1.05rem;">Mensaje Avanzado Octuvia (${esc(conv.channel.toUpperCase())})</h3>
-          <p style="margin:0.15rem 0 0;font-size:0.78rem;color:var(--text-muted);">Destinatario: ${esc(conv.contact_name)} (${esc(conv.contact_handle)})</p>
+    <div class="apple-modal-card" role="dialog" aria-modal="true" aria-label="Mensaje Avanzado">
+      <div class="apple-modal-header">
+        <div class="apple-modal-head-left">
+          <span class="apple-modal-ico"><i class="ri-sparkling-2-line"></i></span>
+          <div>
+            <h3 class="apple-modal-title">Mensaje Avanzado</h3>
+            <p class="apple-modal-sub">${esc(conv.contact_name)} · ${esc(conv.contact_handle)} · <strong>${esc(conv.channel.toUpperCase())}</strong></p>
+          </div>
         </div>
-        <button type="button" id="oct-rich-close" class="btn btn-secondary btn-sm">✕</button>
+        <button type="button" id="oct-rich-close" class="apple-modal-close" aria-label="Cerrar">
+          <i class="ri-close-line"></i>
+        </button>
       </div>
 
-      <div style="display:flex;gap:0.4rem;flex-wrap:wrap;margin-bottom:1rem;">
-        <button type="button" class="btn btn-primary btn-sm js-oct-rich-tab" data-tab="interactive">Botones / Interactivo</button>
-        ${isWa ? `<button type="button" class="btn btn-secondary btn-sm js-oct-rich-tab" data-tab="template">Plantilla WhatsApp</button>` : ''}
-        ${isWa ? `<button type="button" class="btn btn-secondary btn-sm js-oct-rich-tab" data-tab="location">Ubicación</button>` : ''}
-        ${isWa ? `<button type="button" class="btn btn-secondary btn-sm js-oct-rich-tab" data-tab="contacts">Contacto (vCard)</button>` : ''}
+      <div class="apple-segmented-rail" role="tablist">
+        <button type="button" class="apple-seg-btn is-active js-oct-rich-tab" data-tab="interactive" data-rich-tab="interactive">
+          <i class="ri-cursor-line"></i><span>Botones</span>
+        </button>
+        ${isWa ? `<button type="button" class="apple-seg-btn js-oct-rich-tab" data-tab="template" data-rich-tab="template"><i class="ri-file-list-3-line"></i><span>Plantilla</span></button>` : ''}
+        ${isWa ? `<button type="button" class="apple-seg-btn js-oct-rich-tab" data-tab="location" data-rich-tab="location"><i class="ri-map-pin-2-line"></i><span>Ubicación</span></button>` : ''}
+        ${isWa ? `<button type="button" class="apple-seg-btn js-oct-rich-tab" data-tab="contacts" data-rich-tab="contacts"><i class="ri-contacts-book-2-line"></i><span>Contacto</span></button>` : ''}
       </div>
 
-      <!-- TAB INTERACTIVO -->
-      <div id="oct-rich-pane-interactive">
-        <div class="form-group" style="margin-bottom:0.75rem;">
-          <label class="form-label">Tipo de interactivo</label>
-          <select id="oct-int-type" class="form-control">
-            ${
-              isWa
-                ? `<option value="buttons">Botones de respuesta rápida (1–3 botones)</option>
-                   <option value="cta_url">Botón con enlace (CTA URL)</option>
-                   <option value="list">Menú de lista desplegable</option>`
-                : `<option value="quick_replies">Respuestas rápidas (Quick Replies)</option>
-                   <option value="button_template">Plantilla con botones (Postback / URL)</option>
-                   <option value="generic_template">Carrusel de tarjetas (Generic Template)</option>`
-            }
-          </select>
+      <div class="apple-modal-body">
+        <!-- TAB INTERACTIVO -->
+        <div id="oct-rich-pane-interactive" class="apple-form-stack">
+          <div class="apple-field">
+            <label class="apple-label" for="oct-int-type">Tipo de interactivo</label>
+            <select id="oct-int-type" class="apple-input">
+              ${
+                isWa
+                  ? `<option value="buttons">Botones de respuesta rápida (1–3 botones)</option>
+                     <option value="cta_url">Botón con enlace (CTA URL)</option>
+                     <option value="list">Menú de lista desplegable</option>`
+                  : `<option value="quick_replies">Respuestas rápidas (Quick Replies)</option>
+                     <option value="button_template">Plantilla con botones (Postback / URL)</option>
+                     <option value="generic_template">Carrusel de tarjetas (Generic Template)</option>`
+              }
+            </select>
+          </div>
+          <div class="apple-field">
+            <label class="apple-label" for="oct-int-body">Texto del mensaje</label>
+            <textarea id="oct-int-body" class="apple-input apple-textarea" rows="3" placeholder="Ej. ¿Cómo podemos ayudarte hoy?"></textarea>
+          </div>
+          <div class="apple-field">
+            <label class="apple-label" for="oct-int-items">Opciones / Botones <span class="apple-label-hint">(una por línea: Título|ID_o_URL)</span></label>
+            <textarea id="oct-int-items" class="apple-input apple-textarea" rows="4" placeholder="Soporte técnico|SOPORTE&#10;Pagar recibo|PAGAR&#10;Hablar con asesor|ASESOR"></textarea>
+          </div>
         </div>
-        <div class="form-group" style="margin-bottom:0.75rem;">
-          <label class="form-label">Texto del mensaje</label>
-          <textarea id="oct-int-body" class="form-control" rows="2" placeholder="Ej. ¿Cómo podemos ayudarte hoy?"></textarea>
+
+        <!-- TAB PLANTILLA WA -->
+        <div id="oct-rich-pane-template" class="apple-form-stack" style="display:none;">
+          <div class="apple-field">
+            <label class="apple-label" for="oct-tpl-select">Plantilla aprobada</label>
+            <div style="display:flex;gap:8px;">
+              <select id="oct-tpl-select" class="apple-input" style="flex:1;"><option value="">Cargando plantillas...</option></select>
+              <button type="button" id="oct-tpl-reload" class="apple-btn-ghost" title="Recargar plantillas" style="padding:0 12px;"><i class="ri-refresh-line"></i></button>
+            </div>
+          </div>
+          <div class="apple-grid-2">
+            <div class="apple-field">
+              <label class="apple-label" for="oct-tpl-name">Nombre manual (opcional)</label>
+              <input type="text" id="oct-tpl-name" class="apple-input" placeholder="ej. recordatorio_pago" />
+            </div>
+            <div class="apple-field">
+              <label class="apple-label" for="oct-tpl-lang">Idioma</label>
+              <input type="text" id="oct-tpl-lang" class="apple-input" value="es" />
+            </div>
+          </div>
+          <div class="apple-field">
+            <label class="apple-label" for="oct-tpl-params">Parámetros del cuerpo <span class="apple-label-hint">({{1}}, {{2}}… uno por línea)</span></label>
+            <textarea id="oct-tpl-params" class="apple-input apple-textarea" rows="3" placeholder="Juan Pérez&#10;S/ 89.90"></textarea>
+          </div>
         </div>
-        <div class="form-group" style="margin-bottom:0.75rem;">
-          <label class="form-label">Opciones / Botones (una por línea: <code>Título|ID_o_URL</code>)</label>
-          <textarea id="oct-int-items" class="form-control" rows="3" placeholder="Soporte técnico|SOPORTE&#10;Pagar recibo|PAGAR&#10;Hablar con asesor|ASESOR"></textarea>
+
+        <!-- TAB UBICACIÓN -->
+        <div id="oct-rich-pane-location" class="apple-form-stack" style="display:none;">
+          <div style="display:flex;justify-content:flex-end;">
+            <button type="button" id="btn-oct-loc-gps" class="apple-btn-ghost" style="font-size:0.76rem;padding:6px 11px;">
+              <i class="ri-crosshair-2-line"></i> Usar mi ubicación GPS
+            </button>
+          </div>
+          <div class="apple-grid-2">
+            <div class="apple-field">
+              <label class="apple-label" for="oct-loc-lat">Latitud</label>
+              <input type="number" step="any" id="oct-loc-lat" class="apple-input" placeholder="-12.046374" />
+            </div>
+            <div class="apple-field">
+              <label class="apple-label" for="oct-loc-lng">Longitud</label>
+              <input type="number" step="any" id="oct-loc-lng" class="apple-input" placeholder="-77.042793" />
+            </div>
+          </div>
+          <div class="apple-field">
+            <label class="apple-label" for="oct-loc-name">Nombre del lugar</label>
+            <input type="text" id="oct-loc-name" class="apple-input" placeholder="Oficina Principal" />
+          </div>
+          <div class="apple-field">
+            <label class="apple-label" for="oct-loc-addr">Dirección</label>
+            <input type="text" id="oct-loc-addr" class="apple-input" placeholder="Av. Principal 123, Lima" />
+          </div>
         </div>
+
+        <!-- TAB CONTACTO -->
+        <div id="oct-rich-pane-contacts" class="apple-form-stack" style="display:none;">
+          <div class="apple-grid-2">
+            <div class="apple-field">
+              <label class="apple-label" for="oct-ctc-name">Nombre completo</label>
+              <input type="text" id="oct-ctc-name" class="apple-input" placeholder="Soporte TurboNetwork" />
+            </div>
+            <div class="apple-field">
+              <label class="apple-label" for="oct-ctc-phone">Teléfono (E.164)</label>
+              <input type="tel" id="oct-ctc-phone" class="apple-input" placeholder="+51987654321" />
+            </div>
+          </div>
+          <div class="apple-grid-2">
+            <div class="apple-field">
+              <label class="apple-label" for="oct-ctc-email">Correo (opcional)</label>
+              <input type="email" id="oct-ctc-email" class="apple-input" placeholder="soporte@empresa.com" />
+            </div>
+            <div class="apple-field">
+              <label class="apple-label" for="oct-ctc-org">Empresa (opcional)</label>
+              <input type="text" id="oct-ctc-org" class="apple-input" placeholder="TurboNetwork" />
+            </div>
+          </div>
+        </div>
+
+        <div id="oct-rich-error" class="apple-modal-error"></div>
       </div>
 
-      <!-- TAB PLANTILLA WA -->
-      <div id="oct-rich-pane-template" style="display:none;">
-        <div class="form-group" style="margin-bottom:0.75rem;">
-          <label class="form-label">Plantilla aprobada (o escribe nombre + idioma)</label>
-          <div style="display:flex;gap:0.5rem;">
-            <select id="oct-tpl-select" class="form-control"><option value="">Cargando plantillas...</option></select>
-            <button type="button" id="oct-tpl-reload" class="btn btn-secondary btn-sm">↻</button>
-          </div>
-        </div>
-        <div class="config-grid-2" style="gap:0.65rem;margin-bottom:0.75rem;">
-          <div class="form-group">
-            <label class="form-label">Nombre manual (opcional)</label>
-            <input type="text" id="oct-tpl-name" class="form-control" placeholder="ej. recordatorio_pago" />
-          </div>
-          <div class="form-group">
-            <label class="form-label">Idioma</label>
-            <input type="text" id="oct-tpl-lang" class="form-control" value="es" />
-          </div>
-        </div>
-        <div class="form-group" style="margin-bottom:0.75rem;">
-          <label class="form-label">Parámetros del cuerpo ({{1}}, {{2}}… uno por línea)</label>
-          <textarea id="oct-tpl-params" class="form-control" rows="3" placeholder="Juan Pérez&#10;S/ 89.90"></textarea>
-        </div>
-      </div>
-
-      <!-- TAB UBICACIÓN -->
-      <div id="oct-rich-pane-location" style="display:none;">
-        <div class="config-grid-2" style="gap:0.65rem;">
-          <div class="form-group">
-            <label class="form-label">Latitud</label>
-            <input type="number" step="any" id="oct-loc-lat" class="form-control" placeholder="-12.046374" />
-          </div>
-          <div class="form-group">
-            <label class="form-label">Longitud</label>
-            <input type="number" step="any" id="oct-loc-lng" class="form-control" placeholder="-77.042793" />
-          </div>
-          <div class="form-group">
-            <label class="form-label">Nombre del lugar</label>
-            <input type="text" id="oct-loc-name" class="form-control" placeholder="Oficina Principal" />
-          </div>
-          <div class="form-group">
-            <label class="form-label">Dirección</label>
-            <input type="text" id="oct-loc-addr" class="form-control" placeholder="Av. Principal 123, Lima" />
-          </div>
-        </div>
-      </div>
-
-      <!-- TAB CONTACTO -->
-      <div id="oct-rich-pane-contacts" style="display:none;">
-        <div class="config-grid-2" style="gap:0.65rem;">
-          <div class="form-group">
-            <label class="form-label">Nombre completo</label>
-            <input type="text" id="oct-ctc-name" class="form-control" placeholder="Soporte TurboNetwork" />
-          </div>
-          <div class="form-group">
-            <label class="form-label">Teléfono (E.164)</label>
-            <input type="tel" id="oct-ctc-phone" class="form-control" placeholder="+51987654321" />
-          </div>
-          <div class="form-group">
-            <label class="form-label">Correo (opcional)</label>
-            <input type="email" id="oct-ctc-email" class="form-control" placeholder="soporte@empresa.com" />
-          </div>
-          <div class="form-group">
-            <label class="form-label">Empresa (opcional)</label>
-            <input type="text" id="oct-ctc-org" class="form-control" placeholder="TurboNetwork" />
-          </div>
-        </div>
-      </div>
-
-      <div id="oct-rich-error" style="color:#ef4444;font-size:0.8rem;margin:0.5rem 0;"></div>
-
-      <div style="display:flex;justify-content:flex-end;gap:0.5rem;margin-top:1rem;">
-        <button type="button" id="oct-rich-cancel" class="btn btn-secondary btn-sm">Cancelar</button>
-        <button type="button" id="oct-rich-send" class="btn btn-primary btn-sm">Enviar Mensaje</button>
+      <div class="apple-modal-footer">
+        <button type="button" id="oct-rich-cancel" class="apple-btn-ghost">Cancelar</button>
+        <button type="button" id="oct-rich-send" class="apple-btn-primary">
+          <i class="ri-send-plane-2-line"></i><span>Enviar Mensaje</span>
+        </button>
       </div>
     </div>
   `;
 
   document.body.appendChild(modal);
+
+  modal.querySelector('#btn-oct-loc-gps')?.addEventListener('click', () => {
+    if (!navigator.geolocation) return;
+    navigator.geolocation.getCurrentPosition((pos) => {
+      const latEl = modal.querySelector('#oct-loc-lat') as HTMLInputElement | null;
+      const lngEl = modal.querySelector('#oct-loc-lng') as HTMLInputElement | null;
+      if (latEl) latEl.value = pos.coords.latitude.toFixed(6);
+      if (lngEl) lngEl.value = pos.coords.longitude.toFixed(6);
+    });
+  });
 
   let activeTab: 'interactive' | 'template' | 'location' | 'contacts' = 'interactive';
   const close = () => modal.remove();
@@ -1036,8 +1063,7 @@ export function openOctuviaRichComposerModal(
     btn.addEventListener('click', () => {
       activeTab = ((btn as HTMLElement).dataset.tab as any) || 'interactive';
       modal.querySelectorAll('.js-oct-rich-tab').forEach((b) => {
-        b.classList.toggle('btn-primary', b === btn);
-        b.classList.toggle('btn-secondary', b !== btn);
+        b.classList.toggle('is-active', b === btn);
       });
       ['interactive', 'template', 'location', 'contacts'].forEach((t) => {
         const p = modal.querySelector(`#oct-rich-pane-${t}`) as HTMLElement | null;

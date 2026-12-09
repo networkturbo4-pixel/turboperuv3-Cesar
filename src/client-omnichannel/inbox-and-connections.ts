@@ -1037,6 +1037,68 @@ export function renderOmnichannelInboxModuleHtml(
         `;
       }
 
+      // Card moderno estilo Apple Maps para mensajes de Ubicación (entrantes y salientes)
+      const locMeta = (m.metadata_json as any)?.location;
+      const bodyCoordMatch =
+        !locMeta && typeof m.body === 'string'
+          ? m.body.match(/Ubicaci[oó]n:\s*(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)/i)
+          : null;
+      const resolvedLoc =
+        locMeta && locMeta.latitude !== undefined && locMeta.longitude !== undefined
+          ? {
+              lat: Number(locMeta.latitude),
+              lng: Number(locMeta.longitude),
+              name: String(locMeta.name || 'Ubicación compartida'),
+              address: String(locMeta.address || ''),
+            }
+          : bodyCoordMatch
+          ? {
+              lat: Number(bodyCoordMatch[1]),
+              lng: Number(bodyCoordMatch[2]),
+              name: 'Ubicación compartida',
+              address: '',
+            }
+          : null;
+
+      if (resolvedLoc && Number.isFinite(resolvedLoc.lat) && Number.isFinite(resolvedLoc.lng)) {
+        const latStr = resolvedLoc.lat.toFixed(5);
+        const lngStr = resolvedLoc.lng.toFixed(5);
+        const delta = 0.0045;
+        const bbox = `${(resolvedLoc.lng - delta).toFixed(5)},${(resolvedLoc.lat - delta).toFixed(5)},${(resolvedLoc.lng + delta).toFixed(5)},${(resolvedLoc.lat + delta).toFixed(5)}`;
+        const osmEmbedUrl = `https://www.openstreetmap.org/export/embed.html?bbox=${bbox}&layer=mapnik&marker=${latStr},${lngStr}`;
+        const gmapsUrl = `https://www.google.com/maps?q=${latStr},${lngStr}`;
+        const justSentCls = m.id === sub.lastSentMessageId ? 'is-just-sent' : '';
+
+        return `
+          <div class="chat-msg-row ${isIncoming ? 'incoming' : 'outgoing'} ${justSentCls} ${highlightClass}" data-id="${m.id}" data-sender="${escapeHtml(m.sender_name)}" data-body="${escapeHtml(`📍 ${resolvedLoc.name}: ${latStr}, ${lngStr}`)}" data-media-type="none" data-media-url="" data-is-incoming="${isIncoming}" data-is-deleted="${Boolean(m.is_deleted)}" data-is-edited="${Boolean(m.is_edited)}">
+            <div class="ios-location-card">
+              <a href="${gmapsUrl}" target="_blank" rel="noopener noreferrer" class="ios-loc-map-wrap" title="Abrir ubicación en Google Maps">
+                <iframe class="ios-loc-iframe" src="${osmEmbedUrl}" loading="lazy" referrerpolicy="no-referrer" tabindex="-1" aria-hidden="true"></iframe>
+                <span class="ios-loc-glass-badge"><i class="ri-map-pin-2-fill"></i> Mapa</span>
+                <span class="ios-loc-pin-pulse" aria-hidden="true"></span>
+              </a>
+              <div class="ios-loc-body">
+                <div class="ios-loc-title">${escapeHtml(resolvedLoc.name)}</div>
+                ${resolvedLoc.address ? `<div class="ios-loc-addr">${escapeHtml(resolvedLoc.address)}</div>` : ''}
+                <div class="ios-loc-coords">${latStr}, ${lngStr}</div>
+                <div class="ios-loc-actions">
+                  <a href="${gmapsUrl}" target="_blank" rel="noopener noreferrer" class="ios-loc-btn is-primary">
+                    <i class="ri-navigation-line"></i> Abrir en Maps
+                  </a>
+                  <button type="button" class="ios-loc-btn js-copy-loc-coords" data-coords="${latStr}, ${lngStr}">
+                    <i class="ri-file-copy-line"></i> Copiar
+                  </button>
+                </div>
+              </div>
+              <div class="ios-loc-foot">
+                <span>${deliveryBadgeLabel(m.delivery_via)}</span>
+                <span class="ios-loc-time">${m.time_label} ${!isIncoming ? renderDeliveryChecks(m.delivery_status, m.id) : ''}</span>
+              </div>
+            </div>
+          </div>
+        `;
+      }
+
       if (isImage) {
         const imageUrl = m.media_url || '';
         const caption =
@@ -4870,6 +4932,21 @@ export function bindOmnichannelInboxEvents(callbacks: {
       winEsc.__turboCloseActiveChat?.();
     });
   }
+
+  // Copiar coordenadas desde Card de Ubicación Apple Maps
+  document.querySelectorAll('.js-copy-loc-coords').forEach((btn) => {
+    btn.addEventListener('click', async (ev) => {
+      ev.stopPropagation();
+      const coords = (btn as HTMLElement).dataset.coords || '';
+      if (!coords) return;
+      try {
+        await navigator.clipboard.writeText(coords);
+        showSystemToast('Coordenadas copiadas', coords, 'success');
+      } catch {
+        showSystemToast('Coordenadas', coords, 'info');
+      }
+    });
+  });
 
   // Bind de Widgets Interactivos de Ticket editables dentro del chat
   let inChatTicketBusy = false;

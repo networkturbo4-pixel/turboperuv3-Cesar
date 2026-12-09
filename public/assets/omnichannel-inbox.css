@@ -8813,3 +8813,466 @@ html.dark #omnichannel-inbox-root .inchat-ticket-widget {
   gap: 4px;
   font-variant-numeric: tabular-nums;
 }
+
+/* ============================================================================
+   APPLE DESIGN — MODAL MENSAJE AVANZADO (#octuvia-rich-modal)
+   ============================================================================ */
+.apple-modal-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 10040;
+  background: rgba(15, 23, 42, 0.52);
+  backdrop-filter: blur(10px) saturate(150%);
+  -webkit-backdrop-filter: blur(10px) saturate(150%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  animation: fluidModalIn 160ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.apple-modal-card {
+  width: 100%;
+  max-width: 540px;
+  max-height: 90dvh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border-radius: 22px;
+  background: #ffffff;
+  color: #171717;
+  border: 1px solid #ebebeb;
+  box-shadow: 0 28px 70px rgba(15, 23, 42, 0.24), 0 4px 14px rgba(15, 23, 42, 0.08);
+  font-family: Inter, -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif;
+}
+
+html.dark .apple-modal-card {
+  background: #141519;
+  color: #f7f8f8;
+  border-color: #262932;
+  box-shadow: 0 32px 80px rgba(0, 0, 0, 0.65);
+}
+
+.apple-modal-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 18px 20px 14px;
+}
+
+.apple-modal-head-left {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.apple-modal-ico {
+  width: 38px;
+  height: 38px;
+  border-radius: 12px;
+  background: rgba(var(--brand-primary-rgb, 37, 99, 235), 0.12);
+  color: var(--brand-primary, #2563eb);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.15rem;
+  flex-shrink: 0;
+}
+
+.apple-modal-title {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+.apple-modal-sub {
+  margin: 2px 0 0;
+  font-size: 0.76rem;
+  color: #737373;
+}
+
+html.dark .apple-modal-sub {
+  color: #8a8f98;
+}
+
+.apple-modal-close {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  border: none;
+  background: #f5f5f5;
+  color: #4d4d4d;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.1rem;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background-color 120ms ease, transform 100ms ease-out;
+}
+
+html.dark .apple-modal-close {
+  background: #23252a;
+  color: #d0d6e0;
+}
+
+.apple-modal-close:hover {
+  background: #e5e5e5;
+}
+
+html.dark .apple-modal-close:hover {
+  background: #2e3138;
+}
+
+.apple-modal-close:active {
+  transform: scale(0.92);
+}
+
+.apple-segmented-rail {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  gap: 4px;
+  margin: 0 20px 14px;
+  padding: 4px;
+  border-radius: 13px;
+  background: #f3f4f6;
+  border: 1px solid #e5e7eb;
+}
+
+html.dark .apple-segmented-rail {
+  background: #0f1013;
+  border-color: #23252a;
+}
+
+.apple-seg-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  padding: 8px 6px;
+  border-radius: 9px;
+  border: none;
+  background: transparent;
+  color: #525252;
+  font-size: 0.77rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 140ms ease;
+}
+
+html.dark .apple-seg-btn {
+  color: #8a8f98;
+}
+
+.apple-seg-btn.is-active {
+  background: #ffffff;
+  color: var(--brand-primary, #171717);
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.08);
+}
+
+html.dark .apple-seg-btn.is-active {
+  background: #23252a;
+  color: #ffffff;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.32);
+}
+
+.apple-modal-body {
+  padding: 2px 20px 16px;
+  overflow-y: auto;
+  flex: 1;
+}
+
+.apple-form-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 13px;
+}
+
+.apple-grid-2 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.apple-field {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.apple-label {
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: #404040;
+  letter-spacing: -0.005em;
+}
+
+html.dark .apple-label {
+  color: #d0d6e0;
+}
+
+.apple-label-hint {
+  font-weight: 400;
+  color: #737373;
+}
+
+.apple-input {
+  width: 100%;
+  box-sizing: border-box;
+  height: 40px;
+  padding: 0 12px;
+  border-radius: 11px;
+  border: 1px solid #e2e8f0;
+  background: #f8fafc;
+  color: #0f172a;
+  font-size: 0.85rem;
+  font-family: inherit;
+  outline: none;
+  transition: border-color 140ms ease, background-color 140ms ease, box-shadow 140ms ease;
+}
+
+html.dark .apple-input {
+  border-color: #2a2d36;
+  background: #0f1013;
+  color: #f7f8f8;
+}
+
+.apple-input:focus {
+  background: #ffffff;
+  border-color: var(--brand-primary, #2563eb);
+  box-shadow: 0 0 0 3px rgba(var(--brand-primary-rgb, 37, 99, 235), 0.14);
+}
+
+html.dark .apple-input:focus {
+  background: #141519;
+}
+
+.apple-textarea {
+  height: auto;
+  min-height: 76px;
+  padding: 10px 12px;
+  line-height: 1.45;
+  resize: vertical;
+}
+
+.apple-modal-error {
+  margin-top: 8px;
+  font-size: 0.78rem;
+  color: #ef4444;
+  min-height: 0;
+}
+
+.apple-modal-footer {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 14px 20px;
+  border-top: 1px solid #ebebeb;
+  background: #fafafa;
+}
+
+html.dark .apple-modal-footer {
+  border-top-color: #23252a;
+  background: #0f1013;
+}
+
+.apple-btn-ghost {
+  height: 38px;
+  padding: 0 16px;
+  border-radius: 999px;
+  border: 1px solid #e2e8f0;
+  background: #ffffff;
+  color: #404040;
+  font-size: 0.82rem;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+  transition: background-color 120ms ease, transform 100ms ease-out;
+}
+
+html.dark .apple-btn-ghost {
+  border-color: #2a2d36;
+  background: #1c1e24;
+  color: #d0d6e0;
+}
+
+.apple-btn-ghost:active,
+.apple-btn-primary:active {
+  transform: scale(0.97);
+}
+
+.apple-btn-primary {
+  height: 38px;
+  padding: 0 18px;
+  border-radius: 999px;
+  border: none;
+  background: var(--brand-primary, #2563eb);
+  color: #ffffff;
+  font-size: 0.82rem;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+  box-shadow: 0 4px 14px rgba(var(--brand-primary-rgb, 37, 99, 235), 0.28);
+  transition: filter 130ms ease, transform 100ms ease-out;
+}
+
+.apple-btn-primary:hover {
+  filter: brightness(1.06);
+}
+
+/* ============================================================================
+   APPLE MAPS — CARD MODERNO DE UBICACIÓN EN EL CHAT (CLARO Y OSCURO)
+   ============================================================================ */
+#omnichannel-inbox-root .ios-location-card {
+  width: min(296px, 80vw);
+  border-radius: 20px;
+  overflow: hidden;
+  background: var(--ui-panel);
+  border: 1px solid var(--ui-border);
+  box-shadow: 0 10px 28px rgba(15, 23, 42, 0.1);
+  color: var(--ui-text-1);
+}
+
+html.dark #omnichannel-inbox-root .ios-location-card {
+  background: #181a20;
+  border-color: #272a33;
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.5);
+}
+
+#omnichannel-inbox-root .ios-loc-map-wrap {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 146px;
+  overflow: hidden;
+  background: linear-gradient(135deg, #dbeafe 0%, #e0e7ff 50%, #f1f5f9 100%);
+  text-decoration: none;
+}
+
+html.dark #omnichannel-inbox-root .ios-loc-map-wrap {
+  background: linear-gradient(135deg, #172033 0%, #1e2436 100%);
+}
+
+#omnichannel-inbox-root .ios-loc-iframe {
+  width: 100%;
+  height: 100%;
+  border: 0;
+  pointer-events: none;
+  display: block;
+}
+
+#omnichannel-inbox-root .ios-loc-glass-badge {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.82);
+  backdrop-filter: blur(12px) saturate(180%);
+  -webkit-backdrop-filter: blur(12px) saturate(180%);
+  color: #0f172a;
+  font-size: 0.7rem;
+  font-weight: 700;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.12);
+}
+
+#omnichannel-inbox-root .ios-loc-glass-badge i {
+  color: #ef4444;
+}
+
+#omnichannel-inbox-root .ios-loc-body {
+  padding: 11px 13px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+#omnichannel-inbox-root .ios-loc-title {
+  font-size: 0.88rem;
+  font-weight: 700;
+  letter-spacing: -0.015em;
+  color: var(--ui-text-1);
+}
+
+#omnichannel-inbox-root .ios-loc-addr {
+  font-size: 0.74rem;
+  color: var(--ui-text-2);
+  line-height: 1.35;
+}
+
+#omnichannel-inbox-root .ios-loc-coords {
+  font-size: 0.71rem;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-variant-numeric: tabular-nums;
+  color: var(--ui-text-3);
+}
+
+#omnichannel-inbox-root .ios-loc-actions {
+  display: flex;
+  gap: 6px;
+  margin-top: 6px;
+}
+
+#omnichannel-inbox-root .ios-loc-btn {
+  flex: 1;
+  height: 32px;
+  border-radius: 10px;
+  border: 1px solid var(--ui-border);
+  background: var(--ui-panel-alt);
+  color: var(--ui-text-1);
+  font-size: 0.74rem;
+  font-weight: 600;
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  cursor: pointer;
+  transition: transform 100ms ease-out, background-color 120ms ease;
+}
+
+#omnichannel-inbox-root .ios-loc-btn.is-primary {
+  background: var(--ui-accent);
+  color: #ffffff;
+  border-color: transparent;
+}
+
+#omnichannel-inbox-root .ios-loc-btn:active {
+  transform: scale(0.96);
+}
+
+#omnichannel-inbox-root .ios-loc-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 6px 13px;
+  border-top: 1px solid var(--ui-border);
+  background: var(--ui-panel-alt);
+  font-size: 0.67rem;
+  color: var(--ui-text-3);
+}
+
+#omnichannel-inbox-root .ios-loc-time {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 600px) {
+  .apple-grid-2 {
+    grid-template-columns: 1fr;
+  }
+}
