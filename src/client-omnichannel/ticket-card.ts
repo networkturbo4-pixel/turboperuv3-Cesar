@@ -13,20 +13,50 @@ export interface TicketCardData {
 
 const STATUS_META: Record<
   string,
-  { label: string; color: string; bg: string; step: number }
+  { label: string; color: string; glow: string; bg: string; step: number }
 > = {
-  open: { label: 'ABIERTO', color: '#3b82f6', bg: 'rgba(59,130,246,0.18)', step: 1 },
-  in_progress: { label: 'EN PROCESO', color: '#f59e0b', bg: 'rgba(245,158,11,0.18)', step: 2 },
-  on_the_way: { label: 'TÉCNICO EN CAMINO', color: '#8b5cf6', bg: 'rgba(139,92,246,0.18)', step: 2 },
-  resolved: { label: 'RESUELTO', color: '#10b981', bg: 'rgba(16,185,129,0.18)', step: 3 },
-  closed: { label: 'CERRADO', color: '#64748b', bg: 'rgba(100,116,139,0.18)', step: 3 },
+  open: {
+    label: 'ABIERTO',
+    color: '#3b82f6',
+    glow: 'rgba(59, 130, 246, 0.38)',
+    bg: 'rgba(59, 130, 246, 0.16)',
+    step: 1,
+  },
+  in_progress: {
+    label: 'EN PROCESO',
+    color: '#f59e0b',
+    glow: 'rgba(245, 158, 11, 0.36)',
+    bg: 'rgba(245, 158, 11, 0.16)',
+    step: 2,
+  },
+  on_the_way: {
+    label: 'TÉCNICO EN CAMINO',
+    color: '#8b5cf6',
+    glow: 'rgba(139, 92, 246, 0.38)',
+    bg: 'rgba(139, 92, 246, 0.16)',
+    step: 2,
+  },
+  resolved: {
+    label: 'RESUELTO',
+    color: '#10b981',
+    glow: 'rgba(16, 185, 129, 0.36)',
+    bg: 'rgba(16, 185, 129, 0.16)',
+    step: 3,
+  },
+  closed: {
+    label: 'CERRADO',
+    color: '#64748b',
+    glow: 'rgba(100, 116, 139, 0.3)',
+    bg: 'rgba(100, 116, 139, 0.16)',
+    step: 3,
+  },
 };
 
-const PRIORITY_LABELS: Record<string, { label: string; color: string }> = {
-  low: { label: 'Baja', color: '#64748b' },
-  normal: { label: 'Normal', color: '#2563eb' },
-  high: { label: 'Alta', color: '#f59e0b' },
-  urgent: { label: 'Urgente', color: '#ef4444' },
+const PRIORITY_LABELS: Record<string, { label: string; color: string; bg: string }> = {
+  low: { label: 'Baja', color: '#64748b', bg: 'rgba(100,116,139,0.12)' },
+  normal: { label: 'Normal', color: '#2563eb', bg: 'rgba(37,99,235,0.12)' },
+  high: { label: 'Alta', color: '#d97706', bg: 'rgba(245,158,11,0.14)' },
+  urgent: { label: 'Urgente', color: '#dc2626', bg: 'rgba(239,68,68,0.14)' },
 };
 
 function drawRoundedRect(
@@ -71,7 +101,7 @@ function wrapText(
   }
   if (line) {
     let finalLine = line;
-    if (lines.length === maxLines - 1 && words.length > 0) {
+    if (lines.length === maxLines - 1) {
       while (ctx.measureText(finalLine + '…').width > maxWidth && finalLine.length > 4) {
         finalLine = finalLine.slice(0, -1);
       }
@@ -82,15 +112,15 @@ function wrapText(
 }
 
 /**
- * Genera una imagen profesional estilo Apple Wallet / Boarding Pass Ticket (840x480 JPEG)
- * lista para enviar al cliente por WhatsApp, Messenger o Instagram.
+ * Genera una imagen vertical tamaño Reels 9:16 (720×1280 JPEG) estilo Apple Wallet / iOS Live Pass
+ * optimizada para verse a pantalla completa en WhatsApp desde el celular.
  */
 export function renderTicketCardDataUrl(
   ticket: TicketCardData,
   brandName = 'Soporte Técnico'
 ): string {
-  const W = 840;
-  const H = 480;
+  const W = 720;
+  const H = 1280;
   const canvas = document.createElement('canvas');
   canvas.width = W;
   canvas.height = H;
@@ -110,179 +140,247 @@ export function renderTicketCardDataUrl(
     minute: '2-digit',
   });
 
-  // Fondo exterior sutil
-  ctx.fillStyle = '#f1f5f9';
+  // 1. Fondo Reels oscuro moderno con halo ambiental del color del estado
+  const bgGrad = ctx.createLinearGradient(0, 0, W, H);
+  bgGrad.addColorStop(0, '#07090f');
+  bgGrad.addColorStop(0.5, '#0f1320');
+  bgGrad.addColorStop(1, '#090b12');
+  ctx.fillStyle = bgGrad;
   ctx.fillRect(0, 0, W, H);
 
-  // Tarjeta principal con sombra suave
-  const cardX = 28;
-  const cardY = 24;
-  const cardW = W - 56;
-  const cardH = H - 48;
+  // Halo radial superior sutil
+  const radialTop = ctx.createRadialGradient(W * 0.5, 140, 20, W * 0.5, 140, 420);
+  radialTop.addColorStop(0, st.glow);
+  radialTop.addColorStop(1, 'rgba(0,0,0,0)');
+  ctx.fillStyle = radialTop;
+  ctx.fillRect(0, 0, W, 620);
+
+  // Marca superior centrada
+  ctx.textAlign = 'center';
+  ctx.fillStyle = 'rgba(255,255,255,0.62)';
+  ctx.font = '700 16px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
+  ctx.fillText(brandName.toUpperCase(), W / 2, 74);
+
+  ctx.fillStyle = '#ffffff';
+  ctx.font = '700 28px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
+  ctx.fillText('Actualización de Ticket', W / 2, 114);
+  ctx.textAlign = 'left';
+
+  // 2. Tarjeta Pass central vertical (estilo Apple Wallet)
+  const cardX = 44;
+  const cardY = 152;
+  const cardW = W - 88;
+  const cardH = H - 252;
 
   ctx.save();
-  ctx.shadowColor = 'rgba(15, 23, 42, 0.14)';
-  ctx.shadowBlur = 24;
-  ctx.shadowOffsetY = 8;
-  drawRoundedRect(ctx, cardX, cardY, cardW, cardH, 26);
+  ctx.shadowColor = 'rgba(0, 0, 0, 0.55)';
+  ctx.shadowBlur = 44;
+  ctx.shadowOffsetY = 18;
+  drawRoundedRect(ctx, cardX, cardY, cardW, cardH, 36);
   ctx.fillStyle = '#ffffff';
   ctx.fill();
   ctx.restore();
 
   // Clip interno de la tarjeta
   ctx.save();
-  drawRoundedRect(ctx, cardX, cardY, cardW, cardH, 26);
+  drawRoundedRect(ctx, cardX, cardY, cardW, cardH, 36);
   ctx.clip();
 
-  // Cabecera oscura estilo Linear / Apple Wallet
-  const headerH = 154;
-  const headerGrad = ctx.createLinearGradient(cardX, cardY, cardX + cardW, cardY + headerH);
-  headerGrad.addColorStop(0, '#0f172a');
-  headerGrad.addColorStop(1, '#1e293b');
-  ctx.fillStyle = headerGrad;
-  ctx.fillRect(cardX, cardY, cardW, headerH);
+  // Cabecera oscura de la tarjeta Pass
+  const headH = 310;
+  const headGrad = ctx.createLinearGradient(cardX, cardY, cardX + cardW, cardY + headH);
+  headGrad.addColorStop(0, '#0f172a');
+  headGrad.addColorStop(1, '#182235');
+  ctx.fillStyle = headGrad;
+  ctx.fillRect(cardX, cardY, cardW, headH);
 
-  // Barra de acento de estado arriba
+  // Línea superior de acento
   ctx.fillStyle = st.color;
-  ctx.fillRect(cardX, cardY, cardW, 6);
+  ctx.fillRect(cardX, cardY, cardW, 8);
 
-  // Nombre comercial + subtítulo
-  ctx.fillStyle = 'rgba(255,255,255,0.68)';
-  ctx.font = '600 13px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
-  ctx.fillText(brandName.toUpperCase(), cardX + 32, cardY + 42);
-
-  // Código del ticket grande
-  ctx.fillStyle = '#ffffff';
-  ctx.font = '700 32px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
-  ctx.fillText(`#${code}`, cardX + 32, cardY + 84);
-
-  // Pill de estado a la derecha
-  ctx.font = '700 13px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
-  const pillTextW = ctx.measureText(st.label).width;
-  const pillW = pillTextW + 34;
-  const pillH = 34;
-  const pillX = cardX + cardW - pillW - 30;
-  const pillY = cardY + 34;
-  drawRoundedRect(ctx, pillX, pillY, pillW, pillH, 17);
+  // Pill de estado centrado
+  ctx.font = '700 15px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
+  const stW = ctx.measureText(st.label).width + 44;
+  const stX = W / 2 - stW / 2;
+  const stY = cardY + 42;
+  drawRoundedRect(ctx, stX, stY, stW, 40, 20);
   ctx.fillStyle = st.bg;
   ctx.fill();
   ctx.strokeStyle = st.color;
-  ctx.lineWidth = 1.5;
+  ctx.lineWidth = 1.8;
   ctx.stroke();
 
   ctx.beginPath();
-  ctx.arc(pillX + 14, pillY + pillH / 2, 4, 0, Math.PI * 2);
+  ctx.arc(stX + 18, stY + 20, 5, 0, Math.PI * 2);
   ctx.fillStyle = st.color;
   ctx.fill();
 
   ctx.fillStyle = '#ffffff';
-  ctx.fillText(st.label, pillX + 24, pillY + 21);
+  ctx.fillText(st.label, stX + 30, stY + 25);
 
-  // Progreso visual de 3 pasos dentro de la cabecera
+  // Código gigante centrado
+  ctx.textAlign = 'center';
+  ctx.fillStyle = '#ffffff';
+  ctx.font = '800 54px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
+  ctx.fillText(`#${code}`, W / 2, cardY + 154);
+
+  ctx.fillStyle = 'rgba(255,255,255,0.58)';
+  ctx.font = '500 16px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
+  ctx.fillText(dateStr, W / 2, cardY + 188);
+
+  // Progreso de 3 pasos dentro de la cabecera
   const steps = ['Recibido', 'En atención', 'Resuelto'];
-  const barY = cardY + 118;
-  const startX = cardX + 42;
-  const endX = cardX + cardW - 42;
-  const stepGap = (endX - startX) / 2;
+  const barY = cardY + 244;
+  const sX = cardX + 64;
+  const eX = cardX + cardW - 64;
+  const gap = (eX - sX) / 2;
 
-  // Línea base
-  ctx.strokeStyle = 'rgba(255,255,255,0.18)';
-  ctx.lineWidth = 3;
+  ctx.strokeStyle = 'rgba(255,255,255,0.16)';
+  ctx.lineWidth = 4;
   ctx.beginPath();
-  ctx.moveTo(startX, barY);
-  ctx.lineTo(endX, barY);
+  ctx.moveTo(sX, barY);
+  ctx.lineTo(eX, barY);
   ctx.stroke();
 
-  // Línea activa
-  const activeEndX = startX + stepGap * Math.min(2, Math.max(0, st.step - 1));
+  const activeEnd = sX + gap * Math.min(2, Math.max(0, st.step - 1));
   ctx.strokeStyle = st.color;
-  ctx.lineWidth = 3.5;
+  ctx.lineWidth = 4.5;
   ctx.beginPath();
-  ctx.moveTo(startX, barY);
-  ctx.lineTo(activeEndX, barY);
+  ctx.moveTo(sX, barY);
+  ctx.lineTo(activeEnd, barY);
   ctx.stroke();
 
   steps.forEach((lbl, idx) => {
-    const cx = startX + stepGap * idx;
-    const reached = idx + 1 <= st.step;
+    const cx = sX + gap * idx;
+    const ok = idx + 1 <= st.step;
     ctx.beginPath();
-    ctx.arc(cx, barY, reached ? 7 : 5, 0, Math.PI * 2);
-    ctx.fillStyle = reached ? st.color : '#475569';
+    ctx.arc(cx, barY, ok ? 10 : 7, 0, Math.PI * 2);
+    ctx.fillStyle = ok ? st.color : '#334155';
     ctx.fill();
-    if (reached) {
+    if (ok) {
       ctx.strokeStyle = '#ffffff';
-      ctx.lineWidth = 2;
+      ctx.lineWidth = 2.5;
       ctx.stroke();
     }
-    ctx.fillStyle = reached ? '#ffffff' : 'rgba(255,255,255,0.5)';
-    ctx.font = '600 12px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
+    ctx.fillStyle = ok ? '#ffffff' : 'rgba(255,255,255,0.48)';
+    ctx.font = '600 14px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
     ctx.textAlign = idx === 0 ? 'left' : idx === 2 ? 'right' : 'center';
-    ctx.fillText(lbl, cx, barY + 22);
+    ctx.fillText(lbl, cx, barY + 30);
   });
   ctx.textAlign = 'left';
 
-  // Línea punteada perforada estilo ticket
-  const perfY = cardY + headerH + 2;
-  ctx.setLineDash([7, 6]);
+  // Línea perforada estilo ticket
+  const perfY = cardY + headH + 2;
+  ctx.setLineDash([10, 8]);
   ctx.strokeStyle = '#e2e8f0';
-  ctx.lineWidth = 2;
+  ctx.lineWidth = 2.5;
   ctx.beginPath();
-  ctx.moveTo(cardX + 18, perfY);
-  ctx.lineTo(cardX + cardW - 18, perfY);
+  ctx.moveTo(cardX + 26, perfY);
+  ctx.lineTo(cardX + cardW - 26, perfY);
   ctx.stroke();
   ctx.setLineDash([]);
 
-  // Cuerpo de información
-  const bodyY = perfY + 34;
+  // Cuerpo estructurado con mini-tarjetas modernas
+  const padX = cardX + 34;
+  const innerW = cardW - 68;
+  let curY = perfY + 42;
 
-  // Asunto
+  // Bloque Asunto
   ctx.fillStyle = '#64748b';
-  ctx.font = '600 11px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
-  ctx.fillText('ASUNTO / SOLICITUD', cardX + 32, bodyY);
+  ctx.font = '700 13px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
+  ctx.fillText('ASUNTO / SOLICITUD', padX, curY);
+  curY += 32;
 
   ctx.fillStyle = '#0f172a';
-  ctx.font = '700 22px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
-  const subjLines = wrapText(ctx, ticket.subject || 'Atención de soporte', cardW - 64, 2);
-  subjLines.forEach((ln, i) => {
-    ctx.fillText(ln, cardX + 32, bodyY + 28 + i * 28);
+  ctx.font = '700 28px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
+  const subjLines = wrapText(ctx, ticket.subject || 'Soporte Técnico', innerW, 2);
+  subjLines.forEach((ln) => {
+    ctx.fillText(ln, padX, curY);
+    curY += 36;
   });
 
-  // Grid de metadatos (Cliente, Categoría, Prioridad, Técnico)
-  const metaY = bodyY + 96;
-  const col1 = cardX + 32;
-  const col2 = cardX + 290;
-  const col3 = cardX + 540;
+  if (ticket.description) {
+    curY += 4;
+    ctx.fillStyle = '#475569';
+    ctx.font = '400 17px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
+    const descLines = wrapText(ctx, ticket.description, innerW, 3);
+    descLines.forEach((ln) => {
+      ctx.fillText(ln, padX, curY);
+      curY += 24;
+    });
+  }
 
-  const drawField = (x: number, y: number, label: string, val: string, valColor = '#0f172a') => {
+  curY += 20;
+
+  // Helper para cajita moderna de metadato
+  const drawInfoBox = (
+    x: number,
+    y: number,
+    w: number,
+    h: number,
+    label: string,
+    value: string,
+    valColor = '#0f172a'
+  ) => {
+    drawRoundedRect(ctx, x, y, w, h, 18);
+    ctx.fillStyle = '#f8fafc';
+    ctx.fill();
+    ctx.strokeStyle = '#e2e8f0';
+    ctx.lineWidth = 1.2;
+    ctx.stroke();
+
     ctx.fillStyle = '#64748b';
-    ctx.font = '600 11px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
-    ctx.fillText(label.toUpperCase(), x, y);
+    ctx.font = '700 12px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
+    ctx.fillText(label.toUpperCase(), x + 18, y + 28);
+
     ctx.fillStyle = valColor;
-    ctx.font = '600 15px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
-    ctx.fillText(String(val || '—').slice(0, 26), x, y + 22);
+    ctx.font = '700 19px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
+    ctx.fillText(String(value || '—').slice(0, 26), x + 18, y + 58);
   };
 
-  drawField(col1, metaY, 'Cliente', ticket.customerName || 'Cliente');
-  drawField(col2, metaY, 'Categoría', ticket.category || 'Soporte Técnico');
-  drawField(col3, metaY, 'Prioridad', pr.label, pr.color);
+  const halfW = (innerW - 14) / 2;
+  drawInfoBox(padX, curY, innerW, 80, 'Cliente', ticket.customerName || 'Cliente');
+  curY += 94;
 
-  const metaY2 = metaY + 58;
-  drawField(col1, metaY2, 'Técnico asignado', ticket.assignedTechnician || 'Por asignar');
-  drawField(col2, metaY2, 'Actualizado', dateStr);
+  drawInfoBox(padX, curY, halfW, 80, 'Categoría', ticket.category || 'Soporte');
+  drawInfoBox(padX + halfW + 14, curY, halfW, 80, 'Prioridad', pr.label, pr.color);
+  curY += 94;
 
-  // Pie sutil
-  ctx.fillStyle = '#94a3b8';
-  ctx.font = '500 12px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
-  ctx.fillText('Responde a este chat si necesitas agregar información adicional.', cardX + 32, cardY + cardH - 22);
+  drawInfoBox(
+    padX,
+    curY,
+    innerW,
+    80,
+    'Técnico asignado',
+    ticket.assignedTechnician || 'Por asignar'
+  );
+
+  // Pie interior de verificación
+  const footY = cardY + cardH - 54;
+  drawRoundedRect(ctx, padX, footY - 12, innerW, 44, 14);
+  ctx.fillStyle = '#f1f5f9';
+  ctx.fill();
+  ctx.textAlign = 'center';
+  ctx.fillStyle = '#475569';
+  ctx.font = '600 14px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
+  ctx.fillText('Responde a este chat si necesitas ayuda adicional', W / 2, footY + 15);
+  ctx.textAlign = 'left';
 
   ctx.restore();
 
-  // Muescas circulares laterales del ticket
-  ctx.fillStyle = '#f1f5f9';
+  // Muescas circulares laterales del ticket perforado
+  ctx.fillStyle = '#0d111c';
   ctx.beginPath();
-  ctx.arc(cardX, perfY, 13, 0, Math.PI * 2);
-  ctx.arc(cardX + cardW, perfY, 13, 0, Math.PI * 2);
+  ctx.arc(cardX, perfY, 18, 0, Math.PI * 2);
+  ctx.arc(cardX + cardW, perfY, 18, 0, Math.PI * 2);
   ctx.fill();
+
+  // Pie exterior Reels
+  ctx.textAlign = 'center';
+  ctx.fillStyle = 'rgba(255,255,255,0.45)';
+  ctx.font = '500 14px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
+  ctx.fillText(`Ticket verificado · ${brandName}`, W / 2, H - 44);
+  ctx.textAlign = 'left';
 
   return canvas.toDataURL('image/jpeg', 0.88);
 }

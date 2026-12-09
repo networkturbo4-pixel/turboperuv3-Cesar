@@ -425,26 +425,45 @@ export function bindCrmRightPanelEvents(cb: CrmPanelBindCallbacks): void {
     }
   });
 
-  // Helper para enviar la Tarjeta Visual del Ticket (Apple Wallet style) al chat del cliente
+  // Helper para enviar la Tarjeta Visual del Ticket (formato Reels 9:16) + metadata de widget editable
+  let ticketSendInFlight = false;
   const sendTicketCardToClient = async (ticket: TicketCardData) => {
-    const brandName =
-      String((window as any).__turboSystemSettings?.commercial_name || 'Soporte Técnico');
-    const dataUrl = renderTicketCardDataUrl(ticket, brandName);
-    if (!dataUrl) return;
-    const code = ticket.code || `TKT-${String(ticket.id).padStart(4, '0')}`;
-    const stLabel = getTicketStatusLabel(ticket.status);
-    const caption = `🎫 Ticket #${code} — Estado: ${stLabel}${ticket.assignedTechnician ? ` · Técnico: ${ticket.assignedTechnician}` : ''}`;
-    await apiFetch(`/api/inbox/conversations/${conv.id}/messages`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        body: caption,
-        media_type: 'image',
-        media_url: dataUrl,
-        media_filename: `${code.toLowerCase()}.jpg`,
-        media_mimetype: 'image/jpeg',
-      }),
-    });
+    if (ticketSendInFlight) return;
+    ticketSendInFlight = true;
+    try {
+      const brandName =
+        String((window as any).__turboSystemSettings?.commercial_name || 'Soporte Técnico');
+      const dataUrl = renderTicketCardDataUrl(ticket, brandName);
+      if (!dataUrl) return;
+      const code = ticket.code || `TKT-${String(ticket.id).padStart(4, '0')}`;
+      const stLabel = getTicketStatusLabel(ticket.status);
+      const caption = `🎫 Ticket #${code} — Estado: ${stLabel}${ticket.assignedTechnician ? ` · Técnico: ${ticket.assignedTechnician}` : ''}`;
+      await apiFetch(`/api/inbox/conversations/${conv.id}/messages`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          body: caption,
+          media_type: 'image',
+          media_url: dataUrl,
+          media_filename: `${code.toLowerCase()}.jpg`,
+          media_mimetype: 'image/jpeg',
+          metadata: {
+            widget_type: 'ticket',
+            ticket_id: String(ticket.id),
+            ticket_code: code,
+            ticket_subject: String(ticket.subject || ''),
+            ticket_category: String(ticket.category || 'Soporte Técnico'),
+            ticket_priority: String(ticket.priority || 'normal'),
+            ticket_status: String(ticket.status || 'open'),
+            ticket_technician: String(ticket.assignedTechnician || ''),
+            ticket_customer: String(ticket.customerName || conv.contact_name || ''),
+            ticket_description: String(ticket.description || ''),
+          },
+        }),
+      });
+    } finally {
+      ticketSendInFlight = false;
+    }
   };
 
   // Toggle formulario "+ Nuevo Ticket" + Buscador moderno de técnicos/usuarios del sistema

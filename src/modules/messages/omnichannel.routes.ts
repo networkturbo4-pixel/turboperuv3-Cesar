@@ -1288,36 +1288,70 @@ export const omnichannelRoutes: FastifyPluginAsync = async (fastify) => {
         ...(Array.isArray(contacts) && contacts.length > 0 ? { contacts } : {}),
       };
 
-      const insertedMsg = await db.query(
-        `INSERT INTO omnichannel_messages
-         (conversation_id, sender_type, sender_name, body, delivery_via, time_label, media_type, media_url, media_filename, media_mimetype, delivery_status, reply_to_id, reply_to_sender, reply_to_body, reply_to_media_url, reply_to_media_type, wa_message_id, octuvia_message_id, message_type, interactive_json, metadata_json, error_detail, queued_at)
-         VALUES ($1, 'agent', $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19::jsonb, $20::jsonb, $21, $22::timestamptz)
-         RETURNING *`,
-        [
-          convId,
-          agentName,
-          finalBody,
-          deliveryVia,
-          timeLabel,
-          media_type || "none",
-          persistedMediaUrl,
-          persistedMediaFilename,
-          persistedMediaMimetype,
-          initialDeliveryStatus,
-          reply_to_id ? Number(reply_to_id) : null,
-          reply_to_sender || "",
-          reply_to_body || "",
-          finalReplyMediaUrl,
-          finalReplyMediaType,
-          waMsgId,
-          octuviaMsgId,
-          finalMsgType,
-          interactive ? JSON.stringify(interactive) : null,
-          JSON.stringify(metaObj),
-          errorDetail,
-          initialDeliveryStatus === "queued" ? new Date().toISOString() : null,
-        ]
-      );
+      // Evitar duplicado si el webhook message.sent llegó milisegundos antes que este INSERT
+      let insertedMsg: { rows: any[] };
+      const dupOct = octuviaMsgId
+        ? await db.query(
+            `SELECT id FROM omnichannel_messages WHERE octuvia_message_id = $1 LIMIT 1`,
+            [octuviaMsgId]
+          )
+        : { rows: [] as any[], rowCount: 0 };
+
+      if (dupOct.rows[0]) {
+        insertedMsg = await db.query(
+          `UPDATE omnichannel_messages
+           SET body = $1,
+               media_type = $2,
+               media_url = COALESCE(NULLIF($3, ''), media_url),
+               media_filename = COALESCE(NULLIF($4, ''), media_filename),
+               media_mimetype = COALESCE(NULLIF($5, ''), media_mimetype),
+               metadata_json = $6::jsonb,
+               delivery_status = $7
+           WHERE id = $8
+           RETURNING *`,
+          [
+            finalBody,
+            media_type || "none",
+            persistedMediaUrl,
+            persistedMediaFilename,
+            persistedMediaMimetype,
+            JSON.stringify(metaObj),
+            initialDeliveryStatus,
+            dupOct.rows[0].id,
+          ]
+        );
+      } else {
+        insertedMsg = await db.query(
+          `INSERT INTO omnichannel_messages
+           (conversation_id, sender_type, sender_name, body, delivery_via, time_label, media_type, media_url, media_filename, media_mimetype, delivery_status, reply_to_id, reply_to_sender, reply_to_body, reply_to_media_url, reply_to_media_type, wa_message_id, octuvia_message_id, message_type, interactive_json, metadata_json, error_detail, queued_at)
+           VALUES ($1, 'agent', $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19::jsonb, $20::jsonb, $21, $22::timestamptz)
+           RETURNING *`,
+          [
+            convId,
+            agentName,
+            finalBody,
+            deliveryVia,
+            timeLabel,
+            media_type || "none",
+            persistedMediaUrl,
+            persistedMediaFilename,
+            persistedMediaMimetype,
+            initialDeliveryStatus,
+            reply_to_id ? Number(reply_to_id) : null,
+            reply_to_sender || "",
+            reply_to_body || "",
+            finalReplyMediaUrl,
+            finalReplyMediaType,
+            waMsgId,
+            octuviaMsgId,
+            finalMsgType,
+            interactive ? JSON.stringify(interactive) : null,
+            JSON.stringify(metaObj),
+            errorDetail,
+            initialDeliveryStatus === "queued" ? new Date().toISOString() : null,
+          ]
+        );
+      }
 
       await db.query(
         `UPDATE omnichannel_conversations

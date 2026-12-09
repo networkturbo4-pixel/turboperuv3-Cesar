@@ -39,6 +39,10 @@ import {
   bindCrmRightPanelEvents,
   CrmRightTab,
 } from './crm-right-panel';
+import {
+  renderTicketCardDataUrl,
+  getTicketStatusLabel,
+} from './ticket-card';
 
 export interface PendingMediaAttachment {
   media_type: 'image' | 'video' | 'audio' | 'document' | 'sticker';
@@ -928,6 +932,111 @@ export function renderOmnichannelInboxModuleHtml(
         `;
       }
 
+      const ticketMeta =
+        m.metadata_json && (m.metadata_json as any).widget_type === 'ticket'
+          ? (m.metadata_json as any)
+          : null;
+
+      if (ticketMeta) {
+        const tId = String(ticketMeta.ticket_id || '');
+        const tCode = String(ticketMeta.ticket_code || `TKT-${tId.padStart(4, '0')}`);
+        const tStatus = String(ticketMeta.ticket_status || 'open').toLowerCase();
+        const tSubject = String(ticketMeta.ticket_subject || 'Soporte Técnico');
+        const tCategory = String(ticketMeta.ticket_category || 'Soporte Técnico');
+        const tPriority = String(ticketMeta.ticket_priority || 'normal').toLowerCase();
+        const tTech = String(ticketMeta.ticket_technician || '');
+        const tCustomer = String(ticketMeta.ticket_customer || activeConv.contact_name || '');
+        const tDesc = String(ticketMeta.ticket_description || '');
+        const stepNum = tStatus === 'resolved' || tStatus === 'closed' ? 3 : tStatus === 'in_progress' || tStatus === 'on_the_way' ? 2 : 1;
+        const statusColor =
+          tStatus === 'resolved'
+            ? '#10b981'
+            : tStatus === 'in_progress'
+            ? '#f59e0b'
+            : tStatus === 'on_the_way'
+            ? '#8b5cf6'
+            : tStatus === 'closed'
+            ? '#64748b'
+            : '#3b82f6';
+        const justSentCls = m.id === sub.lastSentMessageId ? 'is-just-sent' : '';
+
+        return `
+          <div class="chat-msg-row ${isIncoming ? 'incoming' : 'outgoing'} ${justSentCls} ${highlightClass}" data-id="${m.id}" data-sender="${escapeHtml(m.sender_name)}" data-body="${escapeHtml(m.body || tCode)}" data-media-type="image" data-media-url="${escapeHtml(m.media_url || '')}" data-is-incoming="${isIncoming}" data-is-deleted="${Boolean(m.is_deleted)}" data-is-edited="${Boolean(m.is_edited)}">
+            <div class="inchat-ticket-widget" data-ticket-id="${escapeHtml(tId)}" data-ticket-code="${escapeHtml(tCode)}" data-ticket-category="${escapeHtml(tCategory)}" data-ticket-customer="${escapeHtml(tCustomer)}" data-ticket-desc="${escapeHtml(tDesc)}" style="--tkt-accent:${statusColor};">
+              <div class="inchat-tkt-head">
+                <div style="display:flex;align-items:center;gap:7px;min-width:0;">
+                  <span class="inchat-tkt-ico"><i class="ri-ticket-2-line"></i></span>
+                  <div style="min-width:0;">
+                    <div class="inchat-tkt-code">#${escapeHtml(tCode)}</div>
+                    <div class="inchat-tkt-cat">${escapeHtml(tCategory)}</div>
+                  </div>
+                </div>
+                <span class="inchat-tkt-status-pill">${escapeHtml(getTicketStatusLabel(tStatus))}</span>
+              </div>
+
+              <div class="inchat-tkt-progress" aria-label="Progreso del ticket">
+                <span class="inchat-tkt-step ${stepNum >= 1 ? 'done' : ''}">Recibido</span>
+                <span class="inchat-tkt-line ${stepNum >= 2 ? 'done' : ''}"></span>
+                <span class="inchat-tkt-step ${stepNum >= 2 ? 'done' : ''}">En atención</span>
+                <span class="inchat-tkt-line ${stepNum >= 3 ? 'done' : ''}"></span>
+                <span class="inchat-tkt-step ${stepNum >= 3 ? 'done' : ''}">Resuelto</span>
+              </div>
+
+              <div class="inchat-tkt-body">
+                <div class="inchat-tkt-subject">${escapeHtml(tSubject)}</div>
+                <div class="inchat-tkt-meta">
+                  <span><i class="ri-user-settings-line"></i> ${escapeHtml(tTech || 'Sin técnico')}</span>
+                  <span><i class="ri-flag-line"></i> ${escapeHtml(tPriority)}</span>
+                </div>
+
+                <!-- Controles editables en vivo dentro del chat -->
+                <div class="inchat-tkt-controls">
+                  <select class="form-control js-inchat-tkt-status" title="Cambiar estado y notificar al cliente">
+                    <option value="open" ${tStatus === 'open' ? 'selected' : ''}>Abierto</option>
+                    <option value="in_progress" ${tStatus === 'in_progress' ? 'selected' : ''}>En proceso</option>
+                    <option value="on_the_way" ${tStatus === 'on_the_way' ? 'selected' : ''}>Técnico en camino</option>
+                    <option value="resolved" ${tStatus === 'resolved' ? 'selected' : ''}>Resuelto</option>
+                    <option value="closed" ${tStatus === 'closed' ? 'selected' : ''}>Cerrado</option>
+                  </select>
+                  <button type="button" class="inchat-tkt-btn js-inchat-tkt-edit-toggle" title="Editar ticket dentro del chat">
+                    <i class="ri-edit-line"></i> Editar
+                  </button>
+                  ${
+                    m.media_url
+                      ? `<button type="button" class="inchat-tkt-btn js-open-media-lightbox" data-media-type="image" data-media-url="${escapeHtml(m.media_url)}" data-media-title="Tarjeta Reels #${escapeHtml(tCode)}" title="Ver tarjeta Reels enviada al cliente">
+                           <i class="ri-smartphone-line"></i> Reels
+                         </button>`
+                      : ''
+                  }
+                </div>
+
+                <!-- Formulario inline de edición dentro de la burbuja -->
+                <div class="inchat-tkt-edit-box" style="display:none;">
+                  <input type="text" class="form-control js-inchat-edit-subject" value="${escapeHtml(tSubject)}" placeholder="Asunto del ticket" />
+                  <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;">
+                    <input type="text" class="form-control js-inchat-edit-tech" value="${escapeHtml(tTech)}" placeholder="Técnico asignado" />
+                    <select class="form-control js-inchat-edit-priority">
+                      <option value="low" ${tPriority === 'low' ? 'selected' : ''}>Baja</option>
+                      <option value="normal" ${tPriority === 'normal' ? 'selected' : ''}>Normal</option>
+                      <option value="high" ${tPriority === 'high' ? 'selected' : ''}>Alta</option>
+                      <option value="urgent" ${tPriority === 'urgent' ? 'selected' : ''}>Urgente</option>
+                    </select>
+                  </div>
+                  <button type="button" class="btn btn-primary btn-sm js-inchat-tkt-save" style="width:100%;justify-content:center;">
+                    <i class="ri-send-plane-2-line"></i> Guardar y enviar tarjeta actualizada
+                  </button>
+                </div>
+              </div>
+
+              <div class="inchat-tkt-foot">
+                <span>Ticket enviado como tarjeta Reels 9:16</span>
+                <span class="inchat-tkt-time">${m.time_label} ${!isIncoming ? renderDeliveryChecks(m.delivery_status, m.id) : ''}</span>
+              </div>
+            </div>
+          </div>
+        `;
+      }
+
       if (isImage) {
         const imageUrl = m.media_url || '';
         const caption =
@@ -1008,8 +1117,9 @@ export function renderOmnichannelInboxModuleHtml(
           ? 'Tú'
           : m.sender_name;
 
+      const justSentCls = m.id === sub.lastSentMessageId ? 'is-just-sent' : '';
       return `
-        <div class="chat-msg-row ${isIncoming ? 'incoming' : 'outgoing'} ${isChatbot ? 'is-chatbot' : ''} ${sameSenderAsPrev ? 'is-grouped' : ''} ${highlightClass}" data-id="${m.id}" data-sender="${escapeHtml(m.sender_name)}" data-body="${escapeHtml(cleanBody)}" data-media-type="${m.media_type || 'none'}" data-media-url="${m.media_url || ''}" data-is-incoming="${isIncoming}" data-is-deleted="${Boolean(m.is_deleted)}" data-is-edited="${Boolean(m.is_edited)}">
+        <div class="chat-msg-row ${isIncoming ? 'incoming' : 'outgoing'} ${isChatbot ? 'is-chatbot' : ''} ${sameSenderAsPrev ? 'is-grouped' : ''} ${justSentCls} ${highlightClass}" data-id="${m.id}" data-sender="${escapeHtml(m.sender_name)}" data-body="${escapeHtml(cleanBody)}" data-media-type="${m.media_type || 'none'}" data-media-url="${m.media_url || ''}" data-is-incoming="${isIncoming}" data-is-deleted="${Boolean(m.is_deleted)}" data-is-edited="${Boolean(m.is_edited)}">
           <div class="chat-swipe-indicator-reply">${svgIcon('cornerUpLeft', 16)}</div>
           <div class="chat-msg-bubble ${isLatest ? 'latest-target' : ''}">
             ${forwardedLabelHtml}
@@ -4760,6 +4870,125 @@ export function bindOmnichannelInboxEvents(callbacks: {
       winEsc.__turboCloseActiveChat?.();
     });
   }
+
+  // Bind de Widgets Interactivos de Ticket editables dentro del chat
+  let inChatTicketBusy = false;
+  document.querySelectorAll('.inchat-ticket-widget').forEach((widgetEl) => {
+    const w = widgetEl as HTMLElement;
+    const ticketId = Number(w.dataset.ticketId || 0);
+    const ticketCode = w.dataset.ticketCode || `TKT-${String(ticketId).padStart(4, '0')}`;
+    const ticketCategory = w.dataset.ticketCategory || 'Soporte Técnico';
+    const ticketCustomer = w.dataset.ticketCustomer || activeConvForCrm?.contact_name || '';
+    const ticketDesc = w.dataset.ticketDesc || '';
+
+    const editBox = w.querySelector('.inchat-tkt-edit-box') as HTMLElement | null;
+    w.querySelector('.js-inchat-tkt-edit-toggle')?.addEventListener('click', (ev) => {
+      ev.stopPropagation();
+      if (!editBox) return;
+      editBox.style.display = editBox.style.display === 'none' ? 'flex' : 'none';
+    });
+
+    const dispatchUpdatedTicket = async (patch: {
+      status: string;
+      subject: string;
+      assignedTechnician: string;
+      priority: string;
+    }) => {
+      if (!ticketId || !activeConvForCrm || inChatTicketBusy) return;
+      inChatTicketBusy = true;
+      try {
+        await apiFetch(`/api/bot/tickets/${ticketId}`, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(patch),
+        });
+        const brandName = String(
+          (window as any).__turboSystemSettings?.commercial_name || 'Soporte Técnico'
+        );
+        const dataUrl = renderTicketCardDataUrl(
+          {
+            id: ticketId,
+            code: ticketCode,
+            subject: patch.subject,
+            category: ticketCategory,
+            priority: patch.priority,
+            status: patch.status,
+            customerName: ticketCustomer,
+            assignedTechnician: patch.assignedTechnician,
+            description: ticketDesc,
+            updatedAt: new Date().toISOString(),
+          },
+          brandName
+        );
+        const stLabel = getTicketStatusLabel(patch.status);
+        const caption = `🎫 Ticket #${ticketCode} — Estado: ${stLabel}${patch.assignedTechnician ? ` · Técnico: ${patch.assignedTechnician}` : ''}`;
+        await apiFetch(`/api/inbox/conversations/${activeConvForCrm.id}/messages`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            body: caption,
+            media_type: 'image',
+            media_url: dataUrl,
+            media_filename: `${ticketCode.toLowerCase()}.jpg`,
+            media_mimetype: 'image/jpeg',
+            metadata: {
+              widget_type: 'ticket',
+              ticket_id: String(ticketId),
+              ticket_code: ticketCode,
+              ticket_subject: patch.subject,
+              ticket_category: ticketCategory,
+              ticket_priority: patch.priority,
+              ticket_status: patch.status,
+              ticket_technician: patch.assignedTechnician,
+              ticket_customer: ticketCustomer,
+              ticket_description: ticketDesc,
+            },
+          }),
+        });
+        showSystemToast(
+          `Ticket #${ticketCode} actualizado`,
+          `Estado: ${stLabel} — Tarjeta Reels enviada al cliente.`,
+          'success'
+        );
+        await refreshInbox();
+      } catch (err) {
+        showSystemToast('Error actualizando ticket', (err as Error).message, 'danger');
+      } finally {
+        inChatTicketBusy = false;
+      }
+    };
+
+    const statusSel = w.querySelector('.js-inchat-tkt-status') as HTMLSelectElement | null;
+    statusSel?.addEventListener('change', () => {
+      const subj =
+        (w.querySelector('.js-inchat-edit-subject') as HTMLInputElement)?.value?.trim() ||
+        w.querySelector('.inchat-tkt-subject')?.textContent?.trim() ||
+        'Soporte Técnico';
+      const tech = (w.querySelector('.js-inchat-edit-tech') as HTMLInputElement)?.value?.trim() || '';
+      const prio = (w.querySelector('.js-inchat-edit-priority') as HTMLSelectElement)?.value || 'normal';
+      void dispatchUpdatedTicket({
+        status: statusSel.value,
+        subject: subj,
+        assignedTechnician: tech,
+        priority: prio,
+      });
+    });
+
+    w.querySelector('.js-inchat-tkt-save')?.addEventListener('click', () => {
+      const subj =
+        (w.querySelector('.js-inchat-edit-subject') as HTMLInputElement)?.value?.trim() ||
+        'Soporte Técnico';
+      const tech = (w.querySelector('.js-inchat-edit-tech') as HTMLInputElement)?.value?.trim() || '';
+      const prio = (w.querySelector('.js-inchat-edit-priority') as HTMLSelectElement)?.value || 'normal';
+      const st = statusSel?.value || 'open';
+      void dispatchUpdatedTicket({
+        status: st,
+        subject: subj,
+        assignedTechnician: tech,
+        priority: prio,
+      });
+    });
+  });
 
   // Menú contextual (Click derecho) sobre cada conversación de la lista de chats
   document.querySelectorAll('.js-select-conv').forEach((convBtn) => {

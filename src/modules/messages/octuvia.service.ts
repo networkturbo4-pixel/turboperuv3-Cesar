@@ -1097,6 +1097,15 @@ export async function processOctuviaWebhookEvent(
       };
     }
 
+    // Si fue enviado por nuestra propia API (source === 'api'), evitar duplicado por condición de carrera
+    if (msg.source === "api") {
+      return {
+        duplicate: true,
+        handled: true,
+        eventType,
+      };
+    }
+
     // Mensaje enviado desde app nativa (WhatsApp Business App / Meta Business Suite / Instagram App)
     const conv = await upsertOctuviaConversation(
       tenantId,

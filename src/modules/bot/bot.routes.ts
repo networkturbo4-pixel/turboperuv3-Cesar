@@ -315,15 +315,28 @@ export const botRoutes: FastifyPluginAsync = async (fastify) => {
     try {
       const tenantId = resolveTenantId(request);
       const id = Number((request.params as any).id);
-      const { status, assignedTechnician } = (request.body as any) || {};
+      const { status, assignedTechnician, subject, category, priority, description } = (request.body as any) || {};
       const res = await db.query(
         `UPDATE bot_support_tickets SET
           status = COALESCE($1, status),
           assigned_technician = COALESCE($2, assigned_technician),
+          subject = COALESCE($3, subject),
+          category = COALESCE($4, category),
+          priority = COALESCE($5, priority),
+          description = COALESCE($6, description),
           updated_at = CURRENT_TIMESTAMP
-         WHERE id = $3 AND tenant_id = $4
+         WHERE id = $7 AND tenant_id = $8
          RETURNING *`,
-        [status ?? null, assignedTechnician ?? null, id, tenantId]
+        [
+          status ?? null,
+          assignedTechnician ?? null,
+          subject ?? null,
+          category ?? null,
+          priority ?? null,
+          description ?? null,
+          id,
+          tenantId,
+        ]
       );
       if (!res.rows[0]) return reply.status(404).send({ error: "Ticket no encontrado." });
       return reply.send({ ticket: res.rows[0] });
