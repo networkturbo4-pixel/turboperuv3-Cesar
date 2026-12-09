@@ -15,6 +15,11 @@ export function normalizeChannelHandle(channel: string, rawHandle: string): stri
     return base.endsWith("@lid") ? base : `${base}@lid`;
   }
 
+  // Preservar WhatsApp BSUID / user_id de usuarios con nombre de usuario (ej. PE.13491208655302741918) o @username
+  if (/^[A-Za-z]{2,4}\.[A-Za-z0-9_.-]+$/.test(trimmed) || trimmed.startsWith("@")) {
+    return trimmed;
+  }
+
   const withoutJid = trimmed.includes("@") ? trimmed.split("@")[0].split(":")[0] : trimmed;
   const digits = withoutJid.replace(/\D/g, "");
 

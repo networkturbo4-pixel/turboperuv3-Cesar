@@ -592,6 +592,7 @@ export async function upsertOctuviaConversation(
   const channel = mapOctuviaPlatformToChannel(octConv.platform);
   const rawContactId =
     octConv.contact?.id ||
+    octConv.contact?.whatsapp?.user_id ||
     octConv.contact?.whatsapp?.wa_id ||
     octConv.contact?.facebook?.psid ||
     octConv.contact?.instagram?.igsid ||
@@ -603,10 +604,12 @@ export async function upsertOctuviaConversation(
       ? normalizeChannelHandle("whatsapp", rawContactId)
       : String(rawContactId || octConv.id || "").trim();
 
+  const waUsername = (octConv.contact?.whatsapp as any)?.username;
   const contactName =
     String(
       octConv.contact?.name ||
         octConv.contact?.username ||
+        (waUsername ? (String(waUsername).startsWith("@") ? waUsername : `@${waUsername}`) : "") ||
         fallbackContact?.name ||
         canonicalHandle ||
         "Contacto"

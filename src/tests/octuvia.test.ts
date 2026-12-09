@@ -9,6 +9,7 @@ import {
   extractOctuviaMessageFields,
   processOctuviaWebhookEvent,
 } from "../modules/messages/octuvia.service";
+import { normalizeChannelHandle } from "../modules/messages/handle-utils";
 import { omnichannelDb as db } from "../modules/messages/omnichannel-db";
 import { buildApp } from "../server";
 
@@ -199,7 +200,9 @@ async function runOctuviaTests() {
     content: { interactive_reply: { id: "CONFIRMAR_123", title: "Confirmar" } },
   });
   assert.equal(intReplyExt.body, "Confirmar");
-  console.log("  ✅ [3/5] Extracción de todos los tipos de mensaje (WA, Messenger, Instagram) OK");
+  assert.equal(normalizeChannelHandle("whatsapp", "PE.13491208655302741918"), "PE.13491208655302741918");
+  assert.equal(normalizeChannelHandle("whatsapp", "@usuario_wa"), "@usuario_wa");
+  console.log("  ✅ [3/5] Extracción de todos los tipos de mensaje + WhatsApp BSUID/username OK");
 
   // 4. Procesamiento de eventos webhook en BD (received -> delivered -> read -> edited -> reaction -> revoked + deduplicación)
   const uniqueSuffix = Date.now().toString(36);
