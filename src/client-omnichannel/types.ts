@@ -104,6 +104,10 @@ export interface OmnichannelConversation {
   conversation_status?: 'open' | 'closed' | string;
   window_expires_at?: string | null;
   human_agent_window_expires_at?: string | null;
+  assigned_to_user_id?: string;
+  assigned_to_name?: string;
+  pinned_message_id?: number | null;
+  pinned_message_body?: string;
 }
 
 export interface OmnichannelMessage {

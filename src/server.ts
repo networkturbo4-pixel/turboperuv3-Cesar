@@ -63,6 +63,10 @@ import { queuesRoutes } from "./modules/queues/queues.routes";
 import { queueService } from "./modules/queues/queue.service";
 import { securityRoutes } from "./modules/security/security.routes";
 import { startWhatsAppSendQueueWorker } from "./modules/messages/send-queue";
+import {
+  verifySignedVpsMediaToken,
+  startVpsMediaAutoCleanupWorker,
+} from "./modules/messages/vps-media.service";
 import { ogRoutes } from "./modules/og/og.routes";
 import { resolveTenantFromRequest, injectOpenGraphHtml } from "./modules/og/og.service";
 import { initializeTenantsSystem } from "./modules/tenants/tenants.service";
@@ -589,9 +593,49 @@ export async function buildApp() {
   await fastify.register(securityRoutes, { prefix: "/api" });
 
   // Multimedia de la Bandeja Omnicanal (stickers, fotos, audios, videos, documentos) guardada en data/media.
-  // Solo accesible con sesión válida (cookie tn_session / Bearer). Soporta Range para audio y video.
+  // 1) Enlace firmado temporal (HMAC 15 min) para que Octuvia/Meta descarguen directo del VPS sin usar POST /media
   const omnichannelMediaDir = path.resolve(process.cwd(), "data", "media");
   if (!fs.existsSync(omnichannelMediaDir)) fs.mkdirSync(omnichannelMediaDir, { recursive: true });
+  fastify.get("/media/signed/:filename", async (req, reply) => {
+    const { filename } = req.params as { filename: string };
+    const q = (req.query as Record<string, string | undefined>) || {};
+    const safeName = path.basename(filename || "");
+    if (!safeName || !verifySignedVpsMediaToken(safeName, q.exp, q.sig)) {
+      return reply.status(403).send({ success: false, error: "Enlace multimedia inválido o expirado." });
+    }
+    const fullPath = path.join(omnichannelMediaDir, safeName);
+    if (!fs.existsSync(fullPath)) {
+      return reply.status(404).send({ success: false, error: "Archivo no encontrado." });
+    }
+    const ext = path.extname(safeName).toLowerCase();
+    const mimeByExt: Record<string, string> = {
+      ".jpg": "image/jpeg",
+      ".jpeg": "image/jpeg",
+      ".png": "image/png",
+      ".webp": "image/webp",
+      ".gif": "image/gif",
+      ".mp4": "video/mp4",
+      ".mov": "video/quicktime",
+      ".webm": "video/webm",
+      ".ogg": "audio/ogg",
+      ".mp3": "audio/mpeg",
+      ".m4a": "audio/mp4",
+      ".wav": "audio/wav",
+      ".pdf": "application/pdf",
+      ".docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+      ".xlsx": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+      ".txt": "text/plain",
+      ".csv": "text/csv",
+      ".zip": "application/zip",
+    };
+    const mimeType = mimeByExt[ext] || "application/octet-stream";
+    return reply
+      .header("Content-Type", mimeType)
+      .header("Cache-Control", "public, max-age=600")
+      .send(fs.createReadStream(fullPath));
+  });
+
+  // 2) Acceso autenticado interno (/media/*) para la Bandeja Omnicanal. Soporta Range para audio y video.
   await fastify.register(async (mediaScope) => {
     mediaScope.addHook("onRequest", async (req, reply) => {
       const bearer = req.headers.authorization;
@@ -715,6 +759,7 @@ async function start() {
       .catch(() => {});
     startBotEngine();
     startMailBackgroundWorkers();
+    startVpsMediaAutoCleanupWorker();
     startGt06TrackerServer();
     queueService.init().catch((qErr) => {
       console.warn("⚠️ [Queues] Aviso en inicialización de colas:", qErr?.message || qErr);

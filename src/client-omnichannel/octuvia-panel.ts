@@ -326,6 +326,134 @@ export function renderOctuviaConnectionsCardHtml(
         </div>
       </div>
     </div>
+
+    <!-- ALMACENAMIENTO VPS, COMPRESIÓN Y LIMPIEZA AUTOMÁTICA -->
+    <div class="crm-widget" id="vps-media-storage-card" style="margin-top:1.15rem;display:flex;flex-direction:column;gap:0.95rem;">
+      <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:0.75rem;flex-wrap:wrap;">
+        <div style="display:flex;align-items:center;gap:0.65rem;">
+          <span style="width:36px;height:36px;border-radius:10px;background:rgba(16,185,129,0.12);color:#10b981;border:1px solid rgba(16,185,129,0.24);display:inline-flex;align-items:center;justify-content:center;font-size:19px;">
+            <i class="ri-hard-drive-2-line"></i>
+          </span>
+          <div>
+            <h4 style="font-size:1rem;margin:0;">Almacenamiento VPS, Compresión y Limpieza</h4>
+            <span style="font-size:0.76rem;color:var(--text-muted);">
+              Guarda imágenes, videos, audios y documentos en tu VPS sin consumir la cuota de 1 GB / 5 GB de Octuvia.
+            </span>
+          </div>
+        </div>
+        <span id="vps-storage-summary-pill" class="micro-perm-pill on">
+          <span class="status-dot"></span>
+          <span>Calculando uso en VPS…</span>
+        </span>
+      </div>
+
+      <!-- Desglose en vivo por tipo -->
+      <div id="vps-storage-breakdown" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:0.55rem;">
+        <div style="padding:0.6rem 0.75rem;border-radius:0.65rem;border:1px solid var(--widget-border);background:var(--surface-subtle, rgba(148,163,184,0.06));">
+          <div style="font-size:0.72rem;color:var(--text-muted);display:flex;align-items:center;gap:0.35rem;"><i class="ri-image-line"></i> Imágenes</div>
+          <div id="vps-stat-image" style="font-size:0.92rem;font-weight:700;margin-top:0.15rem;">—</div>
+        </div>
+        <div style="padding:0.6rem 0.75rem;border-radius:0.65rem;border:1px solid var(--widget-border);background:var(--surface-subtle, rgba(148,163,184,0.06));">
+          <div style="font-size:0.72rem;color:var(--text-muted);display:flex;align-items:center;gap:0.35rem;"><i class="ri-video-line"></i> Videos</div>
+          <div id="vps-stat-video" style="font-size:0.92rem;font-weight:700;margin-top:0.15rem;">—</div>
+        </div>
+        <div style="padding:0.6rem 0.75rem;border-radius:0.65rem;border:1px solid var(--widget-border);background:var(--surface-subtle, rgba(148,163,184,0.06));">
+          <div style="font-size:0.72rem;color:var(--text-muted);display:flex;align-items:center;gap:0.35rem;"><i class="ri-mic-line"></i> Audios</div>
+          <div id="vps-stat-audio" style="font-size:0.92rem;font-weight:700;margin-top:0.15rem;">—</div>
+        </div>
+        <div style="padding:0.6rem 0.75rem;border-radius:0.65rem;border:1px solid var(--widget-border);background:var(--surface-subtle, rgba(148,163,184,0.06));">
+          <div style="font-size:0.72rem;color:var(--text-muted);display:flex;align-items:center;gap:0.35rem;"><i class="ri-file-text-line"></i> Documentos</div>
+          <div id="vps-stat-document" style="font-size:0.92rem;font-weight:700;margin-top:0.15rem;">—</div>
+        </div>
+        <div style="padding:0.6rem 0.75rem;border-radius:0.65rem;border:1px solid var(--widget-border);background:var(--surface-subtle, rgba(148,163,184,0.06));">
+          <div style="font-size:0.72rem;color:var(--text-muted);display:flex;align-items:center;gap:0.35rem;"><i class="ri-sticker-line"></i> Stickers / Otros</div>
+          <div id="vps-stat-other" style="font-size:0.92rem;font-weight:700;margin-top:0.15rem;">—</div>
+        </div>
+      </div>
+
+      <!-- Opciones de almacenamiento y compresión -->
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:0.75rem;">
+        <div style="display:flex;flex-direction:column;gap:0.55rem;padding:0.75rem;border-radius:0.7rem;border:1px solid var(--widget-border);">
+          <label style="display:flex;align-items:center;gap:0.55rem;cursor:pointer;font-size:0.84rem;font-weight:600;">
+            <input type="checkbox" id="vps-media-enabled" checked ${disabledAttr} />
+            <span>Guardar archivos entrantes y salientes en mi VPS</span>
+          </label>
+          <label style="display:flex;align-items:center;gap:0.55rem;cursor:pointer;font-size:0.84rem;font-weight:600;">
+            <input type="checkbox" id="vps-media-compress" checked ${disabledAttr} />
+            <span>Comprimir imágenes, videos y audios sin pérdida visible</span>
+          </label>
+          <div class="form-group" style="margin:0.25rem 0 0 0;">
+            <label class="form-label" for="vps-media-public-url" style="font-size:0.75rem;">Dominio HTTPS público del VPS (para URLs firmadas a Octuvia)</label>
+            <input type="text" id="vps-media-public-url" class="form-control" placeholder="https://sistemaloa.cloud" value="${esc(window.location.origin.startsWith('https://') ? window.location.origin : '')}" ${disabledAttr} />
+          </div>
+          <span style="font-size:0.72rem;color:var(--text-muted);">
+            Con dominio HTTPS activo, Octuvia descarga el archivo desde tu VPS con enlace firmado temporal (15 min) sin usar <code>POST /media</code>. Los documentos (PDF/Office) se conservan íntegros.
+          </span>
+        </div>
+
+        <!-- Limpieza automática -->
+        <div style="display:flex;flex-direction:column;gap:0.55rem;padding:0.75rem;border-radius:0.7rem;border:1px solid var(--widget-border);">
+          <label style="display:flex;align-items:center;gap:0.55rem;cursor:pointer;font-size:0.84rem;font-weight:600;">
+            <input type="checkbox" id="vps-auto-cleanup-enabled" ${disabledAttr} />
+            <span>Activar limpieza automática de archivos antiguos</span>
+          </label>
+
+          <div class="form-group" style="margin:0;">
+            <label class="form-label" for="vps-auto-cleanup-days" style="font-size:0.75rem;">Eliminar automáticamente archivos con más de:</label>
+            <select id="vps-auto-cleanup-days" class="form-control" ${disabledAttr}>
+              <option value="7">7 días</option>
+              <option value="15">15 días</option>
+              <option value="30" selected>30 días</option>
+              <option value="60">60 días</option>
+              <option value="90">90 días</option>
+              <option value="180">180 días</option>
+            </select>
+          </div>
+
+          <div style="display:flex;flex-wrap:wrap;gap:0.55rem;font-size:0.78rem;margin-top:0.15rem;">
+            <label style="display:inline-flex;align-items:center;gap:0.3rem;cursor:pointer;">
+              <input type="checkbox" class="js-vps-cleanup-type" value="image" checked ${disabledAttr} /> Imágenes
+            </label>
+            <label style="display:inline-flex;align-items:center;gap:0.3rem;cursor:pointer;">
+              <input type="checkbox" class="js-vps-cleanup-type" value="video" checked ${disabledAttr} /> Videos
+            </label>
+            <label style="display:inline-flex;align-items:center;gap:0.3rem;cursor:pointer;">
+              <input type="checkbox" class="js-vps-cleanup-type" value="audio" checked ${disabledAttr} /> Audios
+            </label>
+            <label style="display:inline-flex;align-items:center;gap:0.3rem;cursor:pointer;">
+              <input type="checkbox" class="js-vps-cleanup-type" value="document" checked ${disabledAttr} /> Documentos
+            </label>
+            <label style="display:inline-flex;align-items:center;gap:0.3rem;cursor:pointer;">
+              <input type="checkbox" class="js-vps-cleanup-type" value="sticker" checked ${disabledAttr} /> Stickers
+            </label>
+          </div>
+
+          <div style="display:flex;align-items:center;gap:0.5rem;flex-wrap:wrap;margin-top:0.25rem;">
+            <button type="button" id="btn-vps-save-storage" class="btn btn-primary btn-sm" ${disabledAttr}>
+              <i class="ri-save-3-line"></i> Guardar Ajustes VPS
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Limpieza manual inmediata -->
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:0.75rem;flex-wrap:wrap;padding-top:0.65rem;border-top:1px solid var(--widget-border);">
+        <div style="display:flex;align-items:center;gap:0.55rem;flex-wrap:wrap;">
+          <span style="font-size:0.82rem;font-weight:600;">Limpieza manual:</span>
+          <select id="vps-manual-cleanup-days" class="form-control" style="width:auto;min-width:190px;padding:0.35rem 0.6rem;font-size:0.82rem;" ${disabledAttr}>
+            <option value="7">Mayores a 7 días</option>
+            <option value="15">Mayores a 15 días</option>
+            <option value="30" selected>Mayores a 30 días</option>
+            <option value="90">Mayores a 90 días</option>
+            <option value="0">Todos los archivos del VPS</option>
+          </select>
+          <button type="button" id="btn-vps-manual-cleanup" class="btn btn-secondary btn-sm" style="color:#ef4444;border-color:rgba(239,68,68,0.35);" ${disabledAttr}>
+            <i class="ri-delete-bin-6-line"></i> Eliminar archivos ahora
+          </button>
+        </div>
+        <span id="vps-storage-feedback" style="font-size:0.78rem;color:var(--text-muted);"></span>
+      </div>
+    </div>
   `;
 }
 
@@ -596,6 +724,132 @@ export function bindOctuviaConnectionsEvents(callbacks: {
 
   document.getElementById('btn-open-octuvia-hub')?.addEventListener('click', () => {
     openOctuviaHubModal();
+  });
+
+  // ── Almacenamiento VPS, Compresión y Limpieza Automática ──────────────────
+  const vpsFeedback = document.getElementById('vps-storage-feedback');
+  const setVpsFeedback = (msg: string, type: 'success' | 'error' | 'info' = 'info') => {
+    if (vpsFeedback) {
+      vpsFeedback.textContent = msg;
+      vpsFeedback.style.color =
+        type === 'error' ? '#ef4444' : type === 'success' ? '#10b981' : 'var(--text-muted)';
+    }
+    callbacks.notify?.(msg, type);
+  };
+
+  const refreshVpsStoragePanel = async () => {
+    if (!document.getElementById('vps-media-storage-card')) return;
+    try {
+      const data = await apiOctuvia('/api/media/storage/stats');
+      const stats = data?.stats;
+      const settings = data?.settings;
+      if (stats) {
+        const pill = document.getElementById('vps-storage-summary-pill');
+        if (pill) {
+          pill.innerHTML = `<span class="status-dot"></span><span>${stats.totalFiles} archivos · ${stats.totalMB} MB en VPS</span>`;
+        }
+        const fmt = (entry?: { count: number; mb: number }) =>
+          entry ? `${entry.count} (${entry.mb} MB)` : '0 (0 MB)';
+        const imgEl = document.getElementById('vps-stat-image');
+        const vidEl = document.getElementById('vps-stat-video');
+        const audEl = document.getElementById('vps-stat-audio');
+        const docEl = document.getElementById('vps-stat-document');
+        const othEl = document.getElementById('vps-stat-other');
+        if (imgEl) imgEl.textContent = fmt(stats.byType?.image);
+        if (vidEl) vidEl.textContent = fmt(stats.byType?.video);
+        if (audEl) audEl.textContent = fmt(stats.byType?.audio);
+        if (docEl) docEl.textContent = fmt(stats.byType?.document);
+        if (othEl) {
+          const stk = stats.byType?.sticker || { count: 0, mb: 0 };
+          const oth = stats.byType?.other || { count: 0, mb: 0 };
+          othEl.textContent = `${stk.count + oth.count} (${Number((stk.mb + oth.mb).toFixed(2))} MB)`;
+        }
+      }
+      if (settings) {
+        const en = document.getElementById('vps-media-enabled') as HTMLInputElement | null;
+        const co = document.getElementById('vps-media-compress') as HTMLInputElement | null;
+        const pu = document.getElementById('vps-media-public-url') as HTMLInputElement | null;
+        const ac = document.getElementById('vps-auto-cleanup-enabled') as HTMLInputElement | null;
+        const dy = document.getElementById('vps-auto-cleanup-days') as HTMLSelectElement | null;
+        if (en) en.checked = settings.vpsStorageEnabled !== false;
+        if (co) co.checked = settings.compressEnabled !== false;
+        if (pu) {
+          pu.value =
+            settings.publicBaseUrl ||
+            (window.location.origin.startsWith('https://') ? window.location.origin : '');
+        }
+        if (ac) ac.checked = Boolean(settings.autoCleanupEnabled);
+        if (dy && settings.autoCleanupDays) dy.value = String(settings.autoCleanupDays);
+        const activeTypes = new Set<string>(settings.autoCleanupTypes || ['image', 'video', 'audio', 'document', 'sticker']);
+        document.querySelectorAll('.js-vps-cleanup-type').forEach((cb) => {
+          const input = cb as HTMLInputElement;
+          input.checked = activeTypes.has(input.value);
+        });
+      }
+    } catch {
+      const pill = document.getElementById('vps-storage-summary-pill');
+      if (pill) pill.innerHTML = `<span class="status-dot"></span><span>Sin datos</span>`;
+    }
+  };
+
+  void refreshVpsStoragePanel();
+
+  document.getElementById('btn-vps-save-storage')?.addEventListener('click', async () => {
+    try {
+      setVpsFeedback('Guardando ajustes de almacenamiento VPS...');
+      const selectedTypes: string[] = [];
+      document.querySelectorAll('.js-vps-cleanup-type').forEach((cb) => {
+        const input = cb as HTMLInputElement;
+        if (input.checked) selectedTypes.push(input.value);
+      });
+      const payload = {
+        vpsStorageEnabled: (document.getElementById('vps-media-enabled') as HTMLInputElement)?.checked,
+        compressEnabled: (document.getElementById('vps-media-compress') as HTMLInputElement)?.checked,
+        publicBaseUrl: (document.getElementById('vps-media-public-url') as HTMLInputElement)?.value?.trim() || '',
+        autoCleanupEnabled: (document.getElementById('vps-auto-cleanup-enabled') as HTMLInputElement)?.checked,
+        autoCleanupDays: Number((document.getElementById('vps-auto-cleanup-days') as HTMLSelectElement)?.value || 30),
+        autoCleanupTypes: selectedTypes,
+      };
+      await apiOctuvia('/api/media/storage/settings', {
+        method: 'PUT',
+        body: JSON.stringify(payload),
+      });
+      setVpsFeedback('Ajustes de almacenamiento VPS y limpieza guardados.', 'success');
+      await refreshVpsStoragePanel();
+    } catch (err: any) {
+      setVpsFeedback(`Error guardando ajustes VPS: ${err.message}`, 'error');
+    }
+  });
+
+  document.getElementById('btn-vps-manual-cleanup')?.addEventListener('click', async () => {
+    const days = Number((document.getElementById('vps-manual-cleanup-days') as HTMLSelectElement)?.value ?? 30);
+    const selectedTypes: string[] = [];
+    document.querySelectorAll('.js-vps-cleanup-type').forEach((cb) => {
+      const input = cb as HTMLInputElement;
+      if (input.checked) selectedTypes.push(input.value);
+    });
+    if (selectedTypes.length === 0) {
+      setVpsFeedback('Selecciona al menos un tipo de archivo para limpiar.', 'error');
+      return;
+    }
+    const label = days === 0 ? 'TODOS los archivos multimedia del VPS' : `los archivos con más de ${days} días`;
+    if (!window.confirm(`¿Eliminar ${label} (${selectedTypes.join(', ')})? Esta acción libera espacio en tu VPS y no se puede deshacer.`)) {
+      return;
+    }
+    try {
+      setVpsFeedback('Eliminando archivos antiguos del VPS...');
+      const res = await apiOctuvia('/api/media/storage/cleanup', {
+        method: 'POST',
+        body: JSON.stringify({ olderThanDays: days, types: selectedTypes }),
+      });
+      setVpsFeedback(
+        `Limpieza completada: ${res.deletedFiles || 0} archivo(s) eliminado(s), ${res.freedMB || 0} MB liberados.`,
+        'success'
+      );
+      await refreshVpsStoragePanel();
+    } catch (err: any) {
+      setVpsFeedback(`Error en limpieza manual: ${err.message}`, 'error');
+    }
   });
 }
 

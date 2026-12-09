@@ -14,6 +14,12 @@ import {
   syncOctuviaAccounts,
   syncOctuviaConversations,
 } from "./octuvia.service";
+import {
+  cleanupVpsMediaFiles,
+  getMediaStorageSettings,
+  getVpsMediaStorageStats,
+  updateMediaStorageSettings,
+} from "./vps-media.service";
 
 function handleOctuviaError(reply: FastifyReply, err: unknown) {
   if (err instanceof OctuviaApiError) {
@@ -1201,6 +1207,53 @@ export const octuviaRoutes: FastifyPluginAsync = async (fastify) => {
       const { messageId } = request.params as { messageId: string };
       const client = await getOctuviaClient(resolveTenantId(request));
       return reply.send(await client.getMessageTrace(messageId));
+    } catch (err) {
+      return handleOctuviaError(reply, err);
+    }
+  });
+
+  // ==========================================================================
+  // 12. ALMACENAMIENTO VPS, COMPRESIÓN Y LIMPIEZA AUTOMÁTICA / MANUAL
+  // ==========================================================================
+  fastify.get("/media/storage/stats", async (request, reply) => {
+    try {
+      const tenantId = resolveTenantId(request);
+      const [settings, stats] = await Promise.all([
+        getMediaStorageSettings(tenantId),
+        Promise.resolve(getVpsMediaStorageStats()),
+      ]);
+      return reply.send({ success: true, settings, stats });
+    } catch (err) {
+      return handleOctuviaError(reply, err);
+    }
+  });
+
+  fastify.put("/media/storage/settings", async (request, reply) => {
+    try {
+      const tenantId = resolveTenantId(request);
+      const b = (request.body as any) || {};
+      const updated = await updateMediaStorageSettings(tenantId, {
+        vpsStorageEnabled: b.vpsStorageEnabled,
+        compressEnabled: b.compressEnabled,
+        publicBaseUrl: b.publicBaseUrl,
+        autoCleanupEnabled: b.autoCleanupEnabled,
+        autoCleanupDays: b.autoCleanupDays,
+        autoCleanupTypes: b.autoCleanupTypes,
+      });
+      return reply.send({ success: true, settings: updated });
+    } catch (err) {
+      return handleOctuviaError(reply, err);
+    }
+  });
+
+  fastify.post("/media/storage/cleanup", async (request, reply) => {
+    try {
+      const b = (request.body as any) || {};
+      const olderThanDays = b.olderThanDays !== undefined ? Number(b.olderThanDays) : 30;
+      const types = Array.isArray(b.types) ? b.types : undefined;
+      const result = await cleanupVpsMediaFiles({ olderThanDays, types });
+      const stats = getVpsMediaStorageStats();
+      return reply.send({ success: true, ...result, stats });
     } catch (err) {
       return handleOctuviaError(reply, err);
     }

@@ -425,12 +425,22 @@ class OmnichannelDatabase {
       ALTER TABLE channel_connections ADD COLUMN IF NOT EXISTS octuvia_facebook_account_id VARCHAR(100) NOT NULL DEFAULT '';
       ALTER TABLE channel_connections ADD COLUMN IF NOT EXISTS octuvia_instagram_account_id VARCHAR(100) NOT NULL DEFAULT '';
       ALTER TABLE channel_connections ADD COLUMN IF NOT EXISTS octuvia_accounts_json JSONB NOT NULL DEFAULT '[]'::jsonb;
+      ALTER TABLE channel_connections ADD COLUMN IF NOT EXISTS media_vps_storage_enabled BOOLEAN NOT NULL DEFAULT TRUE;
+      ALTER TABLE channel_connections ADD COLUMN IF NOT EXISTS media_compress_enabled BOOLEAN NOT NULL DEFAULT TRUE;
+      ALTER TABLE channel_connections ADD COLUMN IF NOT EXISTS media_public_base_url VARCHAR(255) NOT NULL DEFAULT '';
+      ALTER TABLE channel_connections ADD COLUMN IF NOT EXISTS media_auto_cleanup_enabled BOOLEAN NOT NULL DEFAULT FALSE;
+      ALTER TABLE channel_connections ADD COLUMN IF NOT EXISTS media_auto_cleanup_days INTEGER NOT NULL DEFAULT 30;
+      ALTER TABLE channel_connections ADD COLUMN IF NOT EXISTS media_auto_cleanup_types JSONB NOT NULL DEFAULT '["image","video","audio","document","sticker"]'::jsonb;
 
       ALTER TABLE omnichannel_conversations ADD COLUMN IF NOT EXISTS octuvia_conversation_id VARCHAR(120) NOT NULL DEFAULT '';
       ALTER TABLE omnichannel_conversations ADD COLUMN IF NOT EXISTS octuvia_account_id VARCHAR(120) NOT NULL DEFAULT '';
       ALTER TABLE omnichannel_conversations ADD COLUMN IF NOT EXISTS conversation_status VARCHAR(20) NOT NULL DEFAULT 'open';
       ALTER TABLE omnichannel_conversations ADD COLUMN IF NOT EXISTS window_expires_at TIMESTAMPTZ;
       ALTER TABLE omnichannel_conversations ADD COLUMN IF NOT EXISTS human_agent_window_expires_at TIMESTAMPTZ;
+      ALTER TABLE omnichannel_conversations ADD COLUMN IF NOT EXISTS assigned_to_user_id VARCHAR(64) NOT NULL DEFAULT '';
+      ALTER TABLE omnichannel_conversations ADD COLUMN IF NOT EXISTS assigned_to_name VARCHAR(120) NOT NULL DEFAULT '';
+      ALTER TABLE omnichannel_conversations ADD COLUMN IF NOT EXISTS pinned_message_id INTEGER;
+      ALTER TABLE omnichannel_conversations ADD COLUMN IF NOT EXISTS pinned_message_body TEXT NOT NULL DEFAULT '';
 
       CREATE TABLE IF NOT EXISTS octuvia_webhook_events (
         id SERIAL PRIMARY KEY,

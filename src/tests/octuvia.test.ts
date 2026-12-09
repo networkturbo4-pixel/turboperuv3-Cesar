@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
 import crypto from "node:crypto";
+import fs from "node:fs";
+import path from "node:path";
 import {
   OctuviaClient,
   verifyOctuviaWebhookSignature,
@@ -9,6 +11,12 @@ import {
   extractOctuviaMessageFields,
   processOctuviaWebhookEvent,
 } from "../modules/messages/octuvia.service";
+import {
+  buildSignedVpsMediaUrl,
+  getVpsMediaStorageStats,
+  OMNICHANNEL_MEDIA_DIR,
+  verifySignedVpsMediaToken,
+} from "../modules/messages/vps-media.service";
 import { normalizeChannelHandle } from "../modules/messages/handle-utils";
 import { omnichannelDb as db } from "../modules/messages/omnichannel-db";
 import { buildApp } from "../server";
@@ -334,6 +342,42 @@ async function runOctuviaTests() {
     assert.equal(okBody.eventType, "webhook.test");
 
     await db.query("DELETE FROM octuvia_webhook_events WHERE event_id = $1", [`evt_http_${uniqueSuffix}`]);
+
+    // 6. Almacenamiento VPS + URL pública firmada HMAC (/media/signed/:filename) + estadísticas
+    if (!fs.existsSync(OMNICHANNEL_MEDIA_DIR)) fs.mkdirSync(OMNICHANNEL_MEDIA_DIR, { recursive: true });
+    const tmpMediaName = `oct_document_test_${uniqueSuffix}.txt`;
+    const tmpMediaPath = path.join(OMNICHANNEL_MEDIA_DIR, tmpMediaName);
+    fs.writeFileSync(tmpMediaPath, "Contenido VPS de prueba TurboNetwork");
+    try {
+      const signedUrl = buildSignedVpsMediaUrl("https://sistemaloa.cloud", tmpMediaName, 300);
+      const parsed = new URL(signedUrl);
+      const exp = parsed.searchParams.get("exp") || undefined;
+      const sig = parsed.searchParams.get("sig") || undefined;
+
+      assert.equal(verifySignedVpsMediaToken(tmpMediaName, exp, sig), true);
+      assert.equal(verifySignedVpsMediaToken(tmpMediaName, exp, "0000bad"), false);
+      assert.equal(verifySignedVpsMediaToken(tmpMediaName, "1000", sig), false);
+
+      // Endpoint HTTP público /media/signed/:filename sin cookie JWT
+      const badSignedRes = await app.inject({
+        method: "GET",
+        url: `/media/signed/${encodeURIComponent(tmpMediaName)}?exp=${exp}&sig=invalid`,
+      });
+      assert.equal(badSignedRes.statusCode, 403);
+
+      const okSignedRes = await app.inject({
+        method: "GET",
+        url: `${parsed.pathname}${parsed.search}`,
+      });
+      assert.equal(okSignedRes.statusCode, 200);
+      assert.equal(okSignedRes.body, "Contenido VPS de prueba TurboNetwork");
+
+      const stats = getVpsMediaStorageStats();
+      assert.ok(stats.totalFiles >= 1);
+      assert.ok(stats.byType.document.count >= 1);
+    } finally {
+      if (fs.existsSync(tmpMediaPath)) fs.unlinkSync(tmpMediaPath);
+    }
   } finally {
     await db.query(
       "UPDATE channel_connections SET octuvia_webhook_secret = $1 WHERE tenant_id = 'turbonetwork'",
@@ -341,7 +385,8 @@ async function runOctuviaTests() {
     );
     await app.close();
   }
-  console.log("  ✅ [5/5] Endpoint HTTP /webhooks/octuvia (rawBody HMAC-SHA256) verificado OK");
+  console.log("  ✅ [5/6] Endpoint HTTP /webhooks/octuvia (rawBody HMAC-SHA256) verificado OK");
+  console.log("  ✅ [6/6] Almacenamiento VPS, /media/signed/:filename y estadísticas verificados OK");
 
   console.log("\n🎉 Suite Octuvia API Omnicanal completada exitosamente.");
   process.exit(0);

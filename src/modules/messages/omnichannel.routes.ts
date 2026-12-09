@@ -37,6 +37,11 @@ import {
   syncOctuviaAccounts,
   syncOctuviaConversations,
 } from "./octuvia.service";
+import {
+  compressMediaFileInPlace,
+  getMediaStorageSettings,
+  MediaCategory,
+} from "./vps-media.service";
 
 interface NetworkSyncTaskState {
   active: boolean;
@@ -1078,9 +1083,26 @@ export const omnichannelRoutes: FastifyPluginAsync = async (fastify) => {
           if (!ext) ext = "bin";
           const buf = Buffer.from(persistedMediaUrl.slice(persistedMediaUrl.indexOf(";base64,") + 8), "base64");
           const savedFile = `crm_${media_type}_${Date.now()}_${Math.random().toString(36).slice(2, 6)}.${ext}`;
-          fs.writeFileSync(path.join(mediaDir, savedFile), buf);
-          persistedMediaUrl = `/media/${savedFile}`;
-          if (!persistedMediaFilename) persistedMediaFilename = savedFile;
+          let finalDiskPath = path.join(mediaDir, savedFile);
+          fs.writeFileSync(finalDiskPath, buf);
+
+          // Comprimir automáticamente imágenes, videos y audios grandes en el VPS sin pérdida visible
+          try {
+            const storageCfg = await getMediaStorageSettings(convTenantId);
+            if (
+              storageCfg.compressEnabled &&
+              ["image", "video", "audio"].includes(String(media_type))
+            ) {
+              const comp = await compressMediaFileInPlace(finalDiskPath, media_type as MediaCategory);
+              finalDiskPath = comp.finalPath;
+            }
+          } catch {
+            // mantener archivo original si falla la compresión
+          }
+
+          const finalSavedName = path.basename(finalDiskPath);
+          persistedMediaUrl = `/media/${finalSavedName}`;
+          if (!persistedMediaFilename) persistedMediaFilename = finalSavedName;
           if (!persistedMediaMimetype) persistedMediaMimetype = dataMime;
         } catch (mediaSaveErr) {
           console.warn("[MEDIA-SAVE] No se pudo guardar multimedia en disco:", mediaSaveErr);
@@ -1985,6 +2007,97 @@ export const omnichannelRoutes: FastifyPluginAsync = async (fastify) => {
       }
       emitInboxEvent({ type: "new_message", tenantId: conv.tenant_id, conversationId: convId });
       return reply.send({ success: true, conversation: conv });
+    } catch (err) {
+      return reply.status(500).send({ error: (err as Error).message });
+    }
+  });
+
+  // Marcar conversación como no leída
+  fastify.post("/inbox/conversations/:id/unread", async (request, reply) => {
+    try {
+      const convId = Number((request.params as { id: string }).id);
+      const updated = await db.query(
+        `UPDATE omnichannel_conversations
+         SET unread_count = GREATEST(1, unread_count), updated_at = CURRENT_TIMESTAMP
+         WHERE id = $1
+         RETURNING id, tenant_id, unread_count`,
+        [convId]
+      );
+      if (updated.rowCount === 0) {
+        return reply.status(404).send({ error: "Conversación no encontrada." });
+      }
+      emitInboxEvent({ type: "new_message", tenantId: updated.rows[0].tenant_id, conversationId: convId });
+      return reply.send({ success: true, unread_count: updated.rows[0].unread_count });
+    } catch (err) {
+      return reply.status(500).send({ error: (err as Error).message });
+    }
+  });
+
+  // Asignar conversación a un agente/usuario
+  fastify.patch("/inbox/conversations/:id/assign", async (request, reply) => {
+    try {
+      const convId = Number((request.params as { id: string }).id);
+      const b = (request.body as any) || {};
+      const userId = String(b.user_id ?? "").trim();
+      const userName = String(b.user_name ?? "").trim();
+      const updated = await db.query(
+        `UPDATE omnichannel_conversations
+         SET assigned_to_user_id = $1, assigned_to_name = $2, updated_at = CURRENT_TIMESTAMP
+         WHERE id = $3
+         RETURNING id, tenant_id, assigned_to_user_id, assigned_to_name`,
+        [userId, userName, convId]
+      );
+      if (updated.rowCount === 0) {
+        return reply.status(404).send({ error: "Conversación no encontrada." });
+      }
+      emitInboxEvent({ type: "new_message", tenantId: updated.rows[0].tenant_id, conversationId: convId });
+      return reply.send({ success: true, conversation: updated.rows[0] });
+    } catch (err) {
+      return reply.status(500).send({ error: (err as Error).message });
+    }
+  });
+
+  // Fijar o desfijar un mensaje dentro de una conversación
+  fastify.post("/inbox/conversations/:id/pin", async (request, reply) => {
+    try {
+      const convId = Number((request.params as { id: string }).id);
+      const b = (request.body as any) || {};
+      const msgId = b.message_id ? Number(b.message_id) : null;
+      const msgBody = msgId ? String(b.body || "").trim().slice(0, 220) : "";
+      const updated = await db.query(
+        `UPDATE omnichannel_conversations
+         SET pinned_message_id = $1, pinned_message_body = $2, updated_at = CURRENT_TIMESTAMP
+         WHERE id = $3
+         RETURNING id, tenant_id, pinned_message_id, pinned_message_body`,
+        [msgId, msgBody, convId]
+      );
+      if (updated.rowCount === 0) {
+        return reply.status(404).send({ error: "Conversación no encontrada." });
+      }
+      emitInboxEvent({ type: "new_message", tenantId: updated.rows[0].tenant_id, conversationId: convId });
+      return reply.send({ success: true, conversation: updated.rows[0] });
+    } catch (err) {
+      return reply.status(500).send({ error: (err as Error).message });
+    }
+  });
+
+  // Eliminar una conversación completa y sus mensajes
+  fastify.delete("/inbox/conversations/:id", async (request, reply) => {
+    try {
+      const convId = Number((request.params as { id: string }).id);
+      const found = await db.query(
+        `SELECT id, tenant_id FROM omnichannel_conversations WHERE id = $1 LIMIT 1`,
+        [convId]
+      );
+      if (found.rowCount === 0) {
+        return reply.status(404).send({ error: "Conversación no encontrada." });
+      }
+      const tenantId = found.rows[0].tenant_id;
+      await db.query(`DELETE FROM omnichannel_messages WHERE conversation_id = $1`, [convId]);
+      await db.query(`DELETE FROM conversation_notes WHERE conversation_id = $1`, [convId]);
+      await db.query(`DELETE FROM omnichannel_conversations WHERE id = $1`, [convId]);
+      emitInboxEvent({ type: "new_message", tenantId });
+      return reply.send({ success: true, deletedId: convId });
     } catch (err) {
       return reply.status(500).send({ error: (err as Error).message });
     }

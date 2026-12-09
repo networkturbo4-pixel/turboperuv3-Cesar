@@ -28,6 +28,17 @@ import {
 } from './mobile-gestures';
 import { computeCleanInitials } from '../modules/messages/handle-utils';
 import { formatDateSeparatorLabel, dayKey } from '../modules/messages/message-utils';
+import 'emoji-picker-element';
+import esEmojiI18n from 'emoji-picker-element/i18n/es';
+import {
+  openChatContextMenu,
+  openMessageContextMenu,
+} from './context-menus';
+import {
+  renderCrmRightPanelHtml,
+  bindCrmRightPanelEvents,
+  CrmRightTab,
+} from './crm-right-panel';
 
 export interface PendingMediaAttachment {
   media_type: 'image' | 'video' | 'audio' | 'document' | 'sticker';
@@ -114,6 +125,7 @@ function applyBotComposerLock(mode: 'bot' | 'human' | 'paused'): void {
   const input = document.getElementById('chat-composer-input') as HTMLTextAreaElement | null;
   const emojiBtn = document.getElementById('btn-toggle-emoji-picker') as HTMLButtonElement | null;
   const attachBtn = document.getElementById('btn-attach-media-file') as HTMLButtonElement | null;
+  const qrBtn = document.getElementById('btn-open-quick-replies-inline') as HTMLButtonElement | null;
   const actionBtn = document.getElementById('btn-chat-action') as HTMLButtonElement | null;
 
   if (form) form.classList.toggle('is-bot-locked', locked);
@@ -121,11 +133,12 @@ function applyBotComposerLock(mode: 'bot' | 'human' | 'paused'): void {
   if (input) {
     input.disabled = disableAll;
     input.placeholder = locked
-      ? 'Bot activo en este chat — cambie a Humano para escribir...'
+      ? 'Bot activo — cambia a Humano para escribir...'
       : 'Mensaje...';
   }
-  if (emojiBtn) emojiBtn.disabled = disableAll;
-  if (attachBtn) attachBtn.disabled = disableAll;
+  if (emojiBtn) emojiBtn.setAttribute('aria-disabled', disableAll ? 'true' : 'false');
+  if (attachBtn) attachBtn.setAttribute('aria-disabled', disableAll ? 'true' : 'false');
+  if (qrBtn) qrBtn.setAttribute('aria-disabled', disableAll ? 'true' : 'false');
   if (actionBtn) actionBtn.disabled = disableAll;
 }
 
@@ -158,6 +171,9 @@ export interface OmnichannelSubState {
   messageSearch?: { open: boolean; query: string };
   searchQuery: string;
   sideDrawerTab: 'none' | 'notes' | 'tags' | 'customer';
+  crmRightTab?: CrmRightTab;
+  crmNoteDraft?: string;
+  crmPanelClosedByUser?: boolean;
   pendingAttachment: PendingMediaAttachment | null;
   replyingTo?: {
     id: number;
@@ -1482,7 +1498,22 @@ export function renderOmnichannelInboxModuleHtml(
               `;
             })()}
 
-            <!-- Cuerpo dividido: Mensajes + Drawer Lateral (Notas Aparte / Etiquetas / Cliente) -->
+            <!-- Banner de mensaje fijado si existe -->
+            ${
+              activeConv.pinned_message_id
+                ? `
+              <div class="chat-pinned-banner" id="chat-pinned-banner" data-msg-id="${activeConv.pinned_message_id}">
+                <i class="ri-pushpin-2-fill" style="color:var(--ui-accent);flex-shrink:0;"></i>
+                <span class="chat-pinned-banner-text">${escapeHtml(activeConv.pinned_message_body || 'Mensaje fijado')}</span>
+                <button type="button" class="btn-icon-ghost" id="btn-unpin-conv-msg" title="Desfijar mensaje" style="width:26px;height:26px;">
+                  <i class="ri-close-line"></i>
+                </button>
+              </div>
+            `
+                : ''
+            }
+
+            <!-- Cuerpo dividido: Mensajes + Panel CRM Derecho (Perfil/Recibos · Tickets · Etiquetas y Notas) -->
             <div class="chat-body-split">
               <div class="chat-main-column" id="chat-main-column">
                 <!-- Dropzone Overlay para Arrastrar y Soltar Archivos (Fotos, Videos, Audios, Docs) -->
@@ -1594,90 +1625,117 @@ export function renderOmnichannelInboxModuleHtml(
                   <!-- Barra Flotante de Vista Previa Open Graph en el Compositor (Estilo WhatsApp) -->
                   <div id="composer-link-preview-box" class="composer-link-preview-box" style="display:none;"></div>
 
-                  <!-- Popover Selector de Emoticones / Emojis y Stickers -->
-                  <div id="chat-emoji-picker-popover" class="chat-emoji-picker-popover" style="display:none;" role="dialog" aria-label="Selector de emoticones y stickers">
+                  <!-- Popover Selector de Emojis (emoji-picker-element) y Stickers -->
+                  <div id="chat-emoji-picker-popover" class="chat-emoji-picker-popover" style="display:none;" role="dialog" aria-label="Selector de emojis y stickers">
                     <input type="file" id="chat-sticker-file-input" accept="image/webp,image/png,image/jpeg,image/gif" style="display:none;" />
                     <div class="chat-emoji-tabs" role="tablist">
-                      <button type="button" class="chat-emoji-tab active" data-emoji-cat="freq" role="tab" aria-selected="true">Frecuentes</button>
-                      <button type="button" class="chat-emoji-tab" data-emoji-cat="faces" role="tab" aria-selected="false">Caras</button>
-                      <button type="button" class="chat-emoji-tab" data-emoji-cat="hands" role="tab" aria-selected="false">Gestos</button>
-                      <button type="button" class="chat-emoji-tab" data-emoji-cat="work" role="tab" aria-selected="false">Trabajo</button>
-                      <button type="button" class="chat-emoji-tab" data-emoji-cat="symbols" role="tab" aria-selected="false">Símbolos</button>
-                      <button type="button" class="chat-emoji-tab" data-emoji-cat="stickers" role="tab" aria-selected="false">Stickers</button>
+                      <button type="button" class="chat-emoji-tab active" data-emoji-cat="emojis" role="tab" aria-selected="true">
+                        <i class="ri-emotion-happy-line"></i> Emojis
+                      </button>
+                      <button type="button" class="chat-emoji-tab" data-emoji-cat="stickers" role="tab" aria-selected="false">
+                        <i class="ri-sticker-line"></i> Stickers
+                      </button>
                     </div>
-                    <div class="chat-emoji-grid" id="chat-emoji-grid"></div>
+                    <div id="chat-emoji-lib-host" class="chat-emoji-lib-host"></div>
                     <div class="chat-sticker-panel" id="chat-sticker-panel" style="display:none;"></div>
+                  </div>
+
+                  <!-- Submenú flotante de adjuntos y herramientas (Galería, Cámara, Ubicación, Documentos, Respuestas rápidas) -->
+                  <div id="chat-attach-submenu" class="chat-attach-submenu" style="display:none;" role="menu" aria-label="Opciones de adjunto y mensajes rápidos">
+                    <button type="button" class="chat-attach-submenu-item" id="btn-sub-gallery" role="menuitem">
+                      <span class="chat-sub-ico is-gallery"><i class="ri-image-2-line"></i></span>
+                      <span class="chat-sub-txt"><strong>Galería</strong><small>Fotos y videos</small></span>
+                    </button>
+                    <button type="button" class="chat-attach-submenu-item" id="btn-sub-camera" role="menuitem">
+                      <span class="chat-sub-ico is-camera"><i class="ri-camera-line"></i></span>
+                      <span class="chat-sub-txt"><strong>Cámara</strong><small>Tomar foto ahora</small></span>
+                    </button>
+                    <button type="button" class="chat-attach-submenu-item" id="btn-sub-location" role="menuitem">
+                      <span class="chat-sub-ico is-location"><i class="ri-map-pin-2-line"></i></span>
+                      <span class="chat-sub-txt"><strong>Ubicación</strong><small>GPS o coordenadas</small></span>
+                    </button>
+                    <button type="button" class="chat-attach-submenu-item" id="btn-sub-document" role="menuitem">
+                      <span class="chat-sub-ico is-doc"><i class="ri-file-text-line"></i></span>
+                      <span class="chat-sub-txt"><strong>Documentos</strong><small>PDF, Word, Excel, ZIP</small></span>
+                    </button>
+                    <button type="button" class="chat-attach-submenu-item" id="btn-sub-quick-replies" role="menuitem">
+                      <span class="chat-sub-ico is-qr"><i class="ri-flashlight-line"></i></span>
+                      <span class="chat-sub-txt"><strong>Respuestas rápidas</strong><small>Atajos guardados (/)</small></span>
+                    </button>
+                    <button type="button" class="chat-attach-submenu-item" id="btn-sub-octuvia-rich" role="menuitem">
+                      <span class="chat-sub-ico is-rich"><i class="ri-sparkling-2-line"></i></span>
+                      <span class="chat-sub-txt"><strong>Plantillas y Botones</strong><small>Interactivos Octuvia</small></span>
+                    </button>
                   </div>
 
                   ${(() => {
                     const activeBotMode = activeConv ? (convBotModeCache.get(activeConv.id) || 'bot') : 'human';
                     const isBotLocked = activeBotMode === 'bot';
                     const composerDisabledAttr = !canCreate || isBotLocked ? 'disabled' : '';
+                    const ariaDisabledAttr = !canCreate || isBotLocked ? 'aria-disabled="true"' : 'aria-disabled="false"';
                     const composerPlaceholder = isBotLocked
-                      ? 'Bot activo en este chat — cambie a Humano para escribir...'
+                      ? 'Bot activo — cambia a Humano para escribir...'
                       : 'Mensaje...';
                     return `
                   <form id="chat-composer-form" class="chat-composer-form ${isBotLocked ? 'is-bot-locked' : ''}">
-                    <input
-                      type="file"
-                      id="chat-direct-file-input"
-                      accept="image/*,video/*,audio/*,.pdf,.doc,.docx,.xls,.xlsx,.txt,.zip"
-                      style="display:none;"
-                    />
-                    <button
-                      type="button"
-                      class="btn btn-secondary btn-sm"
-                      id="btn-toggle-emoji-picker"
-                      title="Insertar emoticón"
-                      aria-label="Insertar emoticón"
-                      aria-expanded="false"
-                      aria-controls="chat-emoji-picker-popover"
-                      style="height:42px;width:42px;padding:0;display:inline-flex;align-items:center;justify-content:center;border-radius:50%;flex-shrink:0;"
-                      ${composerDisabledAttr}
-                    >
-                      <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                        <circle cx="12" cy="12" r="10"></circle>
-                        <path d="M8 14s1.5 2 4 2 4-2 4-2"></path>
-                        <line x1="9" y1="9" x2="9.01" y2="9"></line>
-                        <line x1="15" y1="9" x2="15.01" y2="9"></line>
-                      </svg>
-                    </button>
-                    <button
-                      type="button"
-                      class="btn btn-secondary btn-sm"
-                      id="btn-attach-media-file"
-                      title="Adjuntar Foto, Video, Audio o Documento para enviar"
-                      style="height:42px;width:42px;padding:0;display:inline-flex;align-items:center;justify-content:center;border-radius:50%;flex-shrink:0;"
-                      ${composerDisabledAttr}
-                    >
-                      ${svgIcon('paperclip', 18)}
-                    </button>
-                    <button
-                      type="button"
-                      class="btn btn-secondary btn-sm chat-composer-icon-btn"
-                      id="btn-open-octuvia-rich"
-                      title="Mensaje avanzado Octuvia: Plantilla, Botones Interactivos, Ubicación o Contacto"
-                      aria-label="Mensaje avanzado Octuvia"
-                      ${composerDisabledAttr}
-                    >
-                      <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                        <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon>
-                      </svg>
-                    </button>
+                    <input type="file" id="chat-direct-file-input" accept="image/*,video/*,audio/*,.pdf,.doc,.docx,.xls,.xlsx,.txt,.zip" style="display:none;" />
+                    <input type="file" id="chat-gallery-file-input" accept="image/*,video/*" style="display:none;" />
+                    <input type="file" id="chat-camera-file-input" accept="image/*" capture="environment" style="display:none;" />
+                    <input type="file" id="chat-document-file-input" accept=".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.csv,.txt,.zip,.rar,application/pdf" style="display:none;" />
 
-                    <label for="chat-composer-input" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0);">
-                      Escribir mensaje para ${activeConv.contact_name}
-                    </label>
-                    <textarea
-                      id="chat-composer-input"
-                      class="chat-composer-textarea"
-                      rows="1"
-                      enterkeyhint="send"
-                      placeholder="${composerPlaceholder}"
-                      ${composerDisabledAttr}
-                    ></textarea>
+                    <!-- Pill principal (~90% ancho en móvil): Emoji + Campo de mensaje + Icono Submenú a la derecha -->
+                    <div class="chat-composer-pill">
+                      <button
+                        type="button"
+                        class="chat-pill-icon-btn"
+                        id="btn-toggle-emoji-picker"
+                        title="Emojis y stickers"
+                        aria-label="Emojis y stickers"
+                        aria-expanded="false"
+                        aria-controls="chat-emoji-picker-popover"
+                        ${ariaDisabledAttr}
+                      >
+                        <i class="ri-emotion-happy-line"></i>
+                      </button>
 
-                    <!-- Botón de Acción estilo WhatsApp: Micrófono cuando está vacío / Enviar con ícono cuando tiene texto -->
+                      <label for="chat-composer-input" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0);">
+                        Escribir mensaje para ${activeConv.contact_name}
+                      </label>
+                      <textarea
+                        id="chat-composer-input"
+                        class="chat-composer-textarea"
+                        rows="1"
+                        enterkeyhint="send"
+                        placeholder="${composerPlaceholder}"
+                        ${composerDisabledAttr}
+                      ></textarea>
+
+                      <button
+                        type="button"
+                        class="chat-pill-icon-btn chat-pill-qr-desktop"
+                        id="btn-open-quick-replies-inline"
+                        title="Respuestas rápidas"
+                        aria-label="Respuestas rápidas"
+                        ${ariaDisabledAttr}
+                      >
+                        <i class="ri-flashlight-line"></i>
+                      </button>
+
+                      <button
+                        type="button"
+                        class="chat-pill-icon-btn chat-pill-attach-trigger"
+                        id="btn-attach-media-file"
+                        title="Galería, Cámara, Ubicación, Documentos y Respuestas rápidas"
+                        aria-label="Abrir menú de adjuntos"
+                        aria-expanded="false"
+                        aria-controls="chat-attach-submenu"
+                        ${ariaDisabledAttr}
+                      >
+                        <i class="ri-add-circle-line"></i>
+                      </button>
+                    </div>
+
+                    <!-- Botón de Acción (~10% restante): Micrófono / Enviar -->
                     <button
                       type="submit"
                       class="chat-action-btn ${sub.pendingAttachment ? 'is-send' : 'is-mic'}"
@@ -1686,10 +1744,10 @@ export function renderOmnichannelInboxModuleHtml(
                       ${composerDisabledAttr}
                     >
                       <span class="chat-action-icon-send" style="display:${sub.pendingAttachment ? 'inline-flex' : 'none'};">
-                        ${svgIcon('send', 17)}
+                        ${svgIcon('send', 18)}
                       </span>
                       <span class="chat-action-icon-mic" style="display:${sub.pendingAttachment ? 'none' : 'inline-flex'};">
-                        ${svgIcon('mic', 18)}
+                        ${svgIcon('mic', 19)}
                       </span>
                     </button>
                   </form>`;
@@ -1697,243 +1755,25 @@ export function renderOmnichannelInboxModuleHtml(
                 </div>
               </div>
 
-              ${
-                sub.sideDrawerTab === 'notes'
-                  ? `
-                <!-- BACKDROP TÁCTIL MÓVIL Y PANEL BOTTOM SHEET: NOTAS APARTE -->
-                <div class="chat-side-drawer-backdrop" id="chat-side-drawer-backdrop" title="Tocar para cerrar"></div>
-                <aside class="chat-side-drawer open" aria-label="Notas internas de la conversación">
-                  <div class="chat-side-drawer-handle"></div>
-                  <div class="chat-side-drawer-header">
-                    <strong style="font-size:0.88rem;display:inline-flex;align-items:center;gap:0.4rem;">
-                      ${svgIcon('stickyNote', 15)}
-                      <span>Notas Aparte del Cliente</span>
-                    </strong>
-                    <button type="button" class="btn btn-secondary btn-sm" id="btn-close-side-drawer" style="padding:0.25rem 0.5rem;" title="Cerrar">
-                      ${svgIcon('close', 13)}
-                    </button>
-                  </div>
-                  <div class="chat-side-drawer-body">
-                    <form id="form-add-conv-note" style="display:flex;flex-direction:column;gap:0.45rem;">
-                      <textarea
-                        id="new-conv-note-input"
-                        class="form-control"
-                        rows="3"
-                        placeholder="Escriba una nota interna privada sobre este cliente o acuerdo..."
-                        style="font-size:0.8rem;"
-                        required
-                      ></textarea>
-                      <button type="submit" class="btn btn-primary btn-sm" style="align-self:flex-end;">
-                        ${svgIcon('plus', 13)}
-                        <span>Guardar Nota</span>
-                      </button>
-                    </form>
-
-                    <div style="display:flex;flex-direction:column;gap:0.6rem;margin-top:0.25rem;">
-                      ${
-                        activeNotes.length > 0
-                          ? activeNotes
-                              .map(
-                                (n) => `
-                              <div class="note-card-item">
-                                <div style="display:flex;align-items:center;justify-content:space-between;gap:0.4rem;font-size:0.69rem;color:var(--text-muted);">
-                                  <strong>${n.author_name}</strong>
-                                  <div style="display:inline-flex;align-items:center;gap:0.25rem;">
-                                    <button type="button" class="btn btn-secondary btn-sm js-edit-conv-note" data-note-id="${n.id}" style="padding:0.1rem 0.3rem;" title="Editar nota">
-                                      ${svgIcon('edit', 11)}
-                                    </button>
-                                    <button type="button" class="btn btn-danger btn-sm js-delete-conv-note" data-note-id="${n.id}" style="padding:0.1rem 0.3rem;" title="Eliminar nota">
-                                      ${svgIcon('trash', 11)}
-                                    </button>
-                                  </div>
-                                </div>
-                                <div style="font-size:0.8rem;color:var(--text-primary);white-space:pre-wrap;line-height:1.4;">${n.content}</div>
-                              </div>
-                            `
-                              )
-                              .join('')
-                          : `<p style="font-size:0.78rem;color:var(--text-muted);text-align:center;padding:1rem 0;">Aún no hay notas internas para este chat.</p>`
-                      }
-                    </div>
-                  </div>
-                </aside>
-              `
-                  : sub.sideDrawerTab === 'tags'
-                  ? `
-                <!-- BACKDROP TÁCTIL MÓVIL Y PANEL BOTTOM SHEET: ETIQUETAS Y ASIGNACIÓN -->
-                <div class="chat-side-drawer-backdrop" id="chat-side-drawer-backdrop" title="Tocar para cerrar"></div>
-                <aside class="chat-side-drawer open" aria-label="Etiquetas del chat y usuario">
-                  <div class="chat-side-drawer-handle"></div>
-                  <div class="chat-side-drawer-header">
-                    <strong style="font-size:0.88rem;display:inline-flex;align-items:center;gap:0.4rem;">
-                      ${svgIcon('tag', 15)}
-                      <span>Etiquetas y Asignación</span>
-                    </strong>
-                    <button type="button" class="btn btn-secondary btn-sm" id="btn-close-side-drawer" style="padding:0.25rem 0.5rem;" title="Cerrar">
-                      ${svgIcon('close', 13)}
-                    </button>
-                  </div>
-                  <div class="chat-side-drawer-body">
-                    <div>
-                      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:0.45rem;">
-                        <span style="font-size:0.74rem;font-weight:700;text-transform:uppercase;color:var(--text-muted);">
-                          Etiquetas de este Chat
-                        </span>
-                        <button type="button" class="btn btn-secondary btn-sm" id="btn-drawer-open-tag-crud" style="padding:0.15rem 0.45rem;font-size:0.7rem;">
-                          ${svgIcon('plus', 11)}
-                          <span>Crear / Editar</span>
-                        </button>
-                      </div>
-                      <p style="font-size:0.74rem;color:var(--text-muted);margin-bottom:0.55rem;">
-                        Toque una etiqueta para asignarla o quitarla de <strong>${activeConv.contact_name}</strong>:
-                      </p>
-                      <div style="display:flex;flex-wrap:wrap;gap:0.38rem;">
-                        ${sub.tags
-                          .map((t) => {
-                            const hasTag = activeConvTags.some(
-                              (ct) => ct.toLowerCase() === t.name.toLowerCase()
-                            );
-                            return renderMinimalTagPill(
-                              t.name,
-                              sub.tags,
-                              `interactive ${hasTag ? 'active-filter' : ''} js-toggle-conv-tag`,
-                              `data-tag-name="${t.name}" role="button" tabindex="0"`
-                            );
-                          })
-                          .join('')}
-                      </div>
-                    </div>
-
-                    <div style="padding-top:0.75rem;border-top:1px dashed var(--widget-border);">
-                      <label class="form-label" for="conv-assigned-user-select" style="font-size:0.74rem;text-transform:uppercase;color:var(--text-muted);">
-                        Usuario / Agente Responsable del Chat
-                      </label>
-                      <select id="conv-assigned-user-select" class="form-select" style="margin-top:0.35rem;font-size:0.8rem;padding:0.4rem 0.6rem;">
-                        <option value="">— Sin agente asignado —</option>
-                        ${sub.users
-                          .map(
-                            (u) =>
-                              `<option value="${u.id}" ${activeConv.assigned_user_id === u.id ? 'selected' : ''}>${u.full_name} (${u.role_name || 'Agente'})</option>`
-                          )
-                          .join('')}
-                      </select>
-                    </div>
-
-                    <div style="padding-top:0.75rem;border-top:1px dashed var(--widget-border);">
-                      <span style="font-size:0.74rem;font-weight:700;text-transform:uppercase;color:var(--text-muted);display:block;margin-bottom:0.45rem;">
-                        Etiquetas por Usuario del Equipo
-                      </span>
-                      <div style="display:flex;flex-direction:column;gap:0.65rem;">
-                        ${sub.users
-                          .map((u) => {
-                            const uTags = parseTagsJson(u.tags_json);
-                            return `
-                              <div style="padding:0.55rem 0.65rem;border-radius:0.65rem;background:var(--page-bg);border:1px solid var(--widget-border);">
-                                <div style="display:flex;align-items:center;justify-content:space-between;gap:0.4rem;margin-bottom:0.35rem;">
-                                  <strong style="font-size:0.78rem;">${u.full_name}</strong>
-                                  <button type="button" class="btn btn-secondary btn-sm js-manage-user-tags" data-user-id="${u.id}" style="padding:0.1rem 0.4rem;font-size:0.68rem;">
-                                    ${svgIcon('tag', 10)}
-                                    <span>Asignar</span>
-                                  </button>
-                                </div>
-                                <div style="display:flex;flex-wrap:wrap;gap:0.25rem;">
-                                  ${
-                                    uTags.length > 0
-                                      ? uTags.map((ut) => renderMinimalTagPill(ut, sub.tags)).join('')
-                                      : `<span style="font-size:0.7rem;color:var(--text-muted);">Sin etiquetas</span>`
-                                  }
-                                </div>
-                              </div>
-                            `;
-                          })
-                          .join('')}
-                      </div>
-                    </div>
-                  </div>
-                </aside>
-              `
-                  : sub.sideDrawerTab === 'customer'
-                  ? (() => {
-                      const c = findRegisteredCustomerForConv(activeConv);
-                      const fmtMoney = (v: any) => (typeof (window as any).formatCurrency === 'function' ? (window as any).formatCurrency(v) : `S/ ${Number(v || 0).toFixed(2)}`);
-                      return `
-                <div class="chat-side-drawer-backdrop" id="chat-side-drawer-backdrop" title="Tocar para cerrar"></div>
-                <aside class="chat-side-drawer open" aria-label="Información del cliente registrado">
-                  <div class="chat-side-drawer-handle"></div>
-                  <div class="chat-side-drawer-header">
-                    <strong style="font-size:0.88rem;display:inline-flex;align-items:center;gap:0.4rem;">
-                      ${svgIcon('user', 15)}
-                      <span>Ficha del Cliente</span>
-                    </strong>
-                    <button type="button" class="btn btn-secondary btn-sm" id="btn-close-side-drawer" style="padding:0.25rem 0.5rem;" title="Cerrar">
-                      ${svgIcon('close', 13)}
-                    </button>
-                  </div>
-                  <div class="chat-side-drawer-body" style="gap:0.75rem;">
-                    ${
-                      c
-                        ? `
-                      <div style="padding:0.75rem;border-radius:10px;border:1px solid var(--border-color);background:var(--bg-secondary);display:flex;flex-direction:column;gap:0.35rem;">
-                        <div style="display:flex;align-items:center;justify-content:space-between;gap:0.4rem;">
-                          <strong style="font-size:0.9rem;">${escapeHtml(c.fullName)}</strong>
-                          <span style="font-size:0.68rem;font-weight:700;padding:0.12rem 0.45rem;border-radius:999px;background:${c.status === 'suspended' ? 'rgba(239,68,68,0.14)' : 'rgba(16,185,129,0.14)'};color:${c.status === 'suspended' ? '#ef4444' : '#10b981'};">
-                            ${c.status === 'suspended' ? 'Suspendido' : (c.status === 'pending_installation' ? 'Pendiente' : 'Activo')}
-                          </span>
-                        </div>
-                        <div style="font-size:0.74rem;color:var(--text-muted);font-variant-numeric:tabular-nums;">
-                          ${escapeHtml(c.customerCode || 'CLI')} · DNI/RUC: ${escapeHtml(c.identification || '--')}
-                        </div>
-                        <div style="font-size:0.74rem;color:var(--text-muted);">
-                          Tel: ${escapeHtml(c.phone || '--')}${c.email ? `<br>Correo: ${escapeHtml(c.email)}` : ''}
-                        </div>
-                      </div>
-
-                      <div style="display:grid;grid-template-columns:1fr 1fr;gap:0.5rem;">
-                        <div style="padding:0.6rem;border-radius:10px;border:1px solid var(--border-color);">
-                          <div style="font-size:0.68rem;color:var(--text-muted);">Saldo pendiente</div>
-                          <div style="font-size:0.88rem;font-weight:700;font-variant-numeric:tabular-nums;color:${Number(c.balance || 0) > 0 ? '#f59e0b' : 'var(--text-primary)'};">${fmtMoney(c.balance || 0)}</div>
-                        </div>
-                        <div style="padding:0.6rem;border-radius:10px;border:1px solid var(--border-color);">
-                          <div style="font-size:0.68rem;color:var(--text-muted);">Plan contratado</div>
-                          <div style="font-size:0.8rem;font-weight:700;">${escapeHtml(c.serviceName || c.planName || 'Estándar')}</div>
-                        </div>
-                      </div>
-
-                      <div style="padding:0.75rem;border-radius:10px;border:1px solid var(--border-color);font-size:0.75rem;display:flex;flex-direction:column;gap:0.4rem;">
-                        <div><span style="color:var(--text-muted);">Velocidad:</span> <strong>${escapeHtml(c.serviceSpeed || '--')}</strong></div>
-                        <div><span style="color:var(--text-muted);">Tarifa mensual:</span> <strong>${c.servicePrice ? fmtMoney(c.servicePrice) : '--'}</strong></div>
-                        <div><span style="color:var(--text-muted);">Día de corte:</span> <strong>Día ${c.billingDay || 1}</strong> · <span style="text-transform:capitalize;">${escapeHtml(c.invoiceType || 'Boleta')}</span></div>
-                        <div><span style="color:var(--text-muted);">IP asignada:</span> <strong style="font-variant-numeric:tabular-nums;">${escapeHtml(c.assignedIp || 'Dinámica')}</strong></div>
-                        <div><span style="color:var(--text-muted);">Caja NAP / Puerto:</span> <strong>${escapeHtml(c.napCode || 'Sin asignar')}</strong></div>
-                        ${c.equipmentSerial ? `<div><span style="color:var(--text-muted);">Equipo ONT/Router:</span> <strong>${escapeHtml(c.equipmentSerial)}</strong></div>` : ''}
-                        <div><span style="color:var(--text-muted);">Dirección:</span> <span>${escapeHtml(c.address || '--')}</span></div>
-                        ${c.notes ? `<div><span style="color:var(--text-muted);">Notas técnicas:</span> <span>${escapeHtml(c.notes)}</span></div>` : ''}
-                      </div>
-
-                      <div style="display:flex;flex-direction:column;gap:0.45rem;">
-                        <button type="button" class="btn btn-primary btn-sm" id="btn-drawer-open-customer-360" data-customer-id="${c.id}" style="width:100%;justify-content:center;">
-                          Abrir Ficha 360° Completa
-                        </button>
-                      </div>
-                    `
-                        : `
-                      <div style="padding:1.25rem 0.75rem;text-align:center;display:flex;flex-direction:column;align-items:center;gap:0.65rem;">
-                        <div style="font-size:0.84rem;font-weight:600;">Contacto no registrado en Clientes</div>
-                        <p style="font-size:0.74rem;color:var(--text-muted);line-height:1.45;margin:0;">
-                          Registra a este contacto para vincular su plan de internet, saldo, mapa FTTH y órdenes técnicas directamente en el chat.
-                        </p>
-                        <button type="button" class="btn btn-primary btn-sm" id="btn-chat-register-customer" style="margin-top:0.25rem;">
-                          Registrar como cliente
-                        </button>
-                      </div>
-                    `
-                    }
-                  </div>
-                </aside>
-              `;
-                    })()
-                  : ''
-              }
+              ${(() => {
+                const isDesktopWide = typeof window !== 'undefined' && window.innerWidth > 1100;
+                const shouldShowPanel =
+                  sub.sideDrawerTab !== 'none' || (isDesktopWide && !sub.crmPanelClosedByUser);
+                if (!shouldShowPanel) return '';
+                const resolvedTab: CrmRightTab =
+                  sub.crmRightTab ||
+                  (sub.sideDrawerTab === 'notes' || sub.sideDrawerTab === 'tags' ? 'notes' : 'profile');
+                const matchedCustomer = findRegisteredCustomerForConv(activeConv);
+                const convNotes = sub.notes.filter((n) => n.conversation_id === activeConv.id);
+                return renderCrmRightPanelHtml({
+                  conv: activeConv,
+                  customer: matchedCustomer,
+                  activeTab: resolvedTab,
+                  tags: sub.tags,
+                  notes: convNotes,
+                  draftNote: sub.crmNoteDraft || '',
+                });
+              })()}
             </div>
           `
               : `
@@ -4169,7 +4009,7 @@ export function bindOmnichannelInboxEvents(callbacks: {
     rerender();
   });
   document.getElementById('btn-toggle-conv-status')?.addEventListener('click', async () => {
-    const activeConv = sub.conversations.find((c) => c.id === sub.activeConversationId);
+    const activeConv = sub.conversations.find((c) => c.id === sub.selectedConversationId);
     if (!activeConv) return;
     const nextStatus = activeConv.conversation_status === 'closed' ? 'open' : 'closed';
     try {
@@ -4189,7 +4029,7 @@ export function bindOmnichannelInboxEvents(callbacks: {
     }
   });
   document.getElementById('btn-open-octuvia-rich')?.addEventListener('click', () => {
-    const activeConv = sub.conversations.find((c) => c.id === sub.activeConversationId);
+    const activeConv = sub.conversations.find((c) => c.id === sub.selectedConversationId);
     if (!activeConv) return;
     openOctuviaRichComposerModal(activeConv, async () => {
       await refreshInbox();
@@ -4199,7 +4039,7 @@ export function bindOmnichannelInboxEvents(callbacks: {
   // Indicador «escribiendo…» hacia Octuvia (debounced cada 8 s)
   let lastOctuviaTypingAt = 0;
   document.getElementById('chat-composer-input')?.addEventListener('input', () => {
-    const activeConv = sub.conversations.find((c) => c.id === sub.activeConversationId);
+    const activeConv = sub.conversations.find((c) => c.id === sub.selectedConversationId);
     if (!activeConv?.octuvia_conversation_id) return;
     const now = Date.now();
     if (now - lastOctuviaTypingAt < 8000) return;
@@ -4828,25 +4668,162 @@ export function bindOmnichannelInboxEvents(callbacks: {
     });
   });
 
-  // Abrir / Cerrar Drawer Lateral de Notas Aparte, Etiquetas y Ficha del Cliente
+  // Abrir / Cerrar Panel CRM Derecho (Perfil & Recibos · Tickets · Etiquetas y Notas)
   document.getElementById('btn-toggle-side-drawer-notes')?.addEventListener('click', () => {
-    sub.sideDrawerTab = sub.sideDrawerTab === 'notes' ? 'none' : 'notes';
+    sub.sideDrawerTab = 'notes';
+    sub.crmRightTab = 'notes';
+    sub.crmPanelClosedByUser = false;
     rerender();
   });
 
   document.getElementById('btn-toggle-side-drawer-tags')?.addEventListener('click', () => {
-    sub.sideDrawerTab = sub.sideDrawerTab === 'tags' ? 'none' : 'tags';
+    sub.sideDrawerTab = 'tags';
+    sub.crmRightTab = 'notes';
+    sub.crmPanelClosedByUser = false;
     rerender();
   });
 
   document.getElementById('btn-toggle-side-drawer-customer')?.addEventListener('click', () => {
-    sub.sideDrawerTab = sub.sideDrawerTab === 'customer' ? 'none' : 'customer';
-    ensureOmnichannelCustomersLoaded(true).then(() => rerender());
+    const isCurrentlyOpen =
+      sub.sideDrawerTab !== 'none' || (window.innerWidth > 1100 && !sub.crmPanelClosedByUser);
+    if (isCurrentlyOpen && (sub.crmRightTab || 'profile') === 'profile') {
+      sub.sideDrawerTab = 'none';
+      sub.crmPanelClosedByUser = true;
+      rerender();
+    } else {
+      sub.sideDrawerTab = 'customer';
+      sub.crmRightTab = 'profile';
+      sub.crmPanelClosedByUser = false;
+      ensureOmnichannelCustomersLoaded(true).then(() => rerender());
+    }
   });
 
   document.getElementById('btn-chat-banner-info')?.addEventListener('click', () => {
     sub.sideDrawerTab = 'customer';
+    sub.crmRightTab = 'profile';
+    sub.crmPanelClosedByUser = false;
     rerender();
+  });
+
+  // Bind Panel CRM Derecho unificado
+  const activeConvForCrm =
+    sub.conversations.find((c) => c.id === sub.selectedConversationId) || sub.conversations[0];
+  if (activeConvForCrm) {
+    bindCrmRightPanelEvents({
+      conv: activeConvForCrm,
+      customer: findRegisteredCustomerForConv(activeConvForCrm),
+      apiFetch,
+      refreshInbox,
+      onSwitchTab: (tab) => {
+        sub.crmRightTab = tab;
+        sub.sideDrawerTab = tab === 'notes' ? 'notes' : 'customer';
+        sub.crmPanelClosedByUser = false;
+        rerender();
+      },
+      onClose: () => {
+        sub.sideDrawerTab = 'none';
+        sub.crmPanelClosedByUser = true;
+        rerender();
+      },
+    });
+  }
+
+  // Banner de mensaje fijado: ir al mensaje o desfijar
+  document.getElementById('chat-pinned-banner')?.addEventListener('click', (e) => {
+    if ((e.target as HTMLElement)?.closest('#btn-unpin-conv-msg')) return;
+    const msgId = (e.currentTarget as HTMLElement).dataset.msgId;
+    if (!msgId) return;
+    const targetRow = document.querySelector(`.chat-msg-row[data-id="${msgId}"]`) as HTMLElement | null;
+    if (targetRow) {
+      targetRow.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      targetRow.classList.add('chat-msg-highlight-pulse');
+      setTimeout(() => targetRow.classList.remove('chat-msg-highlight-pulse'), 2200);
+    }
+  });
+
+  document.getElementById('btn-unpin-conv-msg')?.addEventListener('click', async (e) => {
+    e.stopPropagation();
+    if (!activeConvForCrm) return;
+    try {
+      await apiFetch(`/api/inbox/conversations/${activeConvForCrm.id}/pin`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ message_id: null, body: '' }),
+      });
+      await refreshInbox();
+    } catch {}
+  });
+
+  // Menú contextual (Click derecho) sobre cada conversación de la lista de chats
+  document.querySelectorAll('.js-select-conv').forEach((convBtn) => {
+    convBtn.addEventListener('contextmenu', (ev) => {
+      const me = ev as MouseEvent;
+      me.preventDefault();
+      me.stopPropagation();
+      const convId = Number((convBtn as HTMLElement).getAttribute('data-conv-id'));
+      const conv = sub.conversations.find((c) => c.id === convId);
+      if (!conv) return;
+      openChatContextMenu(me.clientX, me.clientY, {
+        conv,
+        tags: sub.tags,
+        users: sub.users,
+        apiFetch,
+        refreshInbox,
+      });
+    });
+  });
+
+  // Menú contextual (Click derecho) sobre cada burbuja de mensaje
+  document.querySelectorAll('.chat-msg-row').forEach((rowEl) => {
+    rowEl.addEventListener('contextmenu', (ev) => {
+      const me = ev as MouseEvent;
+      me.preventDefault();
+      me.stopPropagation();
+      if (!activeConvForCrm) return;
+      const msgId = Number((rowEl as HTMLElement).getAttribute('data-id'));
+      const msg = sub.messages.find((m) => m.id === msgId);
+      if (!msg) return;
+      openMessageContextMenu(me.clientX, me.clientY, {
+        conv: activeConvForCrm,
+        msg,
+        apiFetch,
+        refreshInbox,
+        onReply: (m) => {
+          sub.replyingTo = {
+            id: m.id,
+            sender: m.sender_name || (m.sender_type === 'contact' ? activeConvForCrm.contact_name : 'Agente'),
+            body: m.body || '',
+            media_url: m.media_url,
+            media_type: m.media_type,
+          };
+          rerender();
+          (document.getElementById('chat-composer-input') as HTMLTextAreaElement | null)?.focus();
+        },
+        onForward: (m) => {
+          openForwardMessageModal({
+            messageId: m.id,
+            sender: m.sender_name || 'Mensaje',
+            body: m.body || '',
+            media_type: m.media_type,
+            media_url: m.media_url,
+            media_filename: m.media_filename,
+            conversations: sub.conversations,
+            apiFetch,
+            refreshInbox,
+          });
+        },
+        onOpenNotesWithDraft: (draft) => {
+          sub.sideDrawerTab = 'notes';
+          sub.crmRightTab = 'notes';
+          sub.crmNoteDraft = draft;
+          sub.crmPanelClosedByUser = false;
+          rerender();
+          setTimeout(() => {
+            (document.getElementById('crm-rp-note-input') as HTMLTextAreaElement | null)?.focus();
+          }, 40);
+        },
+      });
+    });
   });
 
   const open360Handler = (el: HTMLElement | null) => {
@@ -5100,12 +5077,83 @@ export function bindOmnichannelInboxEvents(callbacks: {
   const slashList = document.getElementById('slash-command-list') as HTMLElement | null;
   const directFileInput = document.getElementById('chat-direct-file-input') as HTMLInputElement | null;
 
-  // Selector de Emoticones / Emojis y Stickers en el compositor
+  // Selector de Emojis (emoji-picker-element) y Stickers en el compositor
   const emojiPopover = document.getElementById('chat-emoji-picker-popover') as HTMLElement | null;
-  const emojiGrid = document.getElementById('chat-emoji-grid') as HTMLElement | null;
+  const emojiLibHost = document.getElementById('chat-emoji-lib-host') as HTMLElement | null;
   const stickerPanel = document.getElementById('chat-sticker-panel') as HTMLElement | null;
   const stickerFileInput = document.getElementById('chat-sticker-file-input') as HTMLInputElement | null;
   const emojiToggleBtn = document.getElementById('btn-toggle-emoji-picker') as HTMLButtonElement | null;
+  const attachSubmenu = document.getElementById('chat-attach-submenu') as HTMLElement | null;
+  const attachTriggerBtn = document.getElementById('btn-attach-media-file') as HTMLButtonElement | null;
+  const galleryFileInput = document.getElementById('chat-gallery-file-input') as HTMLInputElement | null;
+  const cameraFileInput = document.getElementById('chat-camera-file-input') as HTMLInputElement | null;
+  const documentFileInput = document.getElementById('chat-document-file-input') as HTMLInputElement | null;
+
+  const isComposerBotLocked = (): boolean => {
+    const form = document.getElementById('chat-composer-form');
+    if (form?.classList.contains('is-bot-locked')) {
+      showSystemToast(
+        'Bot activo en este chat',
+        'Cambia el interruptor verde de arriba a "Humano" para escribir, adjuntar o usar respuestas rápidas.',
+        'info'
+      );
+      return true;
+    }
+    return false;
+  };
+
+  const closeAttachSubmenu = () => {
+    if (attachSubmenu && attachSubmenu.style.display !== 'none') {
+      attachSubmenu.style.display = 'none';
+      attachTriggerBtn?.setAttribute('aria-expanded', 'false');
+      attachTriggerBtn?.classList.remove('is-open');
+    }
+  };
+
+  const closeEmojiPopover = () => {
+    if (emojiPopover && emojiPopover.style.display !== 'none') {
+      emojiPopover.style.display = 'none';
+      emojiToggleBtn?.setAttribute('aria-expanded', 'false');
+    }
+  };
+
+  const insertEmojiIntoComposer = (emoji: string) => {
+    const inputEl = document.getElementById('chat-composer-input') as HTMLTextAreaElement | null;
+    if (!inputEl || !emoji) return;
+    if (inputEl.disabled) {
+      isComposerBotLocked();
+      return;
+    }
+    const start = inputEl.selectionStart ?? inputEl.value.length;
+    const end = inputEl.selectionEnd ?? inputEl.value.length;
+    inputEl.value = inputEl.value.slice(0, start) + emoji + inputEl.value.slice(end);
+    const nextPos = start + emoji.length;
+    inputEl.focus();
+    try {
+      inputEl.setSelectionRange(nextPos, nextPos);
+    } catch {}
+    inputEl.dispatchEvent(new Event('input', { bubbles: true }));
+  };
+
+  const ensureEmojiPickerMounted = () => {
+    if (!emojiLibHost) return;
+    const isDark = document.documentElement.classList.contains('dark');
+    let picker = emojiLibHost.querySelector('emoji-picker') as any;
+    if (!picker) {
+      picker = document.createElement('emoji-picker');
+      picker.i18n = esEmojiI18n;
+      picker.locale = 'es';
+      picker.dataSource = 'https://cdn.jsdelivr.net/npm/emoji-picker-element-data@^1/es/cldr/data.json';
+      picker.addEventListener('emoji-click', (ev: any) => {
+        const unicode = ev?.detail?.unicode || '';
+        if (unicode) insertEmojiIntoComposer(unicode);
+      });
+      emojiLibHost.innerHTML = '';
+      emojiLibHost.appendChild(picker);
+    }
+    picker.classList.toggle('dark', isDark);
+    picker.classList.toggle('light', !isDark);
+  };
 
   const EMOJI_CATALOG: Record<string, string[]> = {
     freq: ['👍', '🙏', '😊', '😂', '❤️', '🔥', '✅', '👋', '🎉', '💯', '👌', '🤝', '🙌', '😉', '😍', '🤔', '😅', '🚀', '⚡', '📌', '📞', '📡', '🔧', '📄'],
@@ -5251,8 +5299,8 @@ export function bindOmnichannelInboxEvents(callbacks: {
   let cachedRecentStickers: Array<{ media_url: string; media_filename?: string }> | null = null;
 
   const renderStickersPanel = async () => {
-    if (!emojiGrid || !stickerPanel) return;
-    emojiGrid.style.display = 'none';
+    if (!stickerPanel) return;
+    if (emojiLibHost) emojiLibHost.style.display = 'none';
     stickerPanel.style.display = 'flex';
 
     if (!cachedRecentStickers) {
@@ -5330,33 +5378,15 @@ export function bindOmnichannelInboxEvents(callbacks: {
 
   const renderEmojiCategory = (cat: string) => {
     if (cat === 'stickers') {
+      if (emojiLibHost) emojiLibHost.style.display = 'none';
       void renderStickersPanel();
       return;
     }
-    if (!emojiGrid) return;
     if (stickerPanel) stickerPanel.style.display = 'none';
-    emojiGrid.style.display = 'grid';
-    const list = EMOJI_CATALOG[cat] || EMOJI_CATALOG.freq;
-    emojiGrid.innerHTML = list
-      .map((em) => `<button type="button" class="chat-emoji-item" data-emoji="${em}">${em}</button>`)
-      .join('');
-    emojiGrid.querySelectorAll('.chat-emoji-item').forEach((itemBtn) => {
-      itemBtn.addEventListener('click', (ev) => {
-        ev.stopPropagation();
-        const emoji = itemBtn.getAttribute('data-emoji') || '';
-        const inputEl = document.getElementById('chat-composer-input') as HTMLTextAreaElement | null;
-        if (!inputEl || !emoji) return;
-        const start = inputEl.selectionStart ?? inputEl.value.length;
-        const end = inputEl.selectionEnd ?? inputEl.value.length;
-        inputEl.value = inputEl.value.slice(0, start) + emoji + inputEl.value.slice(end);
-        const nextPos = start + emoji.length;
-        inputEl.focus();
-        try {
-          inputEl.setSelectionRange(nextPos, nextPos);
-        } catch {}
-        inputEl.dispatchEvent(new Event('input', { bubbles: true }));
-      });
-    });
+    if (emojiLibHost) {
+      emojiLibHost.style.display = 'block';
+      ensureEmojiPickerMounted();
+    }
   };
 
   if (stickerFileInput) {
@@ -5375,12 +5405,20 @@ export function bindOmnichannelInboxEvents(callbacks: {
   }
 
   if (emojiPopover && emojiToggleBtn) {
-    renderEmojiCategory('freq');
     emojiToggleBtn.addEventListener('click', (ev) => {
       ev.stopPropagation();
+      if (isComposerBotLocked()) return;
+      closeAttachSubmenu();
       const isOpen = emojiPopover.style.display === 'flex';
-      emojiPopover.style.display = isOpen ? 'none' : 'flex';
-      emojiToggleBtn.setAttribute('aria-expanded', isOpen ? 'false' : 'true');
+      if (isOpen) {
+        closeEmojiPopover();
+      } else {
+        emojiPopover.style.display = 'flex';
+        emojiToggleBtn.setAttribute('aria-expanded', 'true');
+        const activeTab =
+          emojiPopover.querySelector('.chat-emoji-tab.active')?.getAttribute('data-emoji-cat') || 'emojis';
+        renderEmojiCategory(activeTab);
+      }
     });
     emojiPopover.addEventListener('click', (ev) => {
       ev.stopPropagation();
@@ -5388,7 +5426,7 @@ export function bindOmnichannelInboxEvents(callbacks: {
     emojiPopover.querySelectorAll('.chat-emoji-tab').forEach((tabBtn) => {
       tabBtn.addEventListener('click', (ev) => {
         ev.stopPropagation();
-        const cat = tabBtn.getAttribute('data-emoji-cat') || 'freq';
+        const cat = tabBtn.getAttribute('data-emoji-cat') || 'emojis';
         emojiPopover.querySelectorAll('.chat-emoji-tab').forEach((b) => {
           b.classList.remove('active');
           b.setAttribute('aria-selected', 'false');
@@ -5408,6 +5446,13 @@ export function bindOmnichannelInboxEvents(callbacks: {
           pop.style.display = 'none';
           btn?.setAttribute('aria-expanded', 'false');
         }
+        const subMenuEl = document.getElementById('chat-attach-submenu');
+        const subBtnEl = document.getElementById('btn-attach-media-file');
+        if (subMenuEl && subMenuEl.style.display !== 'none') {
+          subMenuEl.style.display = 'none';
+          subBtnEl?.setAttribute('aria-expanded', 'false');
+          subBtnEl?.classList.remove('is-open');
+        }
       });
       document.addEventListener('keydown', (ev) => {
         if (ev.key === 'Escape') {
@@ -5418,17 +5463,129 @@ export function bindOmnichannelInboxEvents(callbacks: {
             btn?.setAttribute('aria-expanded', 'false');
             btn?.focus();
           }
+          const subMenuEl = document.getElementById('chat-attach-submenu');
+          const subBtnEl = document.getElementById('btn-attach-media-file');
+          if (subMenuEl && subMenuEl.style.display !== 'none') {
+            subMenuEl.style.display = 'none';
+            subBtnEl?.setAttribute('aria-expanded', 'false');
+            subBtnEl?.classList.remove('is-open');
+            subBtnEl?.focus();
+          }
         }
       });
     }
   }
 
-  document.getElementById('btn-attach-media-file')?.addEventListener('click', () => {
-    directFileInput?.click();
+  // Botón Respuestas Rápidas inline (Desktop)
+  document.getElementById('btn-open-quick-replies-inline')?.addEventListener('click', (ev) => {
+    ev.stopPropagation();
+    if (isComposerBotLocked()) return;
+    closeEmojiPopover();
+    closeAttachSubmenu();
+    openQuickRepliesManagerModal({ sub, apiFetch, refreshInbox, onSelect: applyQuickReplyToComposer });
   });
 
-  directFileInput?.addEventListener('change', async () => {
-    const file = directFileInput.files?.[0];
+  // Botón Submenú de Adjuntos (+ / clip) dentro del campo de mensaje
+  attachTriggerBtn?.addEventListener('click', (ev) => {
+    ev.stopPropagation();
+    if (isComposerBotLocked()) return;
+    closeEmojiPopover();
+    if (!attachSubmenu) {
+      directFileInput?.click();
+      return;
+    }
+    const isOpen = attachSubmenu.style.display === 'grid' || attachSubmenu.style.display === 'flex';
+    if (isOpen) {
+      closeAttachSubmenu();
+    } else {
+      attachSubmenu.style.display = 'grid';
+      attachTriggerBtn.setAttribute('aria-expanded', 'true');
+      attachTriggerBtn.classList.add('is-open');
+    }
+  });
+
+  attachSubmenu?.addEventListener('click', (ev) => {
+    ev.stopPropagation();
+  });
+
+  document.getElementById('btn-sub-gallery')?.addEventListener('click', () => {
+    closeAttachSubmenu();
+    galleryFileInput?.click();
+  });
+
+  document.getElementById('btn-sub-camera')?.addEventListener('click', () => {
+    closeAttachSubmenu();
+    cameraFileInput?.click();
+  });
+
+  document.getElementById('btn-sub-document')?.addEventListener('click', () => {
+    closeAttachSubmenu();
+    documentFileInput?.click();
+  });
+
+  document.getElementById('btn-sub-quick-replies')?.addEventListener('click', () => {
+    closeAttachSubmenu();
+    openQuickRepliesManagerModal({ sub, apiFetch, refreshInbox, onSelect: applyQuickReplyToComposer });
+  });
+
+  document.getElementById('btn-sub-octuvia-rich')?.addEventListener('click', () => {
+    closeAttachSubmenu();
+    const activeConv = sub.conversations.find((c) => c.id === sub.selectedConversationId);
+    if (!activeConv) return;
+    openOctuviaRichComposerModal(activeConv, async () => {
+      await refreshInbox();
+    });
+  });
+
+  document.getElementById('btn-sub-location')?.addEventListener('click', () => {
+    closeAttachSubmenu();
+    const activeConv = sub.conversations.find((c) => c.id === sub.selectedConversationId);
+    if (!activeConv) return;
+
+    const openManualLocation = () => {
+      openOctuviaRichComposerModal(activeConv, async () => {
+        await refreshInbox();
+      });
+      setTimeout(() => {
+        const locTab = document.querySelector('#octuvia-rich-modal [data-rich-tab="location"]') as HTMLElement | null;
+        locTab?.click();
+      }, 40);
+    };
+
+    if (!navigator.geolocation) {
+      openManualLocation();
+      return;
+    }
+
+    showSystemToast('Obteniendo ubicación GPS…', 'Permite el acceso a tu ubicación para enviarla.', 'info');
+    navigator.geolocation.getCurrentPosition(
+      async (pos) => {
+        const latitude = Number(pos.coords.latitude.toFixed(6));
+        const longitude = Number(pos.coords.longitude.toFixed(6));
+        try {
+          await apiFetch(`/api/inbox/conversations/${activeConv.id}/messages`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              message_type: 'location',
+              body: `📍 Ubicación: ${latitude}, ${longitude}`,
+              location: { latitude, longitude, name: 'Mi ubicación actual' },
+            }),
+          });
+          showSystemToast('Ubicación enviada', `${latitude}, ${longitude}`, 'success');
+          await refreshInbox();
+        } catch (err) {
+          showSystemToast('Error enviando ubicación', (err as Error).message, 'danger');
+        }
+      },
+      () => {
+        openManualLocation();
+      },
+      { enableHighAccuracy: true, timeout: 8000 }
+    );
+  });
+
+  const handleSelectedMediaFile = async (file: File | undefined | null) => {
     if (!file) return;
 
     if (file.type.startsWith('image/')) {
@@ -5491,7 +5648,6 @@ export function bindOmnichannelInboxEvents(callbacks: {
           }
         },
       });
-      directFileInput.value = '';
       return;
     }
 
@@ -5509,6 +5665,14 @@ export function bindOmnichannelInboxEvents(callbacks: {
     } catch (err) {
       showSystemToast('Error adjuntando archivo', (err as Error).message, 'danger');
     }
+  };
+
+  [directFileInput, galleryFileInput, cameraFileInput, documentFileInput].forEach((inputEl) => {
+    inputEl?.addEventListener('change', async () => {
+      const file = inputEl.files?.[0];
+      inputEl.value = '';
+      await handleSelectedMediaFile(file);
+    });
   });
 
   document.getElementById('btn-clear-pending-media')?.addEventListener('click', () => {

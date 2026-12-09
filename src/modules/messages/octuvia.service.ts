@@ -20,6 +20,14 @@ import { normalizeChannelHandle } from "./handle-utils";
 import { applyReaction } from "./message-utils";
 import { emitInboxEvent } from "./whatsapp-qr-service";
 import { processInboundConversation } from "../bot/bot.engine";
+import {
+  buildSignedVpsMediaUrl,
+  compressMediaFileInPlace,
+  downloadRemoteMediaToVps,
+  getMediaStorageSettings,
+  MediaCategory,
+  OMNICHANNEL_MEDIA_DIR,
+} from "./vps-media.service";
 
 export interface OctuviaTenantConfig {
   enabled: boolean;
@@ -251,13 +259,75 @@ export function extractOctuviaMessageFields(msg: OctuviaMessage): {
 }
 
 /**
- * Sube un archivo local (/media/...) o dataURL a Octuvia POST /media y retorna su media_id.
+ * Descarga un archivo entrante de Octuvia a nuestro VPS (data/media/) y lo comprime sin pérdida visible
+ * para que nunca expire (Octuvia expira URLs en 1h) y no consuma cuota del proveedor.
+ */
+async function mirrorIncomingMediaToVps(
+  tenantId: string,
+  extracted: ReturnType<typeof extractOctuviaMessageFields>,
+  existingClient?: OctuviaClient
+): Promise<ReturnType<typeof extractOctuviaMessageFields>> {
+  if (!extracted || extracted.mediaType === "none") return extracted;
+  if (extracted.mediaUrl && extracted.mediaUrl.startsWith("/media/")) return extracted;
+
+  try {
+    const storageCfg = await getMediaStorageSettings(tenantId);
+    if (!storageCfg.vpsStorageEnabled) return extracted;
+
+    let remoteUrl = extracted.mediaUrl || "";
+    const octMediaId = String(extracted.metadataJson?.octuvia_media_id || "").trim();
+    if (!remoteUrl && octMediaId) {
+      try {
+        const client = existingClient || (await getOctuviaClient(tenantId));
+        const mediaInfo = await client.getMedia(octMediaId);
+        if (mediaInfo?.url) remoteUrl = mediaInfo.url;
+      } catch {
+        // continuar sin descargar si Octuvia no devuelve URL
+      }
+    }
+
+    if (!remoteUrl || !/^https?:\/\//i.test(remoteUrl)) return extracted;
+
+    const saved = await downloadRemoteMediaToVps({
+      remoteUrl,
+      category: extracted.mediaType as MediaCategory,
+      mimeType: extracted.mediaMimetype,
+      filename: extracted.mediaFilename,
+      compress: storageCfg.compressEnabled,
+    });
+
+    if (saved) {
+      return {
+        ...extracted,
+        mediaUrl: saved.localUrl,
+        mediaFilename: extracted.mediaFilename || saved.filename,
+        mediaMimetype: extracted.mediaMimetype || saved.mimeType,
+        metadataJson: {
+          ...extracted.metadataJson,
+          vps_cached: true,
+          vps_bytes: saved.bytes,
+        },
+      };
+    }
+  } catch (err) {
+    console.warn("[OCTUVIA-VPS-MEDIA] Error guardando media entrante en VPS:", (err as Error).message);
+  }
+  return extracted;
+}
+
+/**
+ * Resuelve un archivo local (/media/...) o dataURL para enviarlo por Octuvia:
+ * - Si el almacenamiento VPS está activo y hay dominio HTTPS público, comprime el archivo en el VPS
+ *   y entrega una URL firmada temporal (HMAC-SHA256) sin consumir cuota POST /media de Octuvia.
+ * - Si no hay dominio HTTPS (ej. localhost), hace fallback automático a POST /media de Octuvia.
  */
 async function uploadLocalMediaToOctuvia(
   client: OctuviaClient,
   mediaUrl: string,
   mediaFilename?: string,
-  mediaMimetype?: string
+  mediaMimetype?: string,
+  tenantId = "turbonetwork",
+  category?: MediaCategory
 ): Promise<{ media_id?: string; url?: string; link?: string }> {
   if (!mediaUrl) return {};
 
@@ -271,12 +341,38 @@ async function uploadLocalMediaToOctuvia(
     return { url: mediaUrl, link: mediaUrl };
   }
 
+  const storageCfg = await getMediaStorageSettings(tenantId).catch(() => ({
+    vpsStorageEnabled: true,
+    compressEnabled: true,
+    publicBaseUrl: "",
+    autoCleanupEnabled: false,
+    autoCleanupDays: 30,
+    autoCleanupTypes: ["image", "video", "audio", "document", "sticker"] as MediaCategory[],
+  }));
+  const canUseVpsSignedUrl =
+    storageCfg.vpsStorageEnabled && /^https:\/\//i.test(String(storageCfg.publicBaseUrl || "").trim());
+
   // Si es un data URL base64
   if (mediaUrl.startsWith("data:") && mediaUrl.includes(";base64,")) {
     const meta = mediaUrl.slice(5, mediaUrl.indexOf(";base64,"));
     const mime = mediaMimetype || meta.split(";")[0] || "application/octet-stream";
     const buf = Buffer.from(mediaUrl.slice(mediaUrl.indexOf(";base64,") + 8), "base64");
     const filename = mediaFilename || `upload_${Date.now()}.bin`;
+
+    if (canUseVpsSignedUrl) {
+      if (!fs.existsSync(OMNICHANNEL_MEDIA_DIR)) fs.mkdirSync(OMNICHANNEL_MEDIA_DIR, { recursive: true });
+      const ext = filename.includes(".") ? filename.split(".").pop()!.replace(/[^a-z0-9]/gi, "").slice(0, 8) : "bin";
+      const savedName = `vps_${category || "file"}_${Date.now()}_${Math.random().toString(36).slice(2, 6)}.${ext}`;
+      let finalPath = path.join(OMNICHANNEL_MEDIA_DIR, savedName);
+      fs.writeFileSync(finalPath, buf);
+      if (storageCfg.compressEnabled && category) {
+        const comp = await compressMediaFileInPlace(finalPath, category);
+        finalPath = comp.finalPath;
+      }
+      const signed = buildSignedVpsMediaUrl(storageCfg.publicBaseUrl, path.basename(finalPath), 900);
+      return { url: signed, link: signed };
+    }
+
     const uploaded = await client.uploadMedia(buf, filename, mime);
     return { media_id: uploaded.id };
   }
@@ -284,12 +380,20 @@ async function uploadLocalMediaToOctuvia(
   // Si es un archivo local guardado en /media/...
   if (mediaUrl.startsWith("/media/")) {
     const safeName = path.basename(mediaUrl);
-    const fullPath = path.join(process.cwd(), "data", "media", safeName);
+    let fullPath = path.join(OMNICHANNEL_MEDIA_DIR, safeName);
     if (fs.existsSync(fullPath)) {
+      if (storageCfg.compressEnabled && category) {
+        const comp = await compressMediaFileInPlace(fullPath, category);
+        fullPath = comp.finalPath;
+      }
+      if (canUseVpsSignedUrl) {
+        const signed = buildSignedVpsMediaUrl(storageCfg.publicBaseUrl, path.basename(fullPath), 900);
+        return { url: signed, link: signed };
+      }
       const buf = fs.readFileSync(fullPath);
       const uploaded = await client.uploadMedia(
         buf,
-        mediaFilename || safeName,
+        mediaFilename || path.basename(fullPath),
         mediaMimetype || "application/octet-stream"
       );
       return { media_id: uploaded.id };
@@ -427,7 +531,9 @@ export async function dispatchOctuviaMessageForConversation(
             client,
             options.mediaUrl || "",
             options.mediaFilename,
-            options.mediaMimetype
+            options.mediaMimetype,
+            tenantId,
+            msgType as MediaCategory
           );
 
       const mediaPayload: Record<string, any> = {};
@@ -761,7 +867,11 @@ export async function syncOctuviaConversations(
           );
           if ((dup.rowCount ?? 0) > 0) continue;
 
-          const extracted = extractOctuviaMessageFields(m);
+          const extracted = await mirrorIncomingMediaToVps(
+            tenantId,
+            extractOctuviaMessageFields(m),
+            client
+          );
           const isInbound = m.direction === "inbound";
           const timeLabel = formatTimeLabel(m.created_at);
           await db.query(
@@ -866,7 +976,10 @@ export async function processOctuviaWebhookEvent(
       }
     }
 
-    const extracted = extractOctuviaMessageFields(msg);
+    const extracted = await mirrorIncomingMediaToVps(
+      tenantId,
+      extractOctuviaMessageFields(msg)
+    );
     const timeLabel = formatTimeLabel(msg.created_at);
 
     // Resolver mensaje citado si reply_to viene poblado
@@ -995,7 +1108,10 @@ export async function processOctuviaWebhookEvent(
       },
       { id: msg.to, name: msg.contact?.name || msg.to }
     );
-    const extracted = extractOctuviaMessageFields(msg);
+    const extracted = await mirrorIncomingMediaToVps(
+      tenantId,
+      extractOctuviaMessageFields(msg)
+    );
     const timeLabel = formatTimeLabel(msg.created_at);
     const ins = await db.query(
       `INSERT INTO omnichannel_messages
