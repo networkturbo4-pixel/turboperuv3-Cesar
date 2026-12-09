@@ -4714,6 +4714,52 @@ export function bindOmnichannelInboxEvents(callbacks: {
     } catch {}
   });
 
+  // Atajo ESC para cerrar la conversación activa (cuando no hay modales/popovers abiertos encima)
+  const winEsc = window as unknown as Record<string, any>;
+  winEsc.__turboCloseActiveChat = () => {
+    if (sub.selectedConversationId === null) return;
+    // Si hay un modal, diálogo, menú contextual o popover abierto, no cerrar el chat todavía
+    if (
+      document.getElementById('omnichannel-floating-context-menu') ||
+      document.getElementById('crm-forward-modal-overlay') ||
+      document.getElementById('octuvia-rich-modal') ||
+      document.getElementById('octuvia-hub-modal') ||
+      document.querySelector('dialog[open]')
+    ) {
+      return;
+    }
+    const emojiPop = document.getElementById('chat-emoji-picker-popover');
+    if (emojiPop && emojiPop.style.display === 'flex') return;
+    const attachSub = document.getElementById('chat-attach-submenu');
+    if (attachSub && attachSub.style.display !== 'none') return;
+
+    sub.selectedConversationId = null;
+    sub.sideDrawerTab = 'none';
+    sub.replyingTo = null;
+    document.body.classList.remove('mobile-chat-open');
+    rerender();
+  };
+  if (!winEsc.__turboEscCloseChatBound) {
+    winEsc.__turboEscCloseChatBound = true;
+    document.addEventListener('keydown', (ev: KeyboardEvent) => {
+      if (ev.key !== 'Escape') return;
+      if (!document.getElementById('omnichannel-inbox-root')) return;
+      // Esperar 1 tick para que cualquier listener de cierre de popover/modal corra primero
+      const hadOverlay = Boolean(
+        document.getElementById('omnichannel-floating-context-menu') ||
+          document.getElementById('crm-forward-modal-overlay') ||
+          document.getElementById('octuvia-rich-modal') ||
+          document.getElementById('octuvia-hub-modal') ||
+          document.querySelector('dialog[open]') ||
+          document.getElementById('chat-emoji-picker-popover')?.style.display === 'flex' ||
+          (document.getElementById('chat-attach-submenu') &&
+            document.getElementById('chat-attach-submenu')!.style.display !== 'none')
+      );
+      if (hadOverlay) return;
+      winEsc.__turboCloseActiveChat?.();
+    });
+  }
+
   // Menú contextual (Click derecho) sobre cada conversación de la lista de chats
   document.querySelectorAll('.js-select-conv').forEach((convBtn) => {
     convBtn.addEventListener('contextmenu', (ev) => {
@@ -4764,10 +4810,10 @@ export function bindOmnichannelInboxEvents(callbacks: {
             messageId: m.id,
             sender: m.sender_name || 'Mensaje',
             body: m.body || '',
-            media_type: m.media_type,
-            media_url: m.media_url,
-            media_filename: m.media_filename,
-            conversations: sub.conversations,
+            mediaType: m.media_type || 'none',
+            mediaUrl: m.media_url || '',
+            mediaFilename: m.media_filename || '',
+            sub,
             apiFetch,
             refreshInbox,
           });

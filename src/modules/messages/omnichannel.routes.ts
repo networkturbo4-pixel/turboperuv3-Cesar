@@ -1464,8 +1464,6 @@ export const omnichannelRoutes: FastifyPluginAsync = async (fastify) => {
       }
       const origMsg = origMsgRes.rows[0];
 
-      const connRes = await db.query("SELECT * FROM channel_connections WHERE id = 1");
-      const conn = connRes.rows[0] || {};
       const agentName = request.authUser?.name || "Agente";
 
       const now = new Date();
@@ -1480,12 +1478,41 @@ export const omnichannelRoutes: FastifyPluginAsync = async (fastify) => {
         ]);
         if (convRes.rowCount === 0) continue;
         const conv = convRes.rows[0];
+        const convTenantId = conv.tenant_id || resolveTenantId(request);
+        const conn = (await db.getOrCreateChannelConnection(convTenantId)) || {};
 
         let deliveryVia = "meta";
         let waMsgId = "";
+        let octuviaMsgId = "";
         let initialDeliveryStatus = "sent";
+        let errorDetail = "";
 
-        if (conv.channel === "whatsapp") {
+        const octCfg = await getOctuviaConfig(convTenantId);
+        const octAccountForChannel =
+          String(conv.octuvia_account_id || "").trim() ||
+          resolveOctuviaAccountIdForChannel(octCfg, conv.channel);
+        const useOctuvia =
+          octCfg.enabled &&
+          ["whatsapp", "facebook", "instagram"].includes(conv.channel) &&
+          (Boolean(conv.octuvia_conversation_id) || Boolean(octAccountForChannel));
+
+        if (useOctuvia) {
+          deliveryVia = "octuvia";
+          const octRes = await dispatchOctuviaMessageForConversation(convTenantId, conv, {
+            body: origMsg.body || "",
+            mediaType: (origMsg.media_type || "none") as any,
+            mediaUrl: origMsg.media_url || "",
+            mediaFilename: origMsg.media_filename || "",
+            mediaMimetype: origMsg.media_mimetype || "",
+          });
+          if (octRes.success) {
+            octuviaMsgId = octRes.octuviaMessageId || "";
+            initialDeliveryStatus = octRes.status || "sent";
+          } else {
+            initialDeliveryStatus = "failed";
+            errorDetail = octRes.error || "Error reenviando por Octuvia";
+          }
+        } else if (conv.channel === "whatsapp") {
           deliveryVia = conn.wa_active_mode === "api" ? "wa-api" : "wa-qr";
           if (conn.wa_active_mode !== "api") {
             try {
@@ -1511,13 +1538,13 @@ export const omnichannelRoutes: FastifyPluginAsync = async (fastify) => {
             }
           }
         } else {
-          initialDeliveryStatus = "read";
+          initialDeliveryStatus = "sent";
         }
 
         const inserted = await db.query(
           `INSERT INTO omnichannel_messages
-           (conversation_id, sender_type, sender_name, body, delivery_via, time_label, media_type, media_url, media_filename, media_mimetype, delivery_status, is_forwarded, wa_message_id)
-           VALUES ($1, 'agent', $2, $3, $4, $5, $6, $7, $8, $9, $10, true, $11)
+           (conversation_id, sender_type, sender_name, body, delivery_via, time_label, media_type, media_url, media_filename, media_mimetype, delivery_status, is_forwarded, wa_message_id, octuvia_message_id, error_detail)
+           VALUES ($1, 'agent', $2, $3, $4, $5, $6, $7, $8, $9, $10, true, $11, $12, $13)
            RETURNING *`,
           [
             conv.id,
@@ -1531,6 +1558,8 @@ export const omnichannelRoutes: FastifyPluginAsync = async (fastify) => {
             origMsg.media_mimetype || "",
             initialDeliveryStatus,
             waMsgId,
+            octuviaMsgId,
+            errorDetail,
           ]
         );
         insertedMessages.push(inserted.rows[0]);
@@ -1547,6 +1576,7 @@ export const omnichannelRoutes: FastifyPluginAsync = async (fastify) => {
           [snippet, timeLabel, conv.id]
         );
 
+        emitInboxEvent({ type: "new_message", tenantId: convTenantId, conversationId: conv.id });
         forwardedCount++;
       }
 
