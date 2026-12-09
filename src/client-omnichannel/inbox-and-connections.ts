@@ -121,14 +121,21 @@ function applyBotComposerLock(mode: 'bot' | 'human' | 'paused'): void {
     btn.classList.toggle('active', locked);
     label.textContent = mode === 'human' ? 'Humano' : mode === 'paused' ? 'Pausado' : 'Bot';
   }
-  const form = document.getElementById('chat-composer-form');
+  const form = document.getElementById('chat-composer-form') as HTMLElement | null;
+  const botBanner = document.getElementById('chat-bot-lock-banner') as HTMLElement | null;
   const input = document.getElementById('chat-composer-input') as HTMLTextAreaElement | null;
   const emojiBtn = document.getElementById('btn-toggle-emoji-picker') as HTMLButtonElement | null;
   const attachBtn = document.getElementById('btn-attach-media-file') as HTMLButtonElement | null;
   const qrBtn = document.getElementById('btn-open-quick-replies-inline') as HTMLButtonElement | null;
   const actionBtn = document.getElementById('btn-chat-action') as HTMLButtonElement | null;
 
-  if (form) form.classList.toggle('is-bot-locked', locked);
+  if (form) {
+    form.classList.toggle('is-bot-locked', locked);
+    form.style.display = locked ? 'none' : '';
+  }
+  if (botBanner) {
+    botBanner.style.display = locked ? 'flex' : 'none';
+  }
   const disableAll = locked || !canCreate;
   if (input) {
     input.disabled = disableAll;
@@ -1408,10 +1415,10 @@ export function renderOmnichannelInboxModuleHtml(
                 </button>
                 <button
                   type="button"
-                  class="chat-header-action-btn ${sub.sideDrawerTab === 'customer' ? 'active' : ''}"
+                  class="chat-header-action-btn ${sub.sideDrawerTab !== 'none' ? 'active' : ''}"
                   id="btn-toggle-side-drawer-customer"
-                  title="Información del Cliente"
-                  aria-label="Información del cliente"
+                  title="Panel CRM (Cliente, Recibos, Tickets, Etiquetas y Notas)"
+                  aria-label="Panel CRM del cliente"
                 >
                   ${svgIcon('user', 15)}
                   <span class="chat-btn-label-desktop">${(() => {
@@ -1419,55 +1426,6 @@ export function renderOmnichannelInboxModuleHtml(
                     return matched ? `Cliente (${matched.customerCode || 'REG'})` : 'Cliente';
                   })()}</span>
                 </button>
-                <div class="chat-header-more-wrap">
-                  <button
-                    type="button"
-                    class="chat-header-action-btn"
-                    id="btn-chat-header-more"
-                    title="Más herramientas de conversación"
-                    aria-label="Más herramientas"
-                    aria-haspopup="menu"
-                    aria-expanded="false"
-                  >
-                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                      <circle cx="12" cy="12" r="1.5"></circle>
-                      <circle cx="19" cy="12" r="1.5"></circle>
-                      <circle cx="5" cy="12" r="1.5"></circle>
-                    </svg>
-                  </button>
-                  <div class="chat-header-more-popover" id="chat-header-more-popover" role="menu">
-                    <button type="button" class="chat-more-item ${sub.sideDrawerTab === 'tags' ? 'active' : ''}" id="btn-toggle-side-drawer-tags" role="menuitem">
-                      ${svgIcon('tag', 15)}
-                      <span>Etiquetas</span>
-                      <span class="chat-more-meta">${activeConvTags.length}</span>
-                    </button>
-                    <button type="button" class="chat-more-item ${sub.sideDrawerTab === 'notes' ? 'active' : ''}" id="btn-toggle-side-drawer-notes" role="menuitem">
-                      ${svgIcon('stickyNote', 15)}
-                      <span>Notas aparte</span>
-                      <span class="chat-more-meta">${activeNotes.length}</span>
-                    </button>
-                    <div class="chat-more-divider"></div>
-                    <button type="button" class="chat-more-item" id="btn-open-bot-studio" role="menuitem">
-                      ${svgIcon('sparkles', 15)}
-                      <span>Bot y base de conocimiento</span>
-                    </button>
-                    <button type="button" class="chat-more-item" id="btn-open-octuvia-hub-header" role="menuitem">
-                      ${svgIcon('globe', 15)}
-                      <span>Hub Octuvia (comentarios, leads)</span>
-                    </button>
-                    <div class="chat-more-divider"></div>
-                    <button
-                      type="button"
-                      class="chat-more-item ${activeConv.conversation_status === 'closed' ? 'active' : ''}"
-                      id="btn-toggle-conv-status"
-                      data-status="${activeConv.conversation_status === 'closed' ? 'closed' : 'open'}"
-                      role="menuitem"
-                    >
-                      ${svgIcon(activeConv.conversation_status === 'closed' ? 'refresh' : 'checkCircle', 15)}
-                      <span>${activeConv.conversation_status === 'closed' ? 'Reabrir conversación' : 'Cerrar conversación'}</span>
-                    </button>
-                  </div>
-                </div>
               </div>
             </div>
 
@@ -1677,7 +1635,22 @@ export function renderOmnichannelInboxModuleHtml(
                       ? 'Bot activo — cambia a Humano para escribir...'
                       : 'Mensaje...';
                     return `
-                  <form id="chat-composer-form" class="chat-composer-form ${isBotLocked ? 'is-bot-locked' : ''}">
+                  <!-- Aviso de bloqueo cuando el Bot IA está activo -->
+                  <div id="chat-bot-lock-banner" class="chat-bot-lock-banner" style="display:${isBotLocked ? 'flex' : 'none'};" role="status">
+                    <div class="chat-bot-lock-left">
+                      <span class="chat-bot-lock-ico" aria-hidden="true"><i class="ri-robot-2-line"></i></span>
+                      <div class="chat-bot-lock-copy">
+                        <strong><i class="ri-lock-2-line"></i> Bot IA activo en este chat</strong>
+                        <span>El asistente está respondiendo automáticamente. Toma el control para escribir.</span>
+                      </div>
+                    </div>
+                    <button type="button" id="btn-bot-banner-takeover" class="chat-bot-takeover-btn">
+                      <i class="ri-user-voice-line"></i>
+                      <span>Cambiar a Humano</span>
+                    </button>
+                  </div>
+
+                  <form id="chat-composer-form" class="chat-composer-form ${isBotLocked ? 'is-bot-locked' : ''}" style="${isBotLocked ? 'display:none;' : ''}">
                     <input type="file" id="chat-direct-file-input" accept="image/*,video/*,audio/*,.pdf,.doc,.docx,.xls,.xlsx,.txt,.zip" style="display:none;" />
                     <input type="file" id="chat-gallery-file-input" accept="image/*,video/*" style="display:none;" />
                     <input type="file" id="chat-camera-file-input" accept="image/*" capture="environment" style="display:none;" />
@@ -5475,6 +5448,11 @@ export function bindOmnichannelInboxEvents(callbacks: {
       });
     }
   }
+
+  // Banner de bloqueo Bot: botón 1-tap "Cambiar a Humano"
+  document.getElementById('btn-bot-banner-takeover')?.addEventListener('click', () => {
+    document.getElementById('btn-toggle-conv-bot-mode')?.click();
+  });
 
   // Botón Respuestas Rápidas inline (Desktop)
   document.getElementById('btn-open-quick-replies-inline')?.addEventListener('click', (ev) => {
