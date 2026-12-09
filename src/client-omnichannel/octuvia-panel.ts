@@ -68,9 +68,40 @@ export function renderOctuviaConnectionsCardHtml(
   const waSelected = conn.octuvia_whatsapp_account_id || '';
   const fbSelected = conn.octuvia_facebook_account_id || '';
   const igSelected = conn.octuvia_instagram_account_id || '';
-  const waAcc = accounts.find((a) => a.id === waSelected);
+  const waAccounts = accounts.filter((a) => a.platform === 'whatsapp');
   const fbAcc = accounts.find((a) => a.id === fbSelected);
   const igAcc = accounts.find((a) => a.id === igSelected);
+
+  const waLinesListHtml = waAccounts.length
+    ? `<div style="display:flex;flex-direction:column;gap:0.45rem;max-height:190px;overflow-y:auto;">
+        ${waAccounts
+          .map((a) => {
+            const isPrimary = a.id === waSelected;
+            const label = a.display_name || a.name || a.phone_number || a.id;
+            const phone = a.phone_number && a.phone_number !== label ? a.phone_number : '';
+            const statusOk = a.status === 'active';
+            return `
+              <div style="display:flex;align-items:center;justify-content:space-between;gap:0.5rem;padding:0.5rem 0.65rem;border-radius:10px;background:var(--surface-subtle);border:1px solid ${isPrimary ? 'var(--ui-accent,#2563eb)' : 'var(--widget-border)'};">
+                <div style="min-width:0;">
+                  <div style="font-size:0.8rem;font-weight:600;display:flex;align-items:center;gap:0.4rem;color:var(--text-primary);">
+                    <span style="width:7px;height:7px;border-radius:999px;background:${statusOk ? '#10b981' : '#f59e0b'};flex-shrink:0;"></span>
+                    <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc(label)}</span>
+                    ${isPrimary ? `<span style="font-size:0.65rem;padding:1px 6px;border-radius:999px;background:var(--ui-accent-soft,rgba(37,99,235,0.12));color:var(--ui-accent,#2563eb);">Principal</span>` : ''}
+                  </div>
+                  <div style="font-size:0.71rem;color:var(--text-muted);">${esc(phone || a.id)}${a.quality_rating ? ` · ${esc(a.quality_rating)}` : ''}</div>
+                </div>
+                <div style="display:flex;gap:0.25rem;flex-shrink:0;">
+                  <button type="button" class="btn btn-secondary btn-sm js-oct-wa-line-profile" data-acc-id="${esc(a.id)}" title="Editar perfil y zona horaria" style="padding:0.25rem 0.45rem;font-size:0.72rem;" ${disabledAttr}>Perfil</button>
+                  <button type="button" class="btn btn-secondary btn-sm js-oct-wa-line-reconnect" data-acc-id="${esc(a.id)}" title="Reconectar número" style="padding:0.25rem 0.45rem;font-size:0.72rem;" ${disabledAttr}>↻</button>
+                </div>
+              </div>
+            `;
+          })
+          .join('')}
+      </div>`
+    : `<div style="padding:0.65rem;border-radius:10px;background:var(--surface-subtle);border:1px dashed var(--widget-border);font-size:0.76rem;color:var(--text-muted);">
+        Sin números sincronizados aún. Conecta uno o varios números WhatsApp y pulsa <strong>Sincronizar</strong>.
+      </div>`;
 
   return `
     <!-- 1. CREDENCIALES PRINCIPALES Y WEBHOOK DE OCTUVIA -->
@@ -148,25 +179,29 @@ export function renderOctuviaConnectionsCardHtml(
 
     <!-- 2. CANALES CONECTADOS VÍA OCTUVIA (WHATSAPP, MESSENGER E INSTAGRAM DM) -->
     <div class="config-grid-3">
-      <!-- WHATSAPP OCTUVIA -->
+      <!-- WHATSAPP OCTUVIA (MULTI-NÚMERO) -->
       <div class="crm-widget" style="border-top:3px solid #10b981;display:flex;flex-direction:column;justify-content:space-between;gap:0.9rem;">
         <div style="display:flex;flex-direction:column;gap:0.8rem;">
           <div style="display:flex;align-items:center;justify-content:space-between;">
             <div style="display:flex;align-items:center;gap:0.55rem;">
-              <span style="width:36px;height:36px;border-radius:10px;background:#10b981;color:#fff;display:inline-flex;align-items:center;justify-content:center;font-weight:800;font-size:15px;">WA</span>
+              <span style="width:36px;height:36px;border-radius:10px;background:rgba(16,185,129,0.12);color:#10b981;border:1px solid rgba(16,185,129,0.24);display:inline-flex;align-items:center;justify-content:center;font-size:19px;">
+                <i class="ri-whatsapp-line"></i>
+              </span>
               <div>
-                <h4 style="font-size:1rem;margin:0;">WhatsApp (Octuvia)</h4>
-                <span style="font-size:0.73rem;color:var(--text-muted);">${esc(waAcc?.phone_number || waAcc?.display_name || 'Cloud API y Coexistencia')}</span>
+                <h4 style="font-size:1rem;margin:0;">WhatsApp (Multi-línea)</h4>
+                <span style="font-size:0.73rem;color:var(--text-muted);">${waAccounts.length} línea(s) conectada(s)</span>
               </div>
             </div>
-            <span class="micro-perm-pill ${waSelected ? 'on' : 'off'}">
+            <span class="micro-perm-pill ${waSelected || waAccounts.length > 0 ? 'on' : 'off'}">
               <span class="status-dot"></span>
-              <span>${waSelected ? 'Configurado' : 'Sin asignar'}</span>
+              <span>${waAccounts.length > 1 ? `${waAccounts.length} líneas` : waSelected || waAccounts.length === 1 ? 'Activo' : 'Sin asignar'}</span>
             </span>
           </div>
 
+          ${waLinesListHtml}
+
           <div class="form-group">
-            <label class="form-label" for="octuvia-wa-account">Cuenta WhatsApp (acc_…)</label>
+            <label class="form-label" for="octuvia-wa-account">Línea principal por defecto (acc_…)</label>
             <select id="octuvia-wa-account" class="form-control" ${disabledAttr}>
               ${renderAccountOptions('whatsapp', waSelected)}
             </select>
@@ -178,7 +213,7 @@ export function renderOctuviaConnectionsCardHtml(
           </div>
 
           <div class="form-group">
-            <label class="form-label" for="octuvia-wa-onboarding">Modalidad de conexión WhatsApp</label>
+            <label class="form-label" for="octuvia-wa-onboarding">Modalidad para agregar nuevo número</label>
             <select id="octuvia-wa-onboarding" class="form-control" ${disabledAttr}>
               <option value="cloud_api">Cloud API (Solo API)</option>
               <option value="business_app">Business App (Coexistencia con móvil)</option>
@@ -188,7 +223,7 @@ export function renderOctuviaConnectionsCardHtml(
 
         <div style="display:flex;flex-direction:column;gap:0.45rem;">
           <button type="button" class="btn btn-primary btn-sm js-octuvia-connect-link" data-platform="whatsapp" ${disabledAttr}>
-            + Conectar WhatsApp (Connect Link)
+            + Agregar WhatsApp (Connect Link)
           </button>
           <div style="display:flex;gap:0.45rem;">
             <button type="button" class="btn btn-secondary btn-sm" id="btn-octuvia-wa-credentials" style="flex:1;" ${disabledAttr}>Credenciales</button>
@@ -203,9 +238,11 @@ export function renderOctuviaConnectionsCardHtml(
         <div style="display:flex;flex-direction:column;gap:0.8rem;">
           <div style="display:flex;align-items:center;justify-content:space-between;">
             <div style="display:flex;align-items:center;gap:0.55rem;">
-              <span style="width:36px;height:36px;border-radius:10px;background:#2563eb;color:#fff;display:inline-flex;align-items:center;justify-content:center;font-weight:800;font-size:15px;">FB</span>
+              <span style="width:36px;height:36px;border-radius:10px;background:rgba(37,99,235,0.12);color:#2563eb;border:1px solid rgba(37,99,235,0.24);display:inline-flex;align-items:center;justify-content:center;font-size:19px;">
+                <i class="ri-messenger-line"></i>
+              </span>
               <div>
-                <h4 style="font-size:1rem;margin:0;">Facebook Messenger (Octuvia)</h4>
+                <h4 style="font-size:1rem;margin:0;">Facebook Messenger</h4>
                 <span style="font-size:0.73rem;color:var(--text-muted);">${esc(fbAcc?.display_name || fbAcc?.name || 'Mensajes, Comentarios y Leads')}</span>
               </div>
             </div>
@@ -247,9 +284,11 @@ export function renderOctuviaConnectionsCardHtml(
         <div style="display:flex;flex-direction:column;gap:0.8rem;">
           <div style="display:flex;align-items:center;justify-content:space-between;">
             <div style="display:flex;align-items:center;gap:0.55rem;">
-              <span style="width:36px;height:36px;border-radius:10px;background:linear-gradient(135deg,#f59e0b,#ec4899,#8b5cf6);color:#fff;display:inline-flex;align-items:center;justify-content:center;font-weight:800;font-size:15px;">IG</span>
+              <span style="width:36px;height:36px;border-radius:10px;background:rgba(236,72,153,0.12);color:#ec4899;border:1px solid rgba(236,72,153,0.24);display:inline-flex;align-items:center;justify-content:center;font-size:19px;">
+                <i class="ri-instagram-line"></i>
+              </span>
               <div>
-                <h4 style="font-size:1rem;margin:0;">Instagram DM (Octuvia)</h4>
+                <h4 style="font-size:1rem;margin:0;">Instagram DM</h4>
                 <span style="font-size:0.73rem;color:var(--text-muted);">${esc(igAcc?.username || igAcc?.display_name || 'DMs, Historias y Menciones')}</span>
               </div>
             </div>
@@ -453,8 +492,7 @@ export function bindOctuviaConnectionsEvents(callbacks: {
     });
   });
 
-  document.getElementById('btn-octuvia-wa-reconnect')?.addEventListener('click', async () => {
-    const accId = getAccountIdValue('octuvia-wa-account', 'octuvia-wa-account-manual');
+  const runReconnect = async (accId: string) => {
     if (!accId) {
       showMsg('Selecciona o ingresa el Account ID de WhatsApp primero.', 'error');
       return;
@@ -466,33 +504,9 @@ export function bindOctuviaConnectionsEvents(callbacks: {
     } catch (err: any) {
       showMsg(`Error al reconectar: ${err.message}`, 'error');
     }
-  });
+  };
 
-  document.getElementById('btn-octuvia-wa-credentials')?.addEventListener('click', async () => {
-    const waba_id = window.prompt('WhatsApp Business Account ID (waba_id):');
-    if (!waba_id) return;
-    const phone_number_id = window.prompt('Phone Number ID (phone_number_id):');
-    if (!phone_number_id) return;
-    const access_token = window.prompt('System User Access Token (access_token):');
-    if (!access_token) return;
-    const app_secret = window.prompt('Meta App Secret (app_secret):');
-    if (!app_secret) return;
-    const name = window.prompt('Nombre interno del número (opcional, ej. Ventas):') || undefined;
-    try {
-      showMsg('Conectando WhatsApp con credenciales Cloud API en Octuvia...');
-      await apiOctuvia('/api/octuvia/accounts/whatsapp/credentials', {
-        method: 'POST',
-        body: JSON.stringify({ waba_id, phone_number_id, access_token, app_secret, name }),
-      });
-      showMsg('Número WhatsApp conectado exitosamente vía Octuvia.', 'success');
-      await callbacks.onReloadConnections();
-    } catch (err: any) {
-      showMsg(`Error conectando credenciales: ${err.message}`, 'error');
-    }
-  });
-
-  document.getElementById('btn-octuvia-wa-profile')?.addEventListener('click', async () => {
-    const accId = getAccountIdValue('octuvia-wa-account', 'octuvia-wa-account-manual');
+  const runProfileEdit = async (accId: string) => {
     if (!accId) {
       showMsg('Selecciona o ingresa el Account ID de WhatsApp primero.', 'error');
       return;
@@ -520,6 +534,42 @@ export function bindOctuviaConnectionsEvents(callbacks: {
     } catch (err: any) {
       showMsg(`Error actualizando perfil WA: ${err.message}`, 'error');
     }
+  };
+
+  document.getElementById('btn-octuvia-wa-credentials')?.addEventListener('click', async () => {
+    const waba_id = window.prompt('WhatsApp Business Account ID (waba_id):');
+    if (!waba_id) return;
+    const phone_number_id = window.prompt('Phone Number ID (phone_number_id):');
+    if (!phone_number_id) return;
+    const access_token = window.prompt('System User Access Token (access_token):');
+    if (!access_token) return;
+    const app_secret = window.prompt('Meta App Secret (app_secret):');
+    if (!app_secret) return;
+    const name = window.prompt('Nombre interno del número (opcional, ej. Ventas):') || undefined;
+    try {
+      showMsg('Conectando WhatsApp con credenciales Cloud API en Octuvia...');
+      await apiOctuvia('/api/octuvia/accounts/whatsapp/credentials', {
+        method: 'POST',
+        body: JSON.stringify({ waba_id, phone_number_id, access_token, app_secret, name }),
+      });
+      showMsg('Número WhatsApp conectado exitosamente vía Octuvia.', 'success');
+      await callbacks.onReloadConnections();
+    } catch (err: any) {
+      showMsg(`Error conectando credenciales: ${err.message}`, 'error');
+    }
+  });
+
+  document.getElementById('btn-octuvia-wa-reconnect')?.addEventListener('click', () => {
+    void runReconnect(getAccountIdValue('octuvia-wa-account', 'octuvia-wa-account-manual'));
+  });
+  document.getElementById('btn-octuvia-wa-profile')?.addEventListener('click', () => {
+    void runProfileEdit(getAccountIdValue('octuvia-wa-account', 'octuvia-wa-account-manual'));
+  });
+  document.querySelectorAll('.js-oct-wa-line-reconnect').forEach((b) => {
+    b.addEventListener('click', () => void runReconnect((b as HTMLElement).dataset.accId || ''));
+  });
+  document.querySelectorAll('.js-oct-wa-line-profile').forEach((b) => {
+    b.addEventListener('click', () => void runProfileEdit((b as HTMLElement).dataset.accId || ''));
   });
 
   document.getElementById('btn-open-octuvia-hub')?.addEventListener('click', () => {

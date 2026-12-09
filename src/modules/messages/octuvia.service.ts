@@ -641,13 +641,23 @@ export async function upsertOctuviaConversation(
     }
   }
 
-  // 2. Buscar por (tenant_id, channel, contact_handle)
-  const existing = await db.query(
-    `SELECT * FROM omnichannel_conversations
-     WHERE tenant_id = $1 AND channel = $2 AND contact_handle = $3
-     LIMIT 1`,
-    [tenantId, channel, canonicalHandle]
-  );
+  // 2. Buscar por (tenant_id, channel, octuvia_account_id, contact_handle) para soportar Multi-WhatsApp
+  const targetAccId = String(octConv.account_id || "").trim();
+  const existing = targetAccId
+    ? await db.query(
+        `SELECT * FROM omnichannel_conversations
+         WHERE tenant_id = $1 AND channel = $2 AND contact_handle = $3
+           AND (octuvia_account_id = $4 OR octuvia_account_id = '')
+         ORDER BY CASE WHEN octuvia_account_id = $4 THEN 0 ELSE 1 END
+         LIMIT 1`,
+        [tenantId, channel, canonicalHandle, targetAccId]
+      )
+    : await db.query(
+        `SELECT * FROM omnichannel_conversations
+         WHERE tenant_id = $1 AND channel = $2 AND contact_handle = $3
+         LIMIT 1`,
+        [tenantId, channel, canonicalHandle]
+      );
 
   if (existing.rows[0]) {
     const updated = await db.query(

@@ -920,18 +920,33 @@ export const omnichannelRoutes: FastifyPluginAsync = async (fastify) => {
 
   fastify.post("/inbox/conversations", async (request, reply) => {
     try {
-      const { contact_name, contact_handle, channel = "whatsapp" } = (request.body as any) || {};
+      const {
+        contact_name,
+        contact_handle,
+        channel = "whatsapp",
+        octuvia_account_id = "",
+      } = (request.body as any) || {};
       if (!contact_name || !contact_handle) {
         return reply.status(400).send({ error: "Nombre y número o contacto son obligatorios." });
       }
       const cleanName = String(contact_name).trim();
       const cleanHandle = normalizeChannelHandle(channel, String(contact_handle));
+      const cleanAccountId = String(octuvia_account_id || "").trim();
 
       const tenantId = resolveTenantId(request);
-      const existing = await db.query(
-        "SELECT id FROM omnichannel_conversations WHERE tenant_id = $1 AND channel = $2 AND contact_handle = $3 LIMIT 1",
-        [tenantId, channel, cleanHandle]
-      );
+      const existing = cleanAccountId
+        ? await db.query(
+            `SELECT id FROM omnichannel_conversations
+             WHERE tenant_id = $1 AND channel = $2 AND contact_handle = $3 AND octuvia_account_id = $4
+             LIMIT 1`,
+            [tenantId, channel, cleanHandle, cleanAccountId]
+          )
+        : await db.query(
+            `SELECT id FROM omnichannel_conversations
+             WHERE tenant_id = $1 AND channel = $2 AND contact_handle = $3
+             LIMIT 1`,
+            [tenantId, channel, cleanHandle]
+          );
       if (existing.rowCount && existing.rowCount > 0) {
         await db.query(
           `UPDATE omnichannel_conversations
@@ -949,10 +964,10 @@ export const omnichannelRoutes: FastifyPluginAsync = async (fastify) => {
       const randomColor = colors[Math.floor(Math.random() * colors.length)];
       const ins = await db.query(
         `INSERT INTO omnichannel_conversations
-         (tenant_id, channel, contact_name, contact_handle, avatar_color, unread_count, estimated_value, tag, tags_json, last_message_text, last_message_time)
-         VALUES ($1, $2, $3, $4, $5, 0, 0, 'Nuevo', '[]', 'Conversación iniciada', 'Ahora')
+         (tenant_id, channel, contact_name, contact_handle, octuvia_account_id, avatar_color, unread_count, estimated_value, tag, tags_json, last_message_text, last_message_time)
+         VALUES ($1, $2, $3, $4, $5, $6, 0, 0, 'Nuevo', '[]', 'Conversación iniciada', 'Ahora')
          RETURNING id`,
-        [tenantId, channel, cleanName, cleanHandle, randomColor]
+        [tenantId, channel, cleanName, cleanHandle, cleanAccountId, randomColor]
       );
 
       return reply.send({ id: ins.rows[0].id, success: true });

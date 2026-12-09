@@ -645,9 +645,10 @@ class OmnichannelDatabase {
       }
 
       await this.rawQuery(`DROP INDEX IF EXISTS idx_omnichannel_conv_channel_handle`);
+      await this.rawQuery(`DROP INDEX IF EXISTS idx_omnichannel_conv_tenant_channel_handle`);
       await this.rawQuery(
-        `CREATE UNIQUE INDEX IF NOT EXISTS idx_omnichannel_conv_tenant_channel_handle
-         ON omnichannel_conversations (tenant_id, channel, contact_handle)`
+        `CREATE UNIQUE INDEX IF NOT EXISTS idx_omnichannel_conv_tenant_channel_acc_handle
+         ON omnichannel_conversations (tenant_id, channel, octuvia_account_id, contact_handle)`
       );
       await this.rawQuery(
         `CREATE INDEX IF NOT EXISTS idx_omnichannel_msg_conv_id

@@ -21,6 +21,11 @@ import {
   openOctuviaRichComposerModal,
   openOctuviaHubModal,
 } from './octuvia-panel';
+import {
+  bindHeaderOverflowMenu,
+  bindMobileEdgeSwipeBack,
+  bindMobileDrawerSwipeDismiss,
+} from './mobile-gestures';
 import { computeCleanInitials } from '../modules/messages/handle-utils';
 import { formatDateSeparatorLabel, dayKey } from '../modules/messages/message-utils';
 
@@ -147,6 +152,7 @@ export interface OmnichannelSubState {
   users: UserItem[];
   selectedConversationId: number | null;
   channelFilter: 'all' | 'whatsapp' | 'facebook' | 'instagram' | 'tiktok';
+  accountFilter?: string;
   tagFilter: string;
   messageLimit?: number;
   messageSearch?: { open: boolean; query: string };
@@ -612,8 +618,24 @@ export function renderOmnichannelInboxModuleHtml(
   canCreate: boolean
 ): string {
   const conn = sub.connections || ({} as any);
+  const allOctAccounts: any[] = Array.isArray(conn.octuvia_accounts_json)
+    ? conn.octuvia_accounts_json
+    : [];
+  const waAccounts = allOctAccounts.filter((a) => a && a.platform === 'whatsapp');
+  const getAccountShortLabel = (accId?: string | null): string => {
+    if (!accId) return '';
+    const found = allOctAccounts.find((a) => a.id === accId);
+    if (!found) return '';
+    const name = String(found.display_name || found.name || '').trim();
+    const phone = String(found.phone_number || '').trim();
+    if (name) return name;
+    if (phone) return `···${phone.slice(-4)}`;
+    return accId.slice(0, 8);
+  };
+
   const filteredConvs = sub.conversations.filter((c) => {
     if (sub.channelFilter !== 'all' && c.channel !== sub.channelFilter) return false;
+    if (sub.accountFilter && (c.octuvia_account_id || '') !== sub.accountFilter) return false;
     if (sub.tagFilter && sub.tagFilter !== 'all') {
       const convTags = parseTagsJson(c.tags_json);
       const legacyMatch = c.tag && c.tag.toLowerCase() === sub.tagFilter.toLowerCase();
@@ -663,19 +685,24 @@ export function renderOmnichannelInboxModuleHtml(
       const assignedAgent = c.assigned_user_id
         ? sub.users.find((u) => u.id === c.assigned_user_id)
         : null;
+      const waLineLabel =
+        waAccounts.length > 1 && c.channel === 'whatsapp' && c.octuvia_account_id
+          ? getAccountShortLabel(c.octuvia_account_id)
+          : '';
 
       return `
         <button type="button" class="conv-item ${isSelected ? 'active' : ''} js-select-conv" data-conv-id="${c.id}">
           <div class="conv-avatar" style="background:${c.avatar_color};">
             <span>${initials || 'WA'}</span>
             <span class="conv-channel-badge ch-${c.channel}" title="${channelLabel(c.channel)}">
-              ${svgIcon(channelIconName(c.channel), 11)}
+              ${filledBrandIcon(c.channel, 11)}
             </span>
           </div>
           <div style="flex:1;overflow:hidden;min-width:0;">
             <div style="display:flex;align-items:center;justify-content:space-between;gap:0.4rem;">
-              <strong style="font-size:0.86rem;color:var(--text-primary);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">
-                ${c.contact_name}
+              <strong style="font-size:0.86rem;color:var(--text-primary);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:inline-flex;align-items:center;gap:0.35rem;">
+                <span>${c.contact_name}</span>
+                ${waLineLabel ? `<span class="conv-line-badge" title="Línea: ${escapeHtml(waLineLabel)}">${escapeHtml(waLineLabel)}</span>` : ''}
               </strong>
               <span style="font-size:0.7rem;color:var(--text-muted);flex:none;">${c.last_message_time}</span>
             </div>
@@ -947,21 +974,35 @@ export function renderOmnichannelInboxModuleHtml(
       // Mensaje estándar (no audio, no imagen standalone, no video standalone)
       const cleanBody = m.body && m.body !== '[Audio enviado]' ? m.body : '';
       const previewCardsHtml = cleanBody ? renderLinkPreviewCardsHtml(cleanBody) : '';
+      const prevMsg = idx > 0 ? activeMessages[idx - 1] : null;
+      const sameSenderAsPrev =
+        Boolean(prevMsg) &&
+        prevMsg!.sender_type === m.sender_type &&
+        prevMsg!.sender_name === m.sender_name;
+      const cleanSenderDisplay =
+        !isIncoming && !isChatbot && m.sender_type !== 'broadcast' && /whatsapp web|servidor interno/i.test(m.sender_name || '')
+          ? 'Tú'
+          : m.sender_name;
+
       return `
-        <div class="chat-msg-row ${isIncoming ? 'incoming' : 'outgoing'} ${isChatbot ? 'is-chatbot' : ''} ${highlightClass}" data-id="${m.id}" data-sender="${escapeHtml(m.sender_name)}" data-body="${escapeHtml(cleanBody)}" data-media-type="${m.media_type || 'none'}" data-media-url="${m.media_url || ''}" data-is-incoming="${isIncoming}" data-is-deleted="${Boolean(m.is_deleted)}" data-is-edited="${Boolean(m.is_edited)}">
+        <div class="chat-msg-row ${isIncoming ? 'incoming' : 'outgoing'} ${isChatbot ? 'is-chatbot' : ''} ${sameSenderAsPrev ? 'is-grouped' : ''} ${highlightClass}" data-id="${m.id}" data-sender="${escapeHtml(m.sender_name)}" data-body="${escapeHtml(cleanBody)}" data-media-type="${m.media_type || 'none'}" data-media-url="${m.media_url || ''}" data-is-incoming="${isIncoming}" data-is-deleted="${Boolean(m.is_deleted)}" data-is-edited="${Boolean(m.is_edited)}">
           <div class="chat-swipe-indicator-reply">${svgIcon('cornerUpLeft', 16)}</div>
           <div class="chat-msg-bubble ${isLatest ? 'latest-target' : ''}">
             ${forwardedLabelHtml}
-            <div style="display:flex;align-items:center;justify-content:space-between;gap:0.75rem;margin-bottom:0.25rem;font-size:0.7rem;opacity:0.82;">
-              <strong style="display:inline-flex;align-items:center;gap:0.3rem;">
-                ${isChatbot ? svgIcon('bot', 12) : m.sender_type === 'broadcast' ? svgIcon('megaphone', 12) : ''}
-                <span>${m.sender_name}</span>
-              </strong>
-              <span>${deliveryBadgeLabel(m.delivery_via)}</span>
-            </div>
+            ${
+              !sameSenderAsPrev || isChatbot || m.sender_type === 'broadcast'
+                ? `<div class="chat-msg-meta-top">
+                    <strong class="chat-msg-sender-name">
+                      ${isChatbot ? svgIcon('bot', 12) : m.sender_type === 'broadcast' ? svgIcon('megaphone', 12) : ''}
+                      <span>${escapeHtml(cleanSenderDisplay)}</span>
+                    </strong>
+                    <span class="chat-msg-via-label">${deliveryBadgeLabel(m.delivery_via)}</span>
+                  </div>`
+                : ''
+            }
             ${quotedReplyHtml}
             ${renderMessageMediaHtml(m)}
-            ${m.is_deleted ? `<div style="font-style:italic;opacity:0.72;display:flex;align-items:center;gap:0.35rem;">🚫 Este mensaje fue eliminado</div>` : (cleanBody ? `<div style="white-space:pre-wrap;word-break:break-word;">${renderFormattedMessageText(cleanBody)}</div>` : '')}
+            ${m.is_deleted ? `<div style="font-style:italic;opacity:0.72;display:flex;align-items:center;gap:0.35rem;">Este mensaje fue eliminado</div>` : (cleanBody ? `<div class="chat-msg-text">${renderFormattedMessageText(cleanBody)}</div>` : '')}
             ${!m.is_deleted ? previewCardsHtml : ''}
             <div class="chat-msg-footer-row">
               <span class="chat-msg-time">${m.time_label}</span>
@@ -999,9 +1040,13 @@ export function renderOmnichannelInboxModuleHtml(
     <div class="inbox-workspace-100vh">
       <header class="inbox-compact-header">
         <div class="inbox-header-title-box" style="display:flex;align-items:center;gap:0.65rem;flex-wrap:wrap;">
-          <h1 style="font-size:1.2rem;font-weight:700;margin:0;color:var(--text-primary);">Bandeja de mensajes</h1>
           ${
-            conn.wa_active_mode === 'qr'
+            conn.octuvia_enabled
+              ? `<span class="tag-pill-minimal" style="--tag-color:#10b981;">
+                  <span class="tag-dot" style="background:#10b981;"></span>
+                  <span>Octuvia activo</span>
+                </span>`
+              : conn.wa_active_mode === 'qr'
               ? `<span id="inbox-wa-live-pill" class="tag-pill-minimal" style="--tag-color:${conn.wa_qr_status === 'connected' ? '#10b981' : '#f59e0b'};">
                   <span class="tag-dot" id="inbox-wa-live-dot"></span>
                   <span id="inbox-wa-live-label">${conn.wa_qr_status === 'connected' ? 'WhatsApp en vivo' : conn.wa_qr_status === 'reconnecting' ? 'Reconectando...' : 'QR pendiente'}</span>
@@ -1115,6 +1160,25 @@ export function renderOmnichannelInboxModuleHtml(
                 )
                 .join('')}
             </div>
+
+            ${
+              waAccounts.length > 1 && (sub.channelFilter === 'whatsapp' || sub.channelFilter === 'all')
+                ? `<div class="wa-lines-subfilter-row" role="tablist" aria-label="Filtrar por línea de WhatsApp">
+                    <button type="button" class="wa-line-chip ${!sub.accountFilter ? 'active' : ''} js-filter-account" data-account-id="">
+                      Todas (${waAccounts.length})
+                    </button>
+                    ${waAccounts
+                      .map((acc) => {
+                        const lbl = getAccountShortLabel(acc.id);
+                        return `<button type="button" class="wa-line-chip ${sub.accountFilter === acc.id ? 'active' : ''} js-filter-account" data-account-id="${escapeHtml(acc.id)}">
+                          <span class="wa-line-chip-dot"></span>
+                          <span>${escapeHtml(lbl)}</span>
+                        </button>`;
+                      })
+                      .join('')}
+                  </div>`
+                : ''
+            }
 
             <!-- Filtro rápido por Etiquetas Minimalistas -->
             <div style="display:flex;align-items:center;flex-wrap:wrap;gap:0.3rem;overflow:visible;padding-bottom:0.15rem;">
@@ -1296,8 +1360,8 @@ export function renderOmnichannelInboxModuleHtml(
               <div class="chat-contact-actions">
                 <button
                   type="button"
-                  class="chat-header-action-btn ${
-                    (convBotModeCache.get(activeConv.id) || 'bot') === 'bot' ? 'active' : ''
+                  class="chat-header-action-btn chat-bot-pill ${
+                    (convBotModeCache.get(activeConv.id) || 'bot') === 'bot' ? 'is-bot-on' : ''
                   }"
                   id="btn-toggle-conv-bot-mode"
                   data-conv-id="${activeConv.id}"
@@ -1305,6 +1369,7 @@ export function renderOmnichannelInboxModuleHtml(
                   data-mode="${convBotModeCache.get(activeConv.id) || 'bot'}"
                   title="Cambiar modo Bot / Humano en esta conversación"
                 >
+                  <span class="chat-mode-dot" aria-hidden="true"></span>
                   ${svgIcon('bot', 15)}
                   <span class="chat-btn-label-desktop" id="conv-bot-mode-label">${
                     convBotModeCache.get(activeConv.id) === 'human'
@@ -1313,34 +1378,6 @@ export function renderOmnichannelInboxModuleHtml(
                       ? 'Pausado'
                       : 'Bot'
                   }</span>
-                </button>
-                <button
-                  type="button"
-                  class="chat-header-action-btn"
-                  id="btn-open-bot-studio"
-                  title="Configurar Bot y Base de Conocimientos"
-                >
-                  ${svgIcon('sparkles', 15)}
-                  <span class="chat-btn-label-desktop">Bot & KB</span>
-                </button>
-                <button
-                  type="button"
-                  class="chat-header-action-btn"
-                  id="btn-open-octuvia-hub-header"
-                  title="Hub Octuvia: Comentarios, Menciones, Leads, Conversiones y Diagnóstico"
-                >
-                  <span style="display:inline-flex;align-items:center;justify-content:center;width:16px;height:16px;border-radius:4px;background:#6D28D9;color:#fff;font-size:10px;font-weight:800;">O</span>
-                  <span class="chat-btn-label-desktop">Octuvia</span>
-                </button>
-                <button
-                  type="button"
-                  class="chat-header-action-btn ${activeConv.conversation_status === 'closed' ? 'active' : ''}"
-                  id="btn-toggle-conv-status"
-                  data-status="${activeConv.conversation_status === 'closed' ? 'closed' : 'open'}"
-                  title="${activeConv.conversation_status === 'closed' ? 'Reabrir conversación' : 'Cerrar conversación'}"
-                >
-                  ${svgIcon(activeConv.conversation_status === 'closed' ? 'refresh' : 'checkCircle', 15)}
-                  <span class="chat-btn-label-desktop">${activeConv.conversation_status === 'closed' ? 'Reabrir' : 'Cerrar'}</span>
                 </button>
                 <button
                   type="button"
@@ -1355,17 +1392,6 @@ export function renderOmnichannelInboxModuleHtml(
                 </button>
                 <button
                   type="button"
-                  class="chat-header-action-btn ${sub.sideDrawerTab === 'tags' ? 'active' : ''}"
-                  id="btn-toggle-side-drawer-tags"
-                  title="Etiquetas (${activeConvTags.length})"
-                  aria-label="Etiquetas de la conversación"
-                >
-                  ${svgIcon('tag', 15)}
-                  <span class="chat-btn-label-desktop">Etiquetas (${activeConvTags.length})</span>
-                  ${activeConvTags.length > 0 ? `<span class="chat-btn-badge-mobile">${activeConvTags.length}</span>` : ''}
-                </button>
-                <button
-                  type="button"
                   class="chat-header-action-btn ${sub.sideDrawerTab === 'customer' ? 'active' : ''}"
                   id="btn-toggle-side-drawer-customer"
                   title="Información del Cliente"
@@ -1377,17 +1403,55 @@ export function renderOmnichannelInboxModuleHtml(
                     return matched ? `Cliente (${matched.customerCode || 'REG'})` : 'Cliente';
                   })()}</span>
                 </button>
-                <button
-                  type="button"
-                  class="chat-header-action-btn ${sub.sideDrawerTab === 'notes' ? 'active' : ''}"
-                  id="btn-toggle-side-drawer-notes"
-                  title="Notas Aparte (${activeNotes.length})"
-                  aria-label="Notas internas del cliente"
-                >
-                  ${svgIcon('stickyNote', 15)}
-                  <span class="chat-btn-label-desktop">Notas Aparte (${activeNotes.length})</span>
-                  ${activeNotes.length > 0 ? `<span class="chat-btn-badge-mobile">${activeNotes.length}</span>` : ''}
-                </button>
+                <div class="chat-header-more-wrap">
+                  <button
+                    type="button"
+                    class="chat-header-action-btn"
+                    id="btn-chat-header-more"
+                    title="Más herramientas de conversación"
+                    aria-label="Más herramientas"
+                    aria-haspopup="menu"
+                    aria-expanded="false"
+                  >
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <circle cx="12" cy="12" r="1.5"></circle>
+                      <circle cx="19" cy="12" r="1.5"></circle>
+                      <circle cx="5" cy="12" r="1.5"></circle>
+                    </svg>
+                  </button>
+                  <div class="chat-header-more-popover" id="chat-header-more-popover" role="menu">
+                    <button type="button" class="chat-more-item ${sub.sideDrawerTab === 'tags' ? 'active' : ''}" id="btn-toggle-side-drawer-tags" role="menuitem">
+                      ${svgIcon('tag', 15)}
+                      <span>Etiquetas</span>
+                      <span class="chat-more-meta">${activeConvTags.length}</span>
+                    </button>
+                    <button type="button" class="chat-more-item ${sub.sideDrawerTab === 'notes' ? 'active' : ''}" id="btn-toggle-side-drawer-notes" role="menuitem">
+                      ${svgIcon('stickyNote', 15)}
+                      <span>Notas aparte</span>
+                      <span class="chat-more-meta">${activeNotes.length}</span>
+                    </button>
+                    <div class="chat-more-divider"></div>
+                    <button type="button" class="chat-more-item" id="btn-open-bot-studio" role="menuitem">
+                      ${svgIcon('sparkles', 15)}
+                      <span>Bot y base de conocimiento</span>
+                    </button>
+                    <button type="button" class="chat-more-item" id="btn-open-octuvia-hub-header" role="menuitem">
+                      ${svgIcon('globe', 15)}
+                      <span>Hub Octuvia (comentarios, leads)</span>
+                    </button>
+                    <div class="chat-more-divider"></div>
+                    <button
+                      type="button"
+                      class="chat-more-item ${activeConv.conversation_status === 'closed' ? 'active' : ''}"
+                      id="btn-toggle-conv-status"
+                      data-status="${activeConv.conversation_status === 'closed' ? 'closed' : 'open'}"
+                      role="menuitem"
+                    >
+                      ${svgIcon(activeConv.conversation_status === 'closed' ? 'refresh' : 'checkCircle', 15)}
+                      <span>${activeConv.conversation_status === 'closed' ? 'Reabrir conversación' : 'Cerrar conversación'}</span>
+                    </button>
+                  </div>
+                </div>
               </div>
             </div>
 
@@ -1590,13 +1654,15 @@ export function renderOmnichannelInboxModuleHtml(
                     </button>
                     <button
                       type="button"
-                      class="btn btn-secondary btn-sm"
+                      class="btn btn-secondary btn-sm chat-composer-icon-btn"
                       id="btn-open-octuvia-rich"
-                      title="Octuvia: Enviar Plantilla, Botones Interactivos, Ubicación o Contacto"
-                      style="height:42px;width:42px;padding:0;display:inline-flex;align-items:center;justify-content:center;border-radius:50%;flex-shrink:0;color:#6D28D9;font-weight:800;"
+                      title="Mensaje avanzado Octuvia: Plantilla, Botones Interactivos, Ubicación o Contacto"
+                      aria-label="Mensaje avanzado Octuvia"
                       ${composerDisabledAttr}
                     >
-                      ⚡
+                      <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon>
+                      </svg>
                     </button>
 
                     <label for="chat-composer-input" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0);">
@@ -1606,6 +1672,7 @@ export function renderOmnichannelInboxModuleHtml(
                       id="chat-composer-input"
                       class="chat-composer-textarea"
                       rows="1"
+                      enterkeyhint="send"
                       placeholder="${composerPlaceholder}"
                       ${composerDisabledAttr}
                     ></textarea>
@@ -1870,93 +1937,67 @@ export function renderOmnichannelInboxModuleHtml(
             </div>
           `
               : `
-              <div class="inbox-welcome-screen">
-                <div class="inbox-welcome-illustration">
-                  <div class="inbox-welcome-icon-circle">
-                    ${
-                      sub.channelFilter === 'facebook'
-                        ? svgIcon('facebook', 44)
-                        : sub.channelFilter === 'instagram'
-                        ? svgIcon('instagram', 44)
-                        : sub.channelFilter === 'tiktok'
-                        ? svgIcon('tiktok', 44)
-                        : svgIcon('messageSquare', 44)
-                    }
-                  </div>
-                  <div class="inbox-welcome-badge">
-                    ${svgIcon('check', 14)}
-                  </div>
+              <div class="inbox-welcome-screen inbox-welcome-v2">
+                <div class="welcome-v2-emblem">
+                  ${
+                    sub.channelFilter === 'facebook'
+                      ? svgIcon('facebook', 26)
+                      : sub.channelFilter === 'instagram'
+                      ? svgIcon('instagram', 26)
+                      : sub.channelFilter === 'tiktok'
+                      ? svgIcon('tiktok', 26)
+                      : sub.channelFilter === 'whatsapp'
+                      ? svgIcon('whatsapp', 26)
+                      : svgIcon('messageSquare', 26)
+                  }
+                  <span class="welcome-v2-live-dot" aria-hidden="true"></span>
                 </div>
 
-                <h2 class="inbox-welcome-title">
+                <h2 class="welcome-v2-title">
                   ${
                     sub.channelFilter === 'facebook'
-                      ? 'Bandeja de Facebook Messenger'
+                      ? 'Facebook Messenger'
                       : sub.channelFilter === 'instagram'
-                      ? 'Bandeja de Instagram Direct'
+                      ? 'Instagram Direct'
                       : sub.channelFilter === 'tiktok'
-                      ? 'Bandeja de TikTok Business'
+                      ? 'TikTok Business'
                       : sub.channelFilter === 'whatsapp'
-                      ? 'Bandeja de WhatsApp'
-                      : 'Empieza tu chat ahora'
+                      ? 'WhatsApp'
+                      : 'Selecciona una conversación'
                   }
                 </h2>
-                <p class="inbox-welcome-subtitle">
+                <p class="welcome-v2-subtitle">
                   ${
                     sub.channelFilter === 'facebook'
-                      ? `Atiende los mensajes y comentarios de ${conn.fb_page_name || 'tu Fan Page comercial'} en tiempo real.`
+                      ? `Atiende mensajes directos y comentarios de ${conn.fb_page_name || 'tu página'} desde un solo lugar.`
                       : sub.channelFilter === 'instagram'
-                      ? `Gestiona mensajes directos, menciones y respuestas de historias de Instagram.`
+                      ? 'Responde DMs, menciones en historias y comentarios en tiempo real.'
                       : sub.channelFilter === 'tiktok'
-                      ? `Gestiona prospectos de TikTok Ads y mensajes directos comerciales.`
-                      : 'Envía y recibe mensajes omnicanal sin mantener tu teléfono conectado. Selecciona una conversación de la lista o inicia una nueva.'
+                      ? 'Gestiona mensajes directos y leads comerciales de TikTok.'
+                      : 'Elige un chat de la izquierda o inicia uno nuevo para responder en WhatsApp, Messenger e Instagram.'
                   }
                 </p>
 
-                <div class="inbox-welcome-actions">
+                <div class="welcome-v2-primary-row">
                   <button type="button" class="btn btn-primary js-opt-new-contact" id="btn-welcome-new-chat">
                     ${svgIcon('plus', 15)}
-                    <span>Añadir contacto / Iniciar chat</span>
+                    <span>Nuevo mensaje</span>
                   </button>
                   ${
                     sub.channelFilter === 'instagram'
-                      ? `
-                    <button type="button" class="btn btn-secondary js-opt-sync-ig">
-                      ${svgIcon('instagram', 15)}
-                      <span>Sincronizar Instagram</span>
-                    </button>
-                    `
+                      ? `<button type="button" class="btn btn-secondary js-opt-sync-ig">${svgIcon('refresh', 14)}<span>Sincronizar</span></button>`
                       : sub.channelFilter === 'facebook'
-                      ? `
-                    <button type="button" class="btn btn-secondary js-opt-sync-fb">
-                      ${svgIcon('facebook', 15)}
-                      <span>Sincronizar Facebook</span>
-                    </button>
-                    `
+                      ? `<button type="button" class="btn btn-secondary js-opt-sync-fb">${svgIcon('refresh', 14)}<span>Sincronizar</span></button>`
                       : sub.channelFilter === 'whatsapp'
-                      ? `
-                    <button type="button" class="btn btn-secondary js-opt-sync-wa">
-                      ${svgIcon('whatsapp', 15)}
-                      <span>Sincronizar WhatsApp</span>
-                    </button>
-                    `
-                      : `
-                    <button type="button" class="btn btn-secondary js-opt-sync-all">
-                      ${svgIcon('refresh', 15)}
-                      <span>Sincronizar Todas las Redes</span>
-                    </button>
-                    `
+                      ? `<button type="button" class="btn btn-secondary js-opt-sync-wa">${svgIcon('refresh', 14)}<span>Sincronizar</span></button>`
+                      : `<button type="button" class="btn btn-secondary js-opt-sync-all">${svgIcon('refresh', 14)}<span>Sincronizar canales</span></button>`
                   }
-                  <button type="button" class="btn btn-secondary js-opt-broadcast">
-                    ${svgIcon('megaphone', 15)}
-                    <span>Enviar Mensaje Masivo</span>
-                  </button>
                 </div>
 
-                <div class="inbox-welcome-security-note">
-                  ${svgIcon('lock', 13)}
-                  <span>Tus mensajes personales y de clientes están protegidos con cifrado y trazabilidad oficial.</span>
-                </div>
+                <p class="welcome-v2-footnote">
+                  ${svgIcon('lock', 12)}
+                  <span>Conexión cifrada y trazabilidad oficial por canal</span>
+                </p>
               </div>
             `
           }
@@ -3166,6 +3207,11 @@ export function openNewContactModal(callbacks: {
   const { sub, apiFetch, refreshInbox } = callbacks;
   document.getElementById('inbox-new-contact-modal')?.remove();
 
+  const waAccountsModal: any[] = Array.isArray(sub.connections?.octuvia_accounts_json)
+    ? sub.connections!.octuvia_accounts_json.filter((a: any) => a && a.platform === 'whatsapp')
+    : [];
+  const defaultWaAcc = sub.accountFilter || sub.connections?.octuvia_whatsapp_account_id || waAccountsModal[0]?.id || '';
+
   const modal = document.createElement('div');
   modal.id = 'inbox-new-contact-modal';
   modal.className = 'system-confirm-overlay';
@@ -3173,7 +3219,7 @@ export function openNewContactModal(callbacks: {
     <div class="system-confirm-card" style="max-width:440px;text-align:left;">
       <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:1rem;">
         <h3 style="margin:0;font-size:1.1rem;font-weight:700;display:flex;align-items:center;gap:0.5rem;color:var(--text-primary);">
-          <span style="color:#10b981;display:inline-flex;">${svgIcon('messageSquare', 20)}</span>
+          <span style="color:#10b981;display:inline-flex;font-size:20px;"><i class="ri-whatsapp-line"></i></span>
           <span>Iniciar Nueva Conversación</span>
         </h3>
         <button type="button" class="btn btn-secondary btn-sm" id="btn-close-new-contact-modal" style="padding:0.25rem 0.5rem;" title="Cerrar">
@@ -3182,6 +3228,22 @@ export function openNewContactModal(callbacks: {
       </div>
 
       <form id="form-new-contact" style="display:flex;flex-direction:column;gap:0.95rem;">
+        ${
+          waAccountsModal.length > 0
+            ? `<div class="form-group" style="display:flex;flex-direction:column;gap:0.35rem;">
+                <label class="form-label" for="new-contact-wa-account" style="font-weight:600;font-size:0.86rem;color:var(--text-primary);">Enviar desde (Línea WhatsApp)</label>
+                <select id="new-contact-wa-account" class="form-control">
+                  ${waAccountsModal
+                    .map((a: any) => {
+                      const label = a.display_name || a.name || a.phone_number || a.id;
+                      const phone = a.phone_number && a.phone_number !== label ? ` (${a.phone_number})` : '';
+                      return `<option value="${escapeHtml(a.id)}" ${a.id === defaultWaAcc ? 'selected' : ''}>${escapeHtml(label + phone)}</option>`;
+                    })
+                    .join('')}
+                </select>
+              </div>`
+            : ''
+        }
         <div class="form-group" style="display:flex;flex-direction:column;gap:0.35rem;">
           <label class="form-label" for="new-contact-name" style="font-weight:600;font-size:0.86rem;color:var(--text-primary);">Nombre del Contacto o Cliente *</label>
           <input type="text" id="new-contact-name" class="form-control" placeholder="Ej. Juan Pérez" required autocomplete="off" />
@@ -3233,6 +3295,8 @@ export function openNewContactModal(callbacks: {
 
     const contactName = nameInput.value.trim();
     const contactPhone = phoneInput.value.trim();
+    const selectedWaAccount =
+      (modal.querySelector('#new-contact-wa-account') as HTMLSelectElement | null)?.value?.trim() || '';
     if (!contactName || !contactPhone) return;
 
     try {
@@ -3244,6 +3308,7 @@ export function openNewContactModal(callbacks: {
           contact_name: contactName,
           contact_handle: contactPhone,
           channel: 'whatsapp',
+          ...(selectedWaAccount ? { octuvia_account_id: selectedWaAccount } : {}),
         }),
       });
 
@@ -4091,6 +4156,18 @@ export function bindOmnichannelInboxEvents(callbacks: {
   document.getElementById('btn-open-octuvia-hub-header')?.addEventListener('click', () => {
     openOctuviaHubModal();
   });
+  document.getElementById('btn-welcome-octuvia-hub')?.addEventListener('click', () => {
+    openOctuviaHubModal();
+  });
+  bindHeaderOverflowMenu();
+  bindMobileEdgeSwipeBack(() => {
+    sub.mobileView = 'list';
+    rerender();
+  });
+  bindMobileDrawerSwipeDismiss(() => {
+    sub.sideDrawerTab = null;
+    rerender();
+  });
   document.getElementById('btn-toggle-conv-status')?.addEventListener('click', async () => {
     const activeConv = sub.conversations.find((c) => c.id === sub.activeConversationId);
     if (!activeConv) return;
@@ -4676,7 +4753,19 @@ export function bindOmnichannelInboxEvents(callbacks: {
   // Filtro por canal
   document.querySelectorAll('.js-filter-channel').forEach((btn) => {
     btn.addEventListener('click', () => {
-      sub.channelFilter = (btn.getAttribute('data-channel') as any) || 'all';
+      const nextCh = (btn.getAttribute('data-channel') as any) || 'all';
+      sub.channelFilter = nextCh;
+      if (nextCh !== 'whatsapp' && nextCh !== 'all') {
+        sub.accountFilter = '';
+      }
+      rerender();
+    });
+  });
+
+  // Sub-filtro Multi-WhatsApp por línea (octuvia_account_id)
+  document.querySelectorAll('.js-filter-account').forEach((chip) => {
+    chip.addEventListener('click', () => {
+      sub.accountFilter = chip.getAttribute('data-account-id') || '';
       rerender();
     });
   });
