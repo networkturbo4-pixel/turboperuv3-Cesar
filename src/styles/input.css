@@ -2093,6 +2093,24 @@ html.dark #modal-my-profile .apple-profile-input:focus {
   }
 }
 
+/* Fix alineación estricta en Popover de Perfil del Sidebar (incluso colapsado) */
+#sidebar-profile-popover .tn-popover-item,
+#sidebar-profile-popover #sidebar-theme-toggle-btn,
+#sidebar-profile-popover #sidebar-logout-btn {
+  width: 100% !important;
+  min-width: 0 !important;
+  padding: 8px 10px !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: flex-start !important;
+  gap: 10px !important;
+  text-align: left !important;
+  white-space: nowrap !important;
+}
+#sidebar-profile-popover #sidebar-theme-toggle-btn {
+  justify-content: space-between !important;
+}
+
 .tn-mobile-tabs-strip {
   scrollbar-width: none;
   -ms-overflow-style: none;

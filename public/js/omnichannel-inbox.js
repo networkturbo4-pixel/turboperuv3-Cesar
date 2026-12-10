@@ -1257,9 +1257,15 @@ ${t.message}`))})}var Un={sun:'<circle cx="12" cy="12" r="4"/><path d="M12 2v2M1
         <div class="crm-rp-title">
           <span>Perfil del cliente</span>
         </div>
-        <button type="button" class="btn-icon-ghost" id="btn-close-side-drawer" title="Cerrar panel CRM" aria-label="Cerrar panel CRM">
-          <i class="ri-close-line"></i>
-        </button>
+        <div style="display:flex;align-items:center;gap:6px;">
+          <button type="button" class="crm-rp-search-btn" onclick="document.getElementById('btn-toggle-chat-search')?.click(); if(window.innerWidth<=1100) document.getElementById('btn-close-side-drawer')?.click();" title="Buscar mensajes en este chat" aria-label="Buscar en el chat">
+            <i class="ri-search-line"></i>
+            <span>Buscar</span>
+          </button>
+          <button type="button" class="btn-icon-ghost" id="btn-close-side-drawer" title="Cerrar panel CRM" aria-label="Cerrar panel CRM">
+            <i class="ri-close-line"></i>
+          </button>
+        </div>
       </div>
 
       <div class="crm-rp-tabs" role="tablist">
@@ -1480,7 +1486,7 @@ ${t.message}`))})}var Un={sun:'<circle cx="12" cy="12" r="4"/><path d="M12 2v2M1
         </a>
       </div>
     </div>
-  `}function Za(t,e,n){let o=t.connections||{},i=Array.isArray(o.octuvia_accounts_json)?o.octuvia_accounts_json:[],a=i.filter(r=>r&&r.platform==="whatsapp"),s=a[0]||null,c=a[1]||null,l=t.channelFilter==="all"?"whatsapp":t.channelFilter,p=r=>{if(!r)return"";let j=i.find(S=>S.id===r);if(!j)return"";let M=String(j.display_name||j.name||"").trim(),V=String(j.phone_number||"").trim();return M||(V?`\xB7\xB7\xB7${V.slice(-4)}`:r.slice(0,8))},y=t.conversations.filter(r=>{if(l==="whatsapp"){if(r.channel!=="whatsapp"||c&&(r.octuvia_account_id||"")===c.id||t.accountFilter&&(r.octuvia_account_id||"")!==t.accountFilter)return!1}else if(l==="whatsapp2"){if(r.channel!=="whatsapp"||!c||(r.octuvia_account_id||"")!==c.id)return!1}else if(r.channel!==l)return!1;if(t.tagFilter&&t.tagFilter!=="all"){let j=Et(r.tags_json),M=r.tag&&r.tag.toLowerCase()===t.tagFilter.toLowerCase();if(!j.some(V=>V.toLowerCase()===t.tagFilter.toLowerCase())&&!M)return!1}if(t.searchQuery.trim()){let j=t.searchQuery.toLowerCase(),M=Et(r.tags_json).join(" ").toLowerCase();return r.contact_name.toLowerCase().includes(j)||r.contact_handle.toLowerCase().includes(j)||r.last_message_text.toLowerCase().includes(j)||M.includes(j)}return!0}),f=t.selectedConversationId!==null&&y.find(r=>r.id===t.selectedConversationId)||null,b=f?t.messages.filter(r=>r.conversation_id===f.id):[],w=f?t.notes.filter(r=>r.conversation_id===f.id):[],g=f?Et(f.tags_json):[],m=f?.assigned_user_id&&t.users.find(r=>r.id===f.assigned_user_id)||null,k=y.map(r=>{let j=f?.id===r.id,M=dn(r.contact_name,"WA"),V=Et(r.tags_json),S=V.slice(0,2),D=Math.max(0,V.length-2),U=r.assigned_user_id?t.users.find(pe=>pe.id===r.assigned_user_id):null,ne=a.length>1&&r.channel==="whatsapp"&&r.octuvia_account_id?p(r.octuvia_account_id):"";return`
+  `}function Za(t,e,n){let o=t.connections||{},i=Array.isArray(o.octuvia_accounts_json)?o.octuvia_accounts_json:[],a=i.filter(r=>r&&r.platform==="whatsapp"),s=a[0]||null,c=a[1]||null,l=t.channelFilter==="all"?"whatsapp":t.channelFilter,p=r=>{if(!r)return"";let j=i.find(S=>S.id===r);if(!j)return"";let M=String(j.display_name||j.name||"").trim(),V=String(j.phone_number||"").trim();return M||(V?`\xB7\xB7\xB7${V.slice(-4)}`:r.slice(0,8))},_chConvs=t.conversations.filter(r=>{if(l==="whatsapp"){if(r.channel!=="whatsapp"||c&&(r.octuvia_account_id||"")===c.id||t.accountFilter&&(r.octuvia_account_id||"")!==t.accountFilter)return!1}else if(l==="whatsapp2"){if(r.channel!=="whatsapp"||!c||(r.octuvia_account_id||"")!==c.id)return!1}else if(r.channel!==l)return!1;return!0}),_stCounts={active:_chConvs.filter(r=>!(r.status==="archived"||r.status==="closed"||r.is_archived)).length,unread:_chConvs.filter(r=>!(r.status==="archived"||r.status==="closed"||r.is_archived)&&Number(r.unread_count||0)>0).length,unassigned:_chConvs.filter(r=>!(r.status==="archived"||r.status==="closed"||r.is_archived)&&!r.assigned_agent_id&&!r.assigned_to).length,archived:_chConvs.filter(r=>r.status==="archived"||r.status==="closed"||r.is_archived).length},_stF=t.statusFilter||"active",y=_chConvs.filter(r=>{let _isA=r.status==="archived"||r.status==="closed"||!!r.is_archived;if(_stF==="archived"){if(!_isA)return!1}else{if(_isA)return!1;if(_stF==="unread"&&Number(r.unread_count||0)<=0)return!1;if(_stF==="unassigned"&&(r.assigned_agent_id||r.assigned_to))return!1}if(t.tagFilter&&t.tagFilter!=="all"){let j=Et(r.tags_json),M=r.tag&&r.tag.toLowerCase()===t.tagFilter.toLowerCase();if(!j.some(V=>V.toLowerCase()===t.tagFilter.toLowerCase())&&!M)return!1}if(t.searchQuery.trim()){let j=t.searchQuery.toLowerCase(),M=Et(r.tags_json).join(" ").toLowerCase();return r.contact_name.toLowerCase().includes(j)||r.contact_handle.toLowerCase().includes(j)||r.last_message_text.toLowerCase().includes(j)||M.includes(j)}return!0}),f=t.selectedConversationId!==null&&y.find(r=>r.id===t.selectedConversationId)||null,b=f?t.messages.filter(r=>r.conversation_id===f.id):[],w=f?t.notes.filter(r=>r.conversation_id===f.id):[],g=f?Et(f.tags_json):[],m=f?.assigned_user_id&&t.users.find(r=>r.id===f.assigned_user_id)||null,k=y.map(r=>{let j=f?.id===r.id,M=dn(r.contact_name,"WA"),V=Et(r.tags_json),S=V.slice(0,2),D=Math.max(0,V.length-2),U=r.assigned_user_id?t.users.find(pe=>pe.id===r.assigned_user_id):null,ne=a.length>1&&r.channel==="whatsapp"&&r.octuvia_account_id?p(r.octuvia_account_id):"";return`
         <button type="button" class="conv-item ${j?"active":""} js-select-conv" data-conv-id="${r.id}">
           <div class="conv-avatar" style="background:${r.avatar_color};">
             ${r.avatar_url?`<img src="${q(r.avatar_url)}" alt="" class="chat-avatar-img" />`:`<span>${M||"WA"}</span>`}
@@ -1823,6 +1829,22 @@ ${t.message}`))})}var Un={sun:'<circle cx="12" cy="12" r="4"/><path d="M12 2v2M1
                 `).join("")}
             </div>
 
+            <!-- Pestañas de Estado: Activos | Sin leer | Sin asignar | Archivados -->
+            <div class="inbox-status-tabs" role="tablist" aria-label="Filtrar por estado de conversación">
+              ${[{id:"active",label:"Activos",cnt:_stCounts.active},{id:"unread",label:"Sin leer",cnt:_stCounts.unread},{id:"unassigned",label:"Sin asignar",cnt:_stCounts.unassigned},{id:"archived",label:"Archivados",cnt:_stCounts.archived}].map(st=>`
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected="${_stF===st.id?"true":"false"}"
+                  class="inbox-status-tab ${_stF===st.id?"active":""}"
+                  onclick="window.TurboOmnichannel?.setStatusFilter?.('${st.id}')"
+                >
+                  <span>${st.label}</span>
+                  ${st.cnt>0?`<span class="inbox-status-cnt">${st.cnt}</span>`:""}
+                </button>
+              `).join("")}
+            </div>
+
             ${a.length>2&&l==="whatsapp"?`<div class="wa-lines-subfilter-row" role="tablist" aria-label="Filtrar por l\xEDnea de WhatsApp">
                     <button type="button" class="wa-line-chip ${t.accountFilter?"":"active"} js-filter-account" data-account-id="">
                       Todas (${a.length})
@@ -1982,28 +2004,33 @@ ${t.message}`))})}var Un={sun:'<circle cx="12" cy="12" r="4"/><path d="M12 2v2M1
         <!-- Columna Derecha: Hilo de Mensajes, Compositor con Comandos / y Panel Lateral de Notas y Etiquetas -->
         <section class="chat-pane">
           ${f?`
-            <div class="chat-contact-bar">
-              <div style="display:flex;align-items:center;gap:0.55rem;min-width:0;">
+            <!-- Cuerpo dividido: Columna principal de Chat (Cabecera + Mensajes + Compositor) + Panel CRM Derecho -->
+            <div class="chat-body-split">
+              <div class="chat-main-column" id="chat-main-column">
+                <div class="chat-contact-bar">
+              <div style="display:flex;align-items:center;gap:0.6rem;min-width:0;flex:1;">
                 <button type="button" class="chat-mobile-back-btn js-chat-back-to-list" title="Regresar a la lista de chats">
                   ${x("arrowLeft",18)}
                 </button>
-                <div class="conv-avatar" style="background:${f.avatar_color};width:36px;height:36px;font-size:0.82rem;">
-                  ${f.avatar_url?`<img src="${q(f.avatar_url)}" alt="" class="chat-avatar-img" />`:`<span>${dn(f.contact_name,"WA")}</span>`}
-                  <span class="conv-channel-badge ch-${f.channel}">
-                    ${x(Ji(f.channel),10)}
-                  </span>
-                </div>
-                <div style="min-width:0;">
-                  <div style="display:flex;align-items:center;gap:0.45rem;flex-wrap:wrap;">
-                    <strong style="font-size:0.92rem;">${f.contact_name}</strong>
-                    <span style="font-size:0.74rem;color:var(--text-muted);">(${f.contact_handle})</span>
-                    ${m?`<span class="tag-pill-minimal" style="--tag-color:#10b981;" title="Agente responsable asignado">
-                            <span class="tag-dot"></span>
-                            <span>Agente: ${m.full_name.split(" ")[0]}</span>
-                          </span>`:""}
+                <div class="chat-contact-identity-trigger" onclick="document.getElementById('btn-toggle-side-drawer-customer')?.click()" title="Ver perfil y buscar en el chat" style="display:flex;align-items:center;gap:0.6rem;min-width:0;cursor:pointer;padding:3px 8px 3px 3px;border-radius:9999px;transition:background-color 140ms ease;">
+                  <div class="conv-avatar" style="background:${f.avatar_color};width:38px;height:38px;font-size:0.84rem;flex-shrink:0;">
+                    ${f.avatar_url?`<img src="${q(f.avatar_url)}" alt="" class="chat-avatar-img" />`:`<span>${dn(f.contact_name,"WA")}</span>`}
+                    <span class="conv-channel-badge ch-${f.channel}">
+                      ${x(Ji(f.channel),10)}
+                    </span>
                   </div>
-                  <div style="display:flex;align-items:center;gap:0.3rem;flex-wrap:wrap;margin-top:0.2rem;">
-                    ${g.length>0?g.map(r=>qt(r,t.tags)).join(""):'<span style="font-size:0.71rem;color:var(--text-muted);">Sin etiquetas asignadas</span>'}
+                  <div style="min-width:0;">
+                    <div style="display:flex;align-items:center;gap:0.4rem;flex-wrap:nowrap;">
+                      <strong style="font-size:0.93rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${f.contact_name}</strong>
+                      <span class="chat-contact-handle-desktop" style="font-size:0.74rem;color:var(--text-muted);white-space:nowrap;">${f.contact_handle}</span>
+                      ${m?`<span class="tag-pill-minimal" style="--tag-color:#10b981;" title="Agente responsable asignado">
+                              <span class="tag-dot"></span>
+                              <span>${m.full_name.split(" ")[0]}</span>
+                            </span>`:""}
+                    </div>
+                    <div style="display:flex;align-items:center;gap:0.3rem;flex-wrap:wrap;margin-top:0.12rem;">
+                      ${g.length>0?g.map(r=>qt(r,t.tags)).join(""):'<span style="font-size:0.7rem;color:var(--text-muted);">Toca para ver perfil y buscar</span>'}
+                    </div>
                   </div>
                 </div>
               </div>
@@ -2011,37 +2038,32 @@ ${t.message}`))})}var Un={sun:'<circle cx="12" cy="12" r="4"/><path d="M12 2v2M1
               <div class="chat-contact-actions">
                 <button
                   type="button"
-                  class="chat-header-action-btn chat-bot-pill ${(rt.get(f.id)||"bot")==="bot"?"is-bot-on":""}"
+                  class="chat-header-action-btn chat-bot-circle-btn ${(rt.get(f.id)||"bot")==="bot"?"is-bot-on":""}"
                   id="btn-toggle-conv-bot-mode"
                   data-conv-id="${f.id}"
                   data-can-create="${n?"1":"0"}"
                   data-mode="${rt.get(f.id)||"bot"}"
-                  title="Cambiar modo Bot / Humano en esta conversaci\xF3n"
+                  title="${(rt.get(f.id)||"bot")==="bot"?"Bot activo — clic para cambiar a Humano":"Modo Humano — clic para activar Bot"}"
+                  aria-label="Activar o desactivar Bot"
                 >
-                  <span class="chat-mode-dot" aria-hidden="true"></span>
-                  ${x("bot",15)}
-                  <span class="chat-btn-label-desktop" id="conv-bot-mode-label">${rt.get(f.id)==="human"?"Humano":rt.get(f.id)==="paused"?"Pausado":"Bot"}</span>
+                  ${x("bot",18)}
+                  <span class="chat-bot-status-dot" aria-hidden="true"></span>
+                  <span style="display:none;" id="conv-bot-mode-label">${rt.get(f.id)==="human"?"Humano":rt.get(f.id)==="paused"?"Pausado":"Bot"}</span>
                 </button>
                 <button
                   type="button"
-                  class="chat-header-action-btn ${t.messageSearch?.open?"active":""}"
                   id="btn-toggle-chat-search"
-                  title="Buscar en la conversaci\xF3n"
-                  aria-label="Buscar en la conversaci\xF3n"
-                  aria-expanded="${t.messageSearch?.open?"true":"false"}"
-                >
-                  ${x("search",15)}
-                  <span class="chat-btn-label-desktop">Buscar</span>
-                </button>
+                  style="display:none !important;"
+                  aria-hidden="true"
+                ></button>
                 <button
                   type="button"
-                  class="chat-header-action-btn ${t.sideDrawerTab!=="none"?"active":""}"
+                  class="chat-header-action-btn chat-crm-circle-btn ${t.sideDrawerTab!=="none"?"active":""}"
                   id="btn-toggle-side-drawer-customer"
-                  title="Panel CRM (Cliente, Recibos, Tickets, Etiquetas y Notas)"
+                  title="Panel CRM (Cliente, Recibos, Tickets, Notas y Buscar)"
                   aria-label="Panel CRM del cliente"
                 >
-                  ${x("user",15)}
-                  <span class="chat-btn-label-desktop">${(()=>{let r=nn(f);return r?`Cliente (${r.customerCode||"REG"})`:"Cliente"})()}</span>
+                  ${x("user",17)}
                 </button>
               </div>
             </div>
@@ -2077,10 +2099,7 @@ ${t.message}`))})}var Un={sun:'<circle cx="12" cy="12" r="4"/><path d="M12 2v2M1
               </div>
             `:""}
 
-            <!-- Cuerpo dividido: Mensajes + Panel CRM Derecho (Perfil/Recibos \xB7 Tickets \xB7 Etiquetas y Notas) -->
-            <div class="chat-body-split">
-              <div class="chat-main-column" id="chat-main-column">
-                <!-- Dropzone Overlay para Arrastrar y Soltar Archivos (Fotos, Videos, Audios, Docs) -->
+            <!-- Dropzone Overlay para Arrastrar y Soltar Archivos (Fotos, Videos, Audios, Docs) -->
                 <div class="chat-dropzone-overlay" id="chat-dropzone-overlay" style="display:none;">
                   <div class="chat-dropzone-inner">
                     ${x("uploadCloud",42)}
@@ -3115,4 +3134,4 @@ ${t.message}`))})}var Un={sun:'<circle cx="12" cy="12" r="4"/><path d="M12 2v2M1
         <div style="color:#ef4444;font-size:13px;">Error cargando conexiones omnicanal: ${n.message}</div>
         <button type="button" class="btn btn-primary btn-sm" onclick="window.TurboOmnichannel?.mountConnections(true)">Reintentar</button>
       </div>
-    `}}window.addEventListener("resize",()=>{let t=document.getElementById("omnichannel-inbox-root");t&&!document.getElementById("tab-messages")?.classList.contains("hidden")?co(t):document.body.classList.remove("mobile-chat-open")});window.TurboOmnichannel={mountInbox:gs,mountConnections:uo,getState:()=>Ie};})();
+    `}}window.addEventListener("resize",()=>{let t=document.getElementById("omnichannel-inbox-root");t&&!document.getElementById("tab-messages")?.classList.contains("hidden")?co(t):document.body.classList.remove("mobile-chat-open")});window.TurboOmnichannel={mountInbox:gs,mountConnections:uo,getState:()=>Ie,setStatusFilter:(st)=>{Ie.statusFilter=st||"active";Rn()}};})();

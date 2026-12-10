@@ -10934,7 +10934,7 @@ html.dark #omnichannel-inbox-root .inbox-filter-pill.active {
 }
 
 /* ============================================================================
-   CHAT: QUITAR OVERLAY OSCURO EN FOTOS + COMPOSITOR MODERNO TELEGRAM / WHATSAPP
+   CHAT MODERNO ANDROID MATERIAL YOU + APPLE DESIGN (COMPOSITOR & INTERFAZ)
    ============================================================================ */
 #omnichannel-inbox-root .wa-image-gradient-overlay,
 #omnichannel-inbox-root .wa-video-gradient-overlay {
@@ -10956,37 +10956,684 @@ html.dark #omnichannel-inbox-root .inbox-filter-pill.active {
   letter-spacing: 0.01em !important;
 }
 
-/* Compositor moderno en una sola cápsula (estilo Telegram / WhatsApp) */
+/* ============================================================================
+   ENCAPSULADO EN CARD CON BORDES SUAVES + GRIS HUESO (#f5f4f0) + MÁRGENES MÓVIL
+   ============================================================================ */
+#omnichannel-inbox-root .omnichannel-shell {
+  border-radius: 22px !important;
+  border: 1px solid rgba(15, 23, 42, 0.08) !important;
+  box-shadow: 0 10px 30px -16px rgba(15, 23, 42, 0.12), 0 1px 3px rgba(15, 23, 42, 0.04) !important;
+  overflow: hidden !important;
+  background: #ffffff !important;
+}
+html.dark #omnichannel-inbox-root .omnichannel-shell {
+  border-color: rgba(255, 255, 255, 0.09) !important;
+  box-shadow: 0 14px 36px -14px rgba(0, 0, 0, 0.6) !important;
+  background: #13161f !important;
+}
+@media (max-width: 768px) {
+  #omnichannel-inbox-root {
+    padding: 0 10px 10px 10px !important;
+    box-sizing: border-box !important;
+  }
+  #omnichannel-inbox-root .omnichannel-shell {
+    border-radius: 22px !important;
+  }
+}
+
+/* Superficie gris hueso (#f5f4f0) uniforme en TODA el área de chat (especificidad ID+ID) */
+#omnichannel-inbox-root .chat-main-column,
+#omnichannel-inbox-root #chat-main-column,
+#omnichannel-inbox-root .chat-messages-scroller,
+#omnichannel-inbox-root #chat-messages-scroller {
+  background: #f5f4f0 !important;
+  background-color: #f5f4f0 !important;
+  background-image: none !important;
+}
+html.dark #omnichannel-inbox-root .chat-main-column,
+html.dark #omnichannel-inbox-root #chat-main-column,
+html.dark #omnichannel-inbox-root .chat-messages-scroller,
+html.dark #omnichannel-inbox-root #chat-messages-scroller {
+  background: #111216 !important;
+  background-color: #111216 !important;
+  background-image: none !important;
+}
+
+/* ============================================================================
+   PANEL IZQUIERDO: PESTAÑAS MODERNAS + ESTADOS + RESPONSIVE FLIP
+   ============================================================================ */
+#omnichannel-inbox-root .inbox-sidebar {
+  background: #ffffff !important;
+  border-right: 1px solid rgba(15, 23, 42, 0.06) !important;
+  display: flex !important;
+  flex-direction: column !important;
+}
+html.dark #omnichannel-inbox-root .inbox-sidebar {
+  background: #13161f !important;
+  border-right: 1px solid rgba(255, 255, 255, 0.07) !important;
+}
+#omnichannel-inbox-root .inbox-filter-bar {
+  background: transparent !important;
+  border-bottom: 1px solid rgba(15, 23, 42, 0.06) !important;
+  padding: 0 0 6px 0 !important;
+}
+html.dark #omnichannel-inbox-root .inbox-filter-bar {
+  border-bottom-color: rgba(255, 255, 255, 0.06) !important;
+}
+/* Pestañas modernas profesionales de canales (alta especificidad contra legacy) */
+html:not(.dark) #omnichannel-inbox-root .channel-pills-row,
+html.dark #omnichannel-inbox-root .channel-pills-row,
+#omnichannel-inbox-root .channel-pills-row {
+  width: calc(100% - 20px) !important;
+  max-width: calc(100% - 20px) !important;
+  margin: 10px 10px 6px !important;
+  padding: 5px !important;
+  box-sizing: border-box !important;
+  border-radius: 9999px !important;
+  background: #f1f3f7 !important;
+  border: 1px solid rgba(15, 23, 42, 0.06) !important;
+  display: grid !important;
+  grid-template-columns: repeat(5, minmax(0, 1fr)) !important;
+  gap: 4px !important;
+}
+html.dark #omnichannel-inbox-root .channel-pills-row {
+  background: rgba(255, 255, 255, 0.06) !important;
+  border-color: rgba(255, 255, 255, 0.08) !important;
+}
+html:not(.dark) #omnichannel-inbox-root .channel-pills-row .channel-filter-pill,
+html.dark #omnichannel-inbox-root .channel-pills-row .channel-filter-pill,
+#omnichannel-inbox-root .channel-filter-pill {
+  width: 100% !important;
+  min-width: 0 !important;
+  height: 36px !important;
+  padding: 0 !important;
+  border-radius: 9999px !important;
+  border: none !important;
+  border-bottom: none !important;
+  box-shadow: none !important;
+  background: transparent !important;
+  color: #64748b !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  transition: transform 95ms ease-out, background-color 150ms ease, color 150ms ease, box-shadow 150ms ease !important;
+}
+#omnichannel-inbox-root .channel-filter-pill::after,
+#omnichannel-inbox-root .channel-filter-pill::before {
+  display: none !important;
+  content: none !important;
+}
+html:not(.dark) #omnichannel-inbox-root .channel-pills-row .channel-filter-pill:hover:not(.active) {
+  background: rgba(15, 23, 42, 0.055) !important;
+  color: #0f172a !important;
+}
+html.dark #omnichannel-inbox-root .channel-pills-row .channel-filter-pill:hover:not(.active) {
+  background: rgba(255, 255, 255, 0.09) !important;
+  color: #ffffff !important;
+}
+#omnichannel-inbox-root .channel-filter-pill:active {
+  transform: scale(0.92) !important;
+}
+html:not(.dark) #omnichannel-inbox-root .channel-pills-row .channel-filter-pill.active,
+html.dark #omnichannel-inbox-root .channel-pills-row .channel-filter-pill.active,
+#omnichannel-inbox-root .channel-filter-pill.active {
+  background: var(--brand-primary, #2563eb) !important;
+  border: none !important;
+  border-bottom: none !important;
+  color: #ffffff !important;
+  box-shadow: 0 4px 12px -2px rgba(var(--brand-primary-rgb, 37, 99, 235), 0.45) !important;
+}
+html:not(.dark) #omnichannel-inbox-root .channel-pills-row .channel-filter-pill.active svg,
+html.dark #omnichannel-inbox-root .channel-pills-row .channel-filter-pill.active svg,
+#omnichannel-inbox-root .channel-filter-pill.active svg,
+#omnichannel-inbox-root .channel-filter-pill.active i {
+  color: #ffffff !important;
+  stroke: #ffffff !important;
+}
+html:not(.dark) #omnichannel-inbox-root .channel-pills-row .channel-filter-pill.active .channel-slot-badge,
+html.dark #omnichannel-inbox-root .channel-pills-row .channel-filter-pill.active .channel-slot-badge {
+  background: #ffffff !important;
+  color: var(--brand-primary, #2563eb) !important;
+  border-color: transparent !important;
+}
+html.dark #omnichannel-inbox-root .channel-pills-row .channel-filter-pill {
+  color: #94a3b8 !important;
+}
+
+/* Pestañas de estado: Activos | Sin leer | Sin asignar | Archivados */
+#omnichannel-inbox-root .inbox-status-tabs {
+  display: flex !important;
+  align-items: center !important;
+  gap: 2px !important;
+  margin: 4px 10px 6px !important;
+  padding: 3px !important;
+  border-radius: 12px !important;
+  background: #f4f4f6 !important;
+  overflow-x: auto !important;
+  scrollbar-width: none !important;
+}
+#omnichannel-inbox-root .inbox-status-tabs::-webkit-scrollbar {
+  display: none !important;
+}
+html.dark #omnichannel-inbox-root .inbox-status-tabs {
+  background: rgba(255, 255, 255, 0.05) !important;
+}
+#omnichannel-inbox-root .inbox-status-tab {
+  flex: 1 0 auto !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 4px !important;
+  padding: 5px 8px !important;
+  border-radius: 9px !important;
+  border: none !important;
+  background: transparent !important;
+  color: #64748b !important;
+  font-size: 0.7rem !important;
+  font-weight: 600 !important;
+  white-space: nowrap !important;
+  cursor: pointer !important;
+  transition: transform 95ms ease-out, background-color 140ms ease, color 140ms ease, box-shadow 140ms ease !important;
+}
+#omnichannel-inbox-root .inbox-status-tab:active {
+  transform: scale(0.96) !important;
+}
+#omnichannel-inbox-root .inbox-status-tab.active {
+  background: #ffffff !important;
+  color: #0f172a !important;
+  box-shadow: 0 1px 4px rgba(15, 23, 42, 0.1) !important;
+}
+html.dark #omnichannel-inbox-root .inbox-status-tab {
+  color: #94a3b8 !important;
+}
+html.dark #omnichannel-inbox-root .inbox-status-tab.active {
+  background: rgba(255, 255, 255, 0.13) !important;
+  color: #ffffff !important;
+}
+#omnichannel-inbox-root .inbox-status-cnt {
+  font-size: 0.64rem !important;
+  font-weight: 700 !important;
+  padding: 0 5px !important;
+  height: 16px !important;
+  min-width: 16px !important;
+  border-radius: 9999px !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  background: rgba(15, 23, 42, 0.07) !important;
+  color: #475569 !important;
+  font-variant-numeric: tabular-nums !important;
+}
+#omnichannel-inbox-root .inbox-status-tab.active .inbox-status-cnt {
+  background: rgba(var(--brand-primary-rgb, 37, 99, 235), 0.12) !important;
+  color: var(--brand-primary, #2563eb) !important;
+}
+html.dark #omnichannel-inbox-root .inbox-status-cnt {
+  background: rgba(255, 255, 255, 0.1) !important;
+  color: #cbd5e1 !important;
+}
+
+/* Responsive móvil: Arriba pestañas de estado, Abajo cápsula flotante fija de canales */
+@media (max-width: 768px) {
+  #omnichannel-inbox-root .inbox-filter-bar {
+    display: contents !important;
+  }
+  #omnichannel-inbox-root .inbox-status-tabs {
+    order: 1 !important;
+    margin: 10px 10px 4px !important;
+    flex-shrink: 0 !important;
+  }
+  #omnichannel-inbox-root .wa-lines-subfilter-row {
+    order: 2 !important;
+    flex-shrink: 0 !important;
+  }
+  #omnichannel-inbox-root .inbox-tags-search-row {
+    order: 3 !important;
+    flex-shrink: 0 !important;
+    border-bottom: 1px solid rgba(15, 23, 42, 0.06) !important;
+  }
+  #omnichannel-inbox-root .inbox-search-collapse {
+    order: 4 !important;
+    flex-shrink: 0 !important;
+  }
+  #omnichannel-inbox-root .inbox-conversations-list {
+    order: 5 !important;
+    flex: 1 1 auto !important;
+    min-height: 0 !important;
+    padding-bottom: 78px !important;
+  }
+  html:not(.dark) #omnichannel-inbox-root .channel-pills-row,
+  html.dark #omnichannel-inbox-root .channel-pills-row,
+  #omnichannel-inbox-root .channel-pills-row {
+    position: fixed !important;
+    bottom: calc(16px + env(safe-area-inset-bottom, 0px)) !important;
+    left: 50% !important;
+    transform: translateX(-50%) !important;
+    width: calc(100% - 32px) !important;
+    max-width: 360px !important;
+    margin: 0 !important;
+    padding: 6px !important;
+    border-radius: 9999px !important;
+    background: rgba(255, 255, 255, 0.88) !important;
+    backdrop-filter: blur(24px) saturate(190%) !important;
+    -webkit-backdrop-filter: blur(24px) saturate(190%) !important;
+    border: 1px solid rgba(15, 23, 42, 0.08) !important;
+    box-shadow: 0 14px 36px -10px rgba(15, 23, 42, 0.24), 0 2px 8px rgba(15, 23, 42, 0.06) !important;
+    z-index: 45 !important;
+  }
+  html.dark #omnichannel-inbox-root .channel-pills-row {
+    background: rgba(24, 27, 36, 0.9) !important;
+    border-color: rgba(255, 255, 255, 0.12) !important;
+    box-shadow: 0 16px 40px -10px rgba(0, 0, 0, 0.72) !important;
+  }
+  #omnichannel-inbox-root.mobile-in-chat .channel-pills-row {
+    display: none !important;
+  }
+}
+
+#omnichannel-inbox-root .inbox-tags-search-row {
+  padding: 4px 10px 6px !important;
+  gap: 6px !important;
+}
+#omnichannel-inbox-root .tag-pill-minimal.interactive {
+  border-radius: 9999px !important;
+  padding: 4px 11px !important;
+  font-size: 0.72rem !important;
+  font-weight: 600 !important;
+  transition: transform 95ms ease-out, background-color 140ms ease !important;
+}
+#omnichannel-inbox-root .tag-pill-minimal.interactive:active {
+  transform: scale(0.95) !important;
+}
+#omnichannel-inbox-root .tag-pill-minimal.interactive.active-filter {
+  background: var(--brand-primary, #2563eb) !important;
+  color: #ffffff !important;
+  border-color: transparent !important;
+  box-shadow: 0 2px 8px -2px rgba(var(--brand-primary-rgb, 37, 99, 235), 0.4) !important;
+}
+#omnichannel-inbox-root .inbox-round-search-btn {
+  width: 30px !important;
+  height: 30px !important;
+  border-radius: 9999px !important;
+  background: #f4f4f6 !important;
+  border: 1px solid rgba(15, 23, 42, 0.06) !important;
+  transition: transform 95ms ease-out, background-color 140ms ease !important;
+}
+#omnichannel-inbox-root .inbox-round-search-btn:active {
+  transform: scale(0.92) !important;
+}
+html.dark #omnichannel-inbox-root .inbox-round-search-btn {
+  background: rgba(255, 255, 255, 0.07) !important;
+  border-color: rgba(255, 255, 255, 0.1) !important;
+}
+
+/* ============================================================================
+   PANEL DERECHO: PERFIL DE CLIENTE SAAS PROFESIONAL (/unslop + /emil-design-eng)
+   ============================================================================ */
+#omnichannel-inbox-root #crm-right-panel,
+#omnichannel-inbox-root .chat-side-drawer.crm-right-panel,
+#omnichannel-inbox-root .chat-side-drawer.open.crm-right-panel {
+  background: #fafafa !important;
+  border-left: 1px solid rgba(15, 23, 42, 0.07) !important;
+  animation: none !important;
+  transition: none !important;
+}
+html.dark #omnichannel-inbox-root #crm-right-panel {
+  background: #12141b !important;
+  border-left: 1px solid rgba(255, 255, 255, 0.08) !important;
+}
+#omnichannel-inbox-root .crm-rp-header {
+  background: transparent !important;
+  border-bottom: 1px solid rgba(15, 23, 42, 0.06) !important;
+  padding: 12px 14px !important;
+}
+html.dark #omnichannel-inbox-root .crm-rp-header {
+  border-bottom-color: rgba(255, 255, 255, 0.07) !important;
+}
+#omnichannel-inbox-root .crm-rp-title span {
+  font-size: 0.86rem !important;
+  font-weight: 700 !important;
+  letter-spacing: -0.015em !important;
+  color: #0f172a !important;
+}
+html.dark #omnichannel-inbox-root .crm-rp-title span {
+  color: #f8fafc !important;
+}
+#omnichannel-inbox-root .crm-rp-tabs {
+  margin: 10px 14px 10px !important;
+  padding: 3px !important;
+  border-radius: 10px !important;
+  background: rgba(15, 23, 42, 0.05) !important;
+  border: 1px solid rgba(15, 23, 42, 0.04) !important;
+  gap: 2px !important;
+}
+html.dark #omnichannel-inbox-root .crm-rp-tabs {
+  background: rgba(255, 255, 255, 0.05) !important;
+  border-color: rgba(255, 255, 255, 0.07) !important;
+}
+#omnichannel-inbox-root .crm-rp-tab {
+  border-radius: 8px !important;
+  border: none !important;
+  border-bottom: none !important;
+  padding: 6px 10px !important;
+  font-size: 0.74rem !important;
+  font-weight: 600 !important;
+  color: #64748b !important;
+  transition: transform 95ms ease-out, background-color 140ms ease, color 140ms ease !important;
+}
+#omnichannel-inbox-root .crm-rp-tab::after {
+  display: none !important;
+}
+#omnichannel-inbox-root .crm-rp-tab:active {
+  transform: scale(0.97) !important;
+}
+#omnichannel-inbox-root .crm-rp-tab.active {
+  background: #ffffff !important;
+  color: #0f172a !important;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.1) !important;
+}
+html.dark #omnichannel-inbox-root .crm-rp-tab {
+  color: #94a3b8 !important;
+}
+html.dark #omnichannel-inbox-root .crm-rp-tab.active {
+  background: rgba(255, 255, 255, 0.12) !important;
+  color: #ffffff !important;
+}
+#omnichannel-inbox-root .crm-rp-body {
+  padding: 0 14px 16px !important;
+}
+#omnichannel-inbox-root .crm-rp-section {
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 10px !important;
+}
+/* Sin banner degradado "slop": ficha limpia SaaS profesional */
+#omnichannel-inbox-root .crm-rp-hero-cover {
+  display: none !important;
+}
+#omnichannel-inbox-root .crm-rp-hero-card {
+  border-radius: 14px !important;
+  background: #ffffff !important;
+  border: 1px solid rgba(15, 23, 42, 0.08) !important;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04) !important;
+  padding: 16px 14px !important;
+  overflow: visible !important;
+}
+html.dark #omnichannel-inbox-root .crm-rp-hero-card {
+  background: #181b24 !important;
+  border-color: rgba(255, 255, 255, 0.08) !important;
+  box-shadow: none !important;
+}
+#omnichannel-inbox-root .crm-rp-hero-body {
+  padding: 0 !important;
+  margin-top: 0 !important;
+}
+#omnichannel-inbox-root .crm-rp-hero-avatar {
+  margin-top: 0 !important;
+  width: 52px !important;
+  height: 52px !important;
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.12) !important;
+  border: 2px solid rgba(15, 23, 42, 0.08) !important;
+}
+html.dark #omnichannel-inbox-root .crm-rp-hero-avatar {
+  border-color: rgba(255, 255, 255, 0.12) !important;
+}
+#omnichannel-inbox-root .crm-rp-name {
+  font-size: 0.94rem !important;
+  font-weight: 700 !important;
+  letter-spacing: -0.015em !important;
+  margin-top: 8px !important;
+}
+#omnichannel-inbox-root .crm-rp-primary-cta {
+  border-radius: 10px !important;
+  height: 36px !important;
+  font-weight: 600 !important;
+  font-size: 0.76rem !important;
+  background: #0f172a !important;
+  color: #ffffff !important;
+  border: 1px solid transparent !important;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.12) !important;
+  transition: transform 95ms ease-out, background-color 140ms ease !important;
+}
+#omnichannel-inbox-root .crm-rp-primary-cta:hover {
+  background: #1e293b !important;
+}
+html.dark #omnichannel-inbox-root .crm-rp-primary-cta {
+  background: var(--brand-primary, #2563eb) !important;
+  color: #ffffff !important;
+}
+#omnichannel-inbox-root .crm-rp-primary-cta:active {
+  transform: scale(0.98) !important;
+}
+#omnichannel-inbox-root .crm-rp-block {
+  border-radius: 14px !important;
+  background: #ffffff !important;
+  border: 1px solid rgba(15, 23, 42, 0.08) !important;
+  padding: 13px 14px !important;
+  margin: 0 !important;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.03) !important;
+}
+html.dark #omnichannel-inbox-root .crm-rp-block {
+  background: #181b24 !important;
+  border-color: rgba(255, 255, 255, 0.08) !important;
+  box-shadow: none !important;
+}
+#omnichannel-inbox-root .crm-rp-kv-row {
+  padding: 7px 0 !important;
+  border-bottom: 1px solid rgba(15, 23, 42, 0.05) !important;
+  font-size: 0.78rem !important;
+}
+#omnichannel-inbox-root .crm-rp-kv-row:last-child {
+  border-bottom: none !important;
+}
+html.dark #omnichannel-inbox-root .crm-rp-kv-row {
+  border-bottom-color: rgba(255, 255, 255, 0.06) !important;
+}
+
+/* Cabecera del contacto: vidrio esmerilado moderno + icono redondo Bot + identidad clicable */
+#omnichannel-inbox-root .chat-contact-bar {
+  background: rgba(255, 255, 255, 0.88) !important;
+  backdrop-filter: blur(22px) saturate(185%) !important;
+  -webkit-backdrop-filter: blur(22px) saturate(185%) !important;
+  border-bottom: 1px solid rgba(15, 23, 42, 0.06) !important;
+  padding: 8px 14px !important;
+  display: flex !important;
+  flex-direction: row !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  flex-wrap: nowrap !important;
+  gap: 8px !important;
+}
+html.dark #omnichannel-inbox-root .chat-contact-bar {
+  background: rgba(18, 21, 28, 0.88) !important;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08) !important;
+}
+#omnichannel-inbox-root .chat-contact-identity-trigger:hover {
+  background: rgba(15, 23, 42, 0.045) !important;
+}
+html.dark #omnichannel-inbox-root .chat-contact-identity-trigger:hover {
+  background: rgba(255, 255, 255, 0.06) !important;
+}
+#omnichannel-inbox-root .chat-contact-actions {
+  display: flex !important;
+  align-items: center !important;
+  gap: 8px !important;
+  flex-shrink: 0 !important;
+  flex: 0 0 auto !important;
+}
+#omnichannel-inbox-root .chat-bot-circle-btn,
+#omnichannel-inbox-root .chat-crm-circle-btn {
+  position: relative !important;
+  width: 38px !important;
+  height: 38px !important;
+  min-width: 38px !important;
+  min-height: 38px !important;
+  padding: 0 !important;
+  border-radius: 9999px !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  background: rgba(15, 23, 42, 0.05) !important;
+  border: 1px solid rgba(15, 23, 42, 0.07) !important;
+  color: #475569 !important;
+  transition: transform 110ms ease, background-color 150ms ease, color 150ms ease, box-shadow 150ms ease !important;
+}
+html.dark #omnichannel-inbox-root .chat-bot-circle-btn,
+html.dark #omnichannel-inbox-root .chat-crm-circle-btn {
+  background: rgba(255, 255, 255, 0.07) !important;
+  border-color: rgba(255, 255, 255, 0.1) !important;
+  color: #cbd5e1 !important;
+}
+#omnichannel-inbox-root .chat-bot-circle-btn.is-bot-on {
+  background: var(--brand-primary, #2563eb) !important;
+  border-color: transparent !important;
+  color: #ffffff !important;
+  box-shadow: 0 6px 16px -4px rgba(var(--brand-primary-rgb, 37, 99, 235), 0.5) !important;
+}
+#omnichannel-inbox-root .chat-bot-circle-btn .chat-bot-status-dot {
+  position: absolute !important;
+  top: 2px !important;
+  right: 2px !important;
+  width: 8px !important;
+  height: 8px !important;
+  border-radius: 9999px !important;
+  background: #94a3b8 !important;
+  border: 1.5px solid #ffffff !important;
+}
+html.dark #omnichannel-inbox-root .chat-bot-circle-btn .chat-bot-status-dot {
+  border-color: #12151c !important;
+}
+#omnichannel-inbox-root .chat-bot-circle-btn.is-bot-on .chat-bot-status-dot {
+  background: #10b981 !important;
+}
+#omnichannel-inbox-root .chat-crm-circle-btn.active {
+  background: rgba(var(--brand-primary-rgb, 37, 99, 235), 0.12) !important;
+  border-color: rgba(var(--brand-primary-rgb, 37, 99, 235), 0.25) !important;
+  color: var(--brand-primary, #2563eb) !important;
+}
+#omnichannel-inbox-root .chat-bot-circle-btn:active,
+#omnichannel-inbox-root .chat-crm-circle-btn:active {
+  transform: scale(0.91) !important;
+}
+@media (max-width: 768px) {
+  #omnichannel-inbox-root .chat-contact-handle-desktop {
+    display: none !important;
+  }
+}
+
+/* Botón Buscar dentro del Offcanvas CRM */
+#omnichannel-inbox-root .crm-rp-search-btn {
+  height: 30px !important;
+  padding: 0 11px !important;
+  border-radius: 9999px !important;
+  border: 1px solid rgba(15, 23, 42, 0.08) !important;
+  background: rgba(15, 23, 42, 0.045) !important;
+  color: #334155 !important;
+  font-size: 0.74rem !important;
+  font-weight: 600 !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 5px !important;
+  cursor: pointer !important;
+  transition: background-color 140ms ease, color 140ms ease !important;
+}
+#omnichannel-inbox-root .crm-rp-search-btn:hover {
+  background: rgba(var(--brand-primary-rgb, 37, 99, 235), 0.12) !important;
+  color: var(--brand-primary, #2563eb) !important;
+  border-color: rgba(var(--brand-primary-rgb, 37, 99, 235), 0.25) !important;
+}
+html.dark #omnichannel-inbox-root .crm-rp-search-btn {
+  background: rgba(255, 255, 255, 0.07) !important;
+  border-color: rgba(255, 255, 255, 0.1) !important;
+  color: #e2e8f0 !important;
+}
+
+/* Lista de conversaciones estilo Material You (tarjetas redondeadas tonales) */
+#omnichannel-inbox-root .chat-conv-item {
+  margin: 4px 8px !important;
+  border-radius: 14px !important;
+  border: 1px solid transparent !important;
+  border-left: 1px solid transparent !important;
+  box-shadow: none !important;
+  transition: background-color 140ms ease, transform 95ms ease-out !important;
+}
+#omnichannel-inbox-root .chat-conv-item:active {
+  transform: scale(0.985) !important;
+}
+#omnichannel-inbox-root .chat-conv-item::before,
+#omnichannel-inbox-root .chat-conv-item::after {
+  display: none !important;
+  content: none !important;
+}
+#omnichannel-inbox-root .chat-conv-item:hover {
+  background: rgba(15, 23, 42, 0.04) !important;
+}
+html.dark #omnichannel-inbox-root .chat-conv-item:hover {
+  background: rgba(255, 255, 255, 0.05) !important;
+}
+#omnichannel-inbox-root .chat-conv-item.active {
+  background: rgba(var(--brand-primary-rgb, 37, 99, 235), 0.1) !important;
+  border-color: rgba(var(--brand-primary-rgb, 37, 99, 235), 0.18) !important;
+}
+html.dark #omnichannel-inbox-root .chat-conv-item.active {
+  background: rgba(var(--brand-primary-rgb, 37, 99, 235), 0.18) !important;
+  border-color: rgba(var(--brand-primary-rgb, 37, 99, 235), 0.3) !important;
+}
+
+/* Burbujas modernas redondeadas estilo Android / Apple */
+#omnichannel-inbox-root .chat-msg-bubble {
+  border-radius: 22px !important;
+  box-shadow: 0 2px 10px -4px rgba(15, 23, 42, 0.08) !important;
+}
+#omnichannel-inbox-root .wa-standalone-image-card {
+  border-radius: 22px !important;
+  overflow: hidden !important;
+  box-shadow: 0 6px 20px -8px rgba(15, 23, 42, 0.16) !important;
+}
+
+/* Compositor flotante centrado SIN fondo gris */
 #omnichannel-inbox-root .chat-composer-area {
-  padding: 10px 14px calc(12px + env(safe-area-inset-bottom, 0px)) !important;
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  justify-content: center !important;
+  padding: 6px 16px calc(16px + env(safe-area-inset-bottom, 0px)) !important;
   background: transparent !important;
   border-top: none !important;
+  box-shadow: none !important;
+}
+html.dark #omnichannel-inbox-root .chat-composer-area {
+  background: transparent !important;
 }
 #omnichannel-inbox-root .chat-composer-form {
-  max-width: 960px;
-  margin: 0 auto;
-  width: 100%;
+  max-width: 720px !important;
+  margin: 0 auto !important;
+  width: 100% !important;
 }
 #omnichannel-inbox-root .chat-composer-pill.chat-composer-card {
   display: flex !important;
   flex-direction: row !important;
-  align-items: flex-end !important;
+  align-items: center !important;
   gap: 6px !important;
-  padding: 6px 7px !important;
-  border-radius: 28px !important;
-  background: #ffffff !important;
+  min-height: 52px !important;
+  height: auto !important;
+  padding: 6px 8px !important;
+  border-radius: 9999px !important;
+  background: rgba(255, 255, 255, 0.96) !important;
+  backdrop-filter: blur(22px) saturate(185%) !important;
+  -webkit-backdrop-filter: blur(22px) saturate(185%) !important;
   border: 1px solid rgba(15, 23, 42, 0.09) !important;
-  box-shadow: 0 8px 24px -10px rgba(15, 23, 42, 0.14), 0 1px 3px rgba(15, 23, 42, 0.05) !important;
+  box-shadow: 0 12px 34px -10px rgba(15, 23, 42, 0.16), 0 2px 8px rgba(15, 23, 42, 0.05) !important;
   transition: border-color 160ms ease, box-shadow 160ms ease !important;
 }
 #omnichannel-inbox-root .chat-composer-pill.chat-composer-card:focus-within {
   border-color: rgba(var(--brand-primary-rgb, 37, 99, 235), 0.45) !important;
-  box-shadow: 0 10px 28px -10px rgba(var(--brand-primary-rgb, 37, 99, 235), 0.2), 0 0 0 3px rgba(var(--brand-primary-rgb, 37, 99, 235), 0.1) !important;
+  box-shadow: 0 12px 32px -10px rgba(var(--brand-primary-rgb, 37, 99, 235), 0.22), 0 0 0 3px rgba(var(--brand-primary-rgb, 37, 99, 235), 0.1) !important;
 }
 html.dark #omnichannel-inbox-root .chat-composer-pill.chat-composer-card {
-  background: #1a1d26 !important;
+  background: rgba(26, 29, 38, 0.92) !important;
   border-color: rgba(255, 255, 255, 0.11) !important;
-  box-shadow: 0 10px 28px -10px rgba(0, 0, 0, 0.6) !important;
+  box-shadow: 0 12px 32px -10px rgba(0, 0, 0, 0.65) !important;
 }
 #omnichannel-inbox-root .chat-composer-toolbar {
   display: contents !important;
@@ -10995,30 +11642,46 @@ html.dark #omnichannel-inbox-root .chat-composer-pill.chat-composer-card {
   order: 1 !important;
   display: flex !important;
   align-items: center !important;
-  gap: 2px !important;
+  gap: 3px !important;
   flex-shrink: 0 !important;
-  padding-bottom: 1px !important;
+  padding: 0 !important;
 }
-#omnichannel-inbox-root .chat-composer-textarea {
+html:not(.dark) #omnichannel-inbox-root #chat-composer-input,
+html.dark #omnichannel-inbox-root #chat-composer-input,
+#omnichannel-inbox-root .chat-composer-card .chat-composer-textarea {
   order: 2 !important;
   flex: 1 1 auto !important;
+  width: 100% !important;
   min-width: 0 !important;
-  min-height: 38px !important;
-  max-height: 132px !important;
-  padding: 9px 6px !important;
+  min-height: 36px !important;
+  max-height: 128px !important;
+  padding: 8px 6px !important;
   margin: 0 !important;
-  border: none !important;
+  border: 0 !important;
+  border-width: 0 !important;
+  border-radius: 0 !important;
   background: transparent !important;
+  background-color: transparent !important;
   box-shadow: none !important;
-  font-size: 0.9rem !important;
+  font-size: 0.92rem !important;
   line-height: 1.38 !important;
   resize: none !important;
   outline: none !important;
 }
-html.dark #omnichannel-inbox-root .chat-composer-textarea {
+html:not(.dark) #omnichannel-inbox-root #chat-composer-input {
+  color: #0f172a !important;
+}
+html.dark #omnichannel-inbox-root #chat-composer-input {
   color: #f8fafc !important;
 }
-#omnichannel-inbox-root .chat-composer-textarea::placeholder {
+html:not(.dark) #omnichannel-inbox-root #chat-composer-input:focus,
+html.dark #omnichannel-inbox-root #chat-composer-input:focus {
+  border: 0 !important;
+  box-shadow: none !important;
+  outline: none !important;
+  background: transparent !important;
+}
+#omnichannel-inbox-root #chat-composer-input::placeholder {
   color: #94a3b8 !important;
 }
 #omnichannel-inbox-root .chat-composer-tools-right {
@@ -11027,7 +11690,7 @@ html.dark #omnichannel-inbox-root .chat-composer-textarea {
   align-items: center !important;
   gap: 4px !important;
   flex-shrink: 0 !important;
-  padding-bottom: 1px !important;
+  padding: 0 !important;
 }
 #omnichannel-inbox-root .chat-composer-hint,
 #omnichannel-inbox-root .chat-action-btn .chat-send-label {
@@ -11038,8 +11701,8 @@ html.dark #omnichannel-inbox-root .chat-composer-textarea {
   height: 36px !important;
   border-radius: 9999px !important;
   border: none !important;
-  background: transparent !important;
-  color: #64748b !important;
+  background: rgba(15, 23, 42, 0.04) !important;
+  color: #475569 !important;
   display: inline-flex !important;
   align-items: center !important;
   justify-content: center !important;
@@ -11047,33 +11710,40 @@ html.dark #omnichannel-inbox-root .chat-composer-textarea {
   transition: background-color 140ms ease, color 140ms ease, transform 95ms ease !important;
 }
 #omnichannel-inbox-root .chat-pill-icon-btn:hover {
-  background: rgba(15, 23, 42, 0.06) !important;
+  background: rgba(15, 23, 42, 0.08) !important;
   color: #0f172a !important;
 }
+#omnichannel-inbox-root .chat-pill-icon-btn:active {
+  transform: scale(0.9) !important;
+}
 html.dark #omnichannel-inbox-root .chat-pill-icon-btn {
-  color: #94a3b8 !important;
+  background: rgba(255, 255, 255, 0.06) !important;
+  color: #cbd5e1 !important;
 }
 html.dark #omnichannel-inbox-root .chat-pill-icon-btn:hover {
-  background: rgba(255, 255, 255, 0.08) !important;
+  background: rgba(255, 255, 255, 0.12) !important;
   color: #ffffff !important;
 }
 #omnichannel-inbox-root .chat-composer-qr-pill {
-  height: 34px !important;
-  padding: 0 11px !important;
+  height: 36px !important;
+  padding: 0 12px !important;
   border-radius: 9999px !important;
   border: none !important;
-  background: rgba(15, 23, 42, 0.05) !important;
-  color: #475569 !important;
-  font-size: 0.75rem !important;
+  background: rgba(15, 23, 42, 0.045) !important;
+  color: #334155 !important;
+  font-size: 0.76rem !important;
   font-weight: 600 !important;
   display: inline-flex !important;
   align-items: center !important;
-  gap: 4px !important;
-  transition: background-color 140ms ease, color 140ms ease !important;
+  gap: 5px !important;
+  transition: background-color 140ms ease, color 140ms ease, transform 95ms ease !important;
 }
 #omnichannel-inbox-root .chat-composer-qr-pill:hover {
   background: rgba(var(--brand-primary-rgb, 37, 99, 235), 0.12) !important;
   color: var(--brand-primary, #2563eb) !important;
+}
+#omnichannel-inbox-root .chat-composer-qr-pill:active {
+  transform: scale(0.95) !important;
 }
 html.dark #omnichannel-inbox-root .chat-composer-qr-pill {
   background: rgba(255, 255, 255, 0.07) !important;
@@ -11084,7 +11754,7 @@ html.dark #omnichannel-inbox-root .chat-composer-qr-pill {
     display: none !important;
   }
   #omnichannel-inbox-root .chat-composer-qr-pill {
-    width: 34px !important;
+    width: 36px !important;
     padding: 0 !important;
     justify-content: center !important;
   }
@@ -11104,16 +11774,118 @@ html.dark #omnichannel-inbox-root .chat-composer-qr-pill {
 #omnichannel-inbox-root .chat-action-btn.is-send {
   background: var(--brand-primary, #2563eb) !important;
   color: #ffffff !important;
-  box-shadow: 0 4px 12px -2px rgba(var(--brand-primary-rgb, 37, 99, 235), 0.45) !important;
+  box-shadow: 0 4px 14px -2px rgba(var(--brand-primary-rgb, 37, 99, 235), 0.48) !important;
 }
 #omnichannel-inbox-root .chat-action-btn.is-mic {
-  background: rgba(15, 23, 42, 0.06) !important;
-  color: #334155 !important;
+  background: rgba(var(--brand-primary-rgb, 37, 99, 235), 0.1) !important;
+  color: var(--brand-primary, #2563eb) !important;
 }
 html.dark #omnichannel-inbox-root .chat-action-btn.is-mic {
-  background: rgba(255, 255, 255, 0.09) !important;
-  color: #e2e8f0 !important;
+  background: rgba(255, 255, 255, 0.1) !important;
+  color: #f8fafc !important;
 }
 #omnichannel-inbox-root .chat-action-btn:active {
-  transform: scale(0.92) !important;
+  transform: scale(0.9) !important;
+}
+
+/* ============================================================================
+   POPOVERS MODERNOS CENTRADOS SOBRE LA CÁPSULA (ADJUNTOS, EMOJIS, RESPUESTAS)
+   ============================================================================ */
+@keyframes chatPopoverSpringUp {
+  0% { opacity: 0; transform: translateX(-50%) translateY(10px) scale(0.96); }
+  100% { opacity: 1; transform: translateX(-50%) translateY(0) scale(1); }
+}
+
+#omnichannel-inbox-root .chat-composer-area {
+  position: relative !important;
+}
+
+#omnichannel-inbox-root #chat-attach-submenu,
+#omnichannel-inbox-root .chat-attach-submenu {
+  position: absolute !important;
+  left: 50% !important;
+  right: auto !important;
+  bottom: calc(100% + 4px) !important;
+  transform: translateX(-50%) !important;
+  width: min(calc(100% - 24px), 420px) !important;
+  padding: 12px !important;
+  border-radius: 22px !important;
+  background: rgba(255, 255, 255, 0.94) !important;
+  backdrop-filter: blur(24px) saturate(185%) !important;
+  -webkit-backdrop-filter: blur(24px) saturate(185%) !important;
+  border: 1px solid rgba(15, 23, 42, 0.08) !important;
+  box-shadow: 0 18px 42px -12px rgba(15, 23, 42, 0.2), 0 2px 8px rgba(15, 23, 42, 0.06) !important;
+  animation: chatPopoverSpringUp 200ms cubic-bezier(0.22, 1, 0.36, 1) both !important;
+  z-index: 60 !important;
+}
+html.dark #omnichannel-inbox-root #chat-attach-submenu,
+html.dark #omnichannel-inbox-root .chat-attach-submenu {
+  background: rgba(24, 27, 36, 0.95) !important;
+  border-color: rgba(255, 255, 255, 0.11) !important;
+  box-shadow: 0 20px 46px -12px rgba(0, 0, 0, 0.72) !important;
+}
+#omnichannel-inbox-root .chat-attach-submenu-item {
+  border-radius: 14px !important;
+  transition: transform 95ms ease-out, background-color 140ms ease !important;
+}
+#omnichannel-inbox-root .chat-attach-submenu-item:active {
+  transform: scale(0.96) !important;
+}
+
+#omnichannel-inbox-root #chat-emoji-picker-popover,
+#omnichannel-inbox-root .chat-emoji-picker-popover {
+  position: absolute !important;
+  left: 50% !important;
+  right: auto !important;
+  bottom: calc(100% + 4px) !important;
+  transform: translateX(-50%) !important;
+  width: min(calc(100% - 24px), 390px) !important;
+  border-radius: 22px !important;
+  background: rgba(255, 255, 255, 0.95) !important;
+  backdrop-filter: blur(24px) saturate(185%) !important;
+  -webkit-backdrop-filter: blur(24px) saturate(185%) !important;
+  border: 1px solid rgba(15, 23, 42, 0.08) !important;
+  box-shadow: 0 18px 42px -12px rgba(15, 23, 42, 0.2), 0 2px 8px rgba(15, 23, 42, 0.06) !important;
+  animation: chatPopoverSpringUp 200ms cubic-bezier(0.22, 1, 0.36, 1) both !important;
+  overflow: hidden !important;
+  z-index: 60 !important;
+}
+html.dark #omnichannel-inbox-root #chat-emoji-picker-popover,
+html.dark #omnichannel-inbox-root .chat-emoji-picker-popover {
+  background: rgba(24, 27, 36, 0.96) !important;
+  border-color: rgba(255, 255, 255, 0.11) !important;
+  box-shadow: 0 20px 46px -12px rgba(0, 0, 0, 0.72) !important;
+}
+
+#omnichannel-inbox-root #slash-command-popover,
+#omnichannel-inbox-root .slash-command-popover {
+  position: absolute !important;
+  left: 50% !important;
+  right: auto !important;
+  bottom: calc(100% + 4px) !important;
+  transform: translateX(-50%) !important;
+  width: min(calc(100% - 24px), 560px) !important;
+  border-radius: 22px !important;
+  background: rgba(255, 255, 255, 0.95) !important;
+  backdrop-filter: blur(24px) saturate(185%) !important;
+  -webkit-backdrop-filter: blur(24px) saturate(185%) !important;
+  border: 1px solid rgba(15, 23, 42, 0.08) !important;
+  box-shadow: 0 18px 42px -12px rgba(15, 23, 42, 0.2), 0 2px 8px rgba(15, 23, 42, 0.06) !important;
+  animation: chatPopoverSpringUp 200ms cubic-bezier(0.22, 1, 0.36, 1) both !important;
+  overflow: hidden !important;
+  z-index: 60 !important;
+}
+html.dark #omnichannel-inbox-root #slash-command-popover,
+html.dark #omnichannel-inbox-root .slash-command-popover {
+  background: rgba(24, 27, 36, 0.96) !important;
+  border-color: rgba(255, 255, 255, 0.11) !important;
+  box-shadow: 0 20px 46px -12px rgba(0, 0, 0, 0.72) !important;
+}
+#omnichannel-inbox-root .slash-command-header {
+  padding: 12px 14px !important;
+  border-bottom: 1px solid rgba(15, 23, 42, 0.06) !important;
+  background: transparent !important;
+}
+html.dark #omnichannel-inbox-root .slash-command-header {
+  border-bottom-color: rgba(255, 255, 255, 0.08) !important;
 }
