@@ -161,6 +161,19 @@ export function renderCrmRightPanelHtml(input: CrmPanelRenderInput): string {
         </div>
       </div>
 
+      <!-- Diagnóstico FTTH en vivo (SmartOLT) — visible automáticamente cuando SmartOLT está activo -->
+      <div class="crm-rp-block" id="crm-rp-smartolt-block" style="display:none;">
+        <div class="crm-rp-block-head">
+          <span><i class="ri-router-line"></i> Diagnóstico FTTH (SmartOLT)</span>
+          <button type="button" id="btn-crm-smartolt-refresh" class="crm-rp-note-del" title="Actualizar señal en vivo" style="font-size:0.85rem;">
+            <i class="ri-refresh-line"></i>
+          </button>
+        </div>
+        <div id="crm-rp-smartolt-body" class="crm-rp-identity-card" style="gap:8px;">
+          <div class="crm-rp-empty">Consultando ONU en SmartOLT…</div>
+        </div>
+      </div>
+
       <!-- Historial de Recibos Mensuales -->
       <div class="crm-rp-block">
         <div class="crm-rp-block-head">
@@ -737,6 +750,117 @@ export function bindCrmRightPanelEvents(cb: CrmPanelBindCallbacks): void {
     const tktListEl = document.getElementById('crm-rp-tickets-list');
     const tktCountEl = document.getElementById('crm-rp-tickets-count');
     const kpiTicketsEl = document.getElementById('crm-rp-kpi-tickets');
+
+    // 0. Diagnóstico FTTH en vivo (SmartOLT)
+    const smartBlock = document.getElementById('crm-rp-smartolt-block');
+    const smartBody = document.getElementById('crm-rp-smartolt-body');
+    const runSmartOltLookup = async (manualSerial = '', force = false) => {
+      if (!smartBlock || !smartBody) return;
+      try {
+        const params = new URLSearchParams();
+        if (manualSerial) params.set('serial', manualSerial);
+        else if (customer?.equipmentSerial) params.set('serial', String(customer.equipmentSerial));
+        if (customer?.customerCode) params.set('customerCode', String(customer.customerCode));
+        if (customer?.fullName || conv.contact_name) {
+          params.set('name', String(customer?.fullName || conv.contact_name));
+        }
+        if (force) params.set('force', '1');
+
+        const res = await apiFetch<{ enabled?: boolean; onu?: any }>(
+          `/api/smartolt/onu/lookup?${params.toString()}`
+        );
+        if (!res?.enabled) {
+          smartBlock.style.display = 'none';
+          return;
+        }
+        smartBlock.style.display = 'flex';
+        const onu = res.onu;
+        if (!onu) {
+          smartBody.innerHTML = `
+            <div style="font-size:0.75rem;color:var(--ui-text-3);">No se encontró ONU vinculada automáticamente.</div>
+            <div style="display:flex;gap:5px;">
+              <input type="text" id="crm-smartolt-sn-input" class="form-control" placeholder="Buscar por SN o External ID…" style="flex:1;font-size:0.75rem;padding:5px 8px;" value="${esc(manualSerial)}" />
+              <button type="button" id="btn-crm-smartolt-sn-go" class="btn btn-secondary btn-sm" style="padding:4px 9px;font-size:0.72rem;">Buscar</button>
+            </div>
+          `;
+          smartBody.querySelector('#btn-crm-smartolt-sn-go')?.addEventListener('click', () => {
+            const val = (smartBody.querySelector('#crm-smartolt-sn-input') as HTMLInputElement)?.value?.trim() || '';
+            if (val) void runSmartOltLookup(val, true);
+          });
+          return;
+        }
+
+        const stLower = String(onu.status || '').toLowerCase();
+        const stBadgeCls = stLower.includes('online')
+          ? 'is-ok'
+          : stLower.includes('power')
+          ? 'is-warn'
+          : 'is-danger';
+        const sigCls =
+          onu.signalQuality === 'optimal'
+            ? 'is-ok'
+            : onu.signalQuality === 'warning'
+            ? 'is-warn'
+            : onu.signalQuality === 'critical'
+            ? 'is-danger'
+            : 'is-muted';
+        const isDisabled = String(onu.adminStatus || '').toLowerCase() === 'disabled';
+
+        smartBody.innerHTML = `
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;">
+            <strong style="font-size:0.8rem;">${esc(onu.oltName || 'OLT')} · ${esc(onu.board)}/${esc(onu.port)}:${esc(onu.onuId)}</strong>
+            <span class="crm-rp-badge ${stBadgeCls}">${esc(onu.status)}</span>
+          </div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;font-size:0.74rem;">
+            <div style="padding:6px 8px;border-radius:9px;background:var(--ui-panel);border:1px solid var(--ui-border);">
+              <div style="font-size:0.66rem;color:var(--ui-text-3);">Señal Óptica Rx</div>
+              <div style="display:flex;align-items:center;justify-content:space-between;margin-top:2px;">
+                <strong style="font-variant-numeric:tabular-nums;">${esc(onu.rxPower)}</strong>
+                <span class="crm-rp-badge ${sigCls}">${esc(onu.signalLabel)}</span>
+              </div>
+            </div>
+            <div style="padding:6px 8px;border-radius:9px;background:var(--ui-panel);border:1px solid var(--ui-border);">
+              <div style="font-size:0.66rem;color:var(--ui-text-3);">Serial ONU (SN)</div>
+              <strong style="display:block;margin-top:2px;font-size:0.72rem;font-family:monospace;overflow:hidden;text-overflow:ellipsis;">${esc(onu.sn || onu.externalId)}</strong>
+            </div>
+          </div>
+          <div style="display:flex;gap:5px;flex-wrap:wrap;">
+            <button type="button" class="btn btn-secondary btn-sm js-smartolt-act" data-act="reboot" style="flex:1;justify-content:center;font-size:0.72rem;padding:5px 7px;">
+              <i class="ri-restart-line"></i> Reiniciar
+            </button>
+            <button type="button" class="btn btn-secondary btn-sm js-smartolt-act" data-act="${isDisabled ? 'enable' : 'disable'}" style="flex:1;justify-content:center;font-size:0.72rem;padding:5px 7px;color:${isDisabled ? '#10b981' : '#ef4444'};">
+              <i class="${isDisabled ? 'ri-wifi-line' : 'ri-wifi-off-line'}"></i> ${isDisabled ? 'Reconectar' : 'Suspender'}
+            </button>
+          </div>
+        `;
+
+        smartBody.querySelectorAll('.js-smartolt-act').forEach((btn) => {
+          btn.addEventListener('click', async () => {
+            const act = (btn as HTMLElement).dataset.act as 'reboot' | 'enable' | 'disable';
+            if (act === 'disable' && !window.confirm(`¿Suspender la ONU ${onu.sn || onu.externalId} en SmartOLT?`)) {
+              return;
+            }
+            try {
+              const r = await apiFetch<{ message?: string }>(
+                `/api/smartolt/onu/${encodeURIComponent(onu.externalId)}/${act}`,
+                { method: 'POST' }
+              );
+              showSystemToast('SmartOLT', r?.message || 'Comando enviado.', 'success');
+              setTimeout(() => void runSmartOltLookup(onu.sn || onu.externalId, true), 1200);
+            } catch (err) {
+              showSystemToast('Error SmartOLT', (err as Error).message, 'danger');
+            }
+          });
+        });
+      } catch {
+        // ocultar silenciosamente si SmartOLT no está activo
+      }
+    };
+
+    document.getElementById('btn-crm-smartolt-refresh')?.addEventListener('click', () => {
+      void runSmartOltLookup('', true);
+    });
+    void runSmartOltLookup();
 
     // 1. Recibos mensuales del cliente
     if (invListEl) {

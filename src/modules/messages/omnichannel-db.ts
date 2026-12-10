@@ -431,6 +431,9 @@ class OmnichannelDatabase {
       ALTER TABLE channel_connections ADD COLUMN IF NOT EXISTS media_auto_cleanup_enabled BOOLEAN NOT NULL DEFAULT FALSE;
       ALTER TABLE channel_connections ADD COLUMN IF NOT EXISTS media_auto_cleanup_days INTEGER NOT NULL DEFAULT 30;
       ALTER TABLE channel_connections ADD COLUMN IF NOT EXISTS media_auto_cleanup_types JSONB NOT NULL DEFAULT '["image","video","audio","document","sticker"]'::jsonb;
+      ALTER TABLE channel_connections ADD COLUMN IF NOT EXISTS smartolt_enabled BOOLEAN NOT NULL DEFAULT FALSE;
+      ALTER TABLE channel_connections ADD COLUMN IF NOT EXISTS smartolt_subdomain VARCHAR(160) NOT NULL DEFAULT '';
+      ALTER TABLE channel_connections ADD COLUMN IF NOT EXISTS smartolt_api_key TEXT NOT NULL DEFAULT '';
 
       ALTER TABLE omnichannel_conversations ADD COLUMN IF NOT EXISTS octuvia_conversation_id VARCHAR(120) NOT NULL DEFAULT '';
       ALTER TABLE omnichannel_conversations ADD COLUMN IF NOT EXISTS octuvia_account_id VARCHAR(120) NOT NULL DEFAULT '';

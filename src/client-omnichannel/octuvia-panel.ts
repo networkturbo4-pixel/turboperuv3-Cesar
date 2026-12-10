@@ -454,6 +454,55 @@ export function renderOctuviaConnectionsCardHtml(
         <span id="vps-storage-feedback" style="font-size:0.78rem;color:var(--text-muted);"></span>
       </div>
     </div>
+
+    <!-- SMARTOLT FTTH — INTEGRACIÓN DE RED Y DIAGNÓSTICO EN VIVO -->
+    <div class="crm-widget" id="smartolt-config-card" style="margin-top:1.15rem;display:flex;flex-direction:column;gap:0.9rem;">
+      <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:0.75rem;flex-wrap:wrap;">
+        <div style="display:flex;align-items:center;gap:0.65rem;">
+          <span style="width:36px;height:36px;border-radius:10px;background:rgba(59,130,246,0.12);color:#3b82f6;border:1px solid rgba(59,130,246,0.24);display:inline-flex;align-items:center;justify-content:center;font-size:19px;">
+            <i class="ri-router-line"></i>
+          </span>
+          <div>
+            <h4 style="font-size:1rem;margin:0;">SmartOLT FTTH — Diagnóstico y Control ONU en Vivo</h4>
+            <span style="font-size:0.76rem;color:var(--text-muted);">
+              Consulta potencia óptica (dBm), estado Online/LOS/Power Fail, reinicia ONUs y suspende o reconecta directo desde cada chat.
+            </span>
+          </div>
+        </div>
+        <span id="smartolt-status-pill" class="micro-perm-pill off">
+          <span class="status-dot"></span>
+          <span>Sin configurar</span>
+        </span>
+      </div>
+
+      <label style="display:flex;align-items:center;gap:0.55rem;cursor:pointer;font-size:0.84rem;font-weight:600;">
+        <input type="checkbox" id="smartolt-enabled-toggle" ${disabledAttr} />
+        <span>Activar integración SmartOLT en el Panel CRM y red FTTH</span>
+      </label>
+
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:0.75rem;">
+        <div class="form-group" style="margin:0;">
+          <label class="form-label" for="smartolt-subdomain">Subdominio SmartOLT *</label>
+          <input type="text" id="smartolt-subdomain" class="form-control" placeholder="ej. corploa.smartolt.com" ${disabledAttr} />
+        </div>
+        <div class="form-group" style="margin:0;">
+          <label class="form-label" for="smartolt-api-key">API Key (X-Token) *</label>
+          <input type="password" id="smartolt-api-key" class="form-control" placeholder="Token generado en SmartOLT → Settings → API" ${disabledAttr} />
+        </div>
+      </div>
+
+      <div style="display:flex;align-items:center;gap:0.55rem;flex-wrap:wrap;">
+        <button type="button" id="btn-smartolt-save" class="btn btn-primary btn-sm" ${disabledAttr}>
+          <i class="ri-save-3-line"></i> Guardar SmartOLT
+        </button>
+        <button type="button" id="btn-smartolt-test" class="btn btn-secondary btn-sm" ${disabledAttr}>
+          <i class="ri-wifi-line"></i> Probar Conexión y Listar OLTs
+        </button>
+        <span id="smartolt-feedback" style="font-size:0.78rem;color:var(--text-muted);"></span>
+      </div>
+
+      <div id="smartolt-olts-list" style="display:none;flex-wrap:wrap;gap:0.5rem;"></div>
+    </div>
   `;
 }
 
@@ -849,6 +898,103 @@ export function bindOctuviaConnectionsEvents(callbacks: {
       await refreshVpsStoragePanel();
     } catch (err: any) {
       setVpsFeedback(`Error en limpieza manual: ${err.message}`, 'error');
+    }
+  });
+
+  // ── SmartOLT FTTH Config & Test ───────────────────────────────────────────
+  const smartFeedback = document.getElementById('smartolt-feedback');
+  const setSmartFeedback = (msg: string, type: 'success' | 'error' | 'info' = 'info') => {
+    if (smartFeedback) {
+      smartFeedback.textContent = msg;
+      smartFeedback.style.color =
+        type === 'error' ? '#ef4444' : type === 'success' ? '#10b981' : 'var(--text-muted)';
+    }
+    callbacks.notify?.(msg, type);
+  };
+
+  const renderSmartOltsChips = (olts: any[]) => {
+    const box = document.getElementById('smartolt-olts-list');
+    if (!box) return;
+    if (!Array.isArray(olts) || olts.length === 0) {
+      box.style.display = 'none';
+      return;
+    }
+    box.style.display = 'flex';
+    box.innerHTML = olts
+      .map(
+        (o) => `
+        <span style="display:inline-flex;align-items:center;gap:6px;padding:5px 10px;border-radius:10px;border:1px solid var(--widget-border);background:var(--surface-subtle,rgba(148,163,184,0.08));font-size:0.76rem;font-weight:600;">
+          <span style="width:7px;height:7px;border-radius:50%;background:#10b981;"></span>
+          <span>${esc(o.name)}</span>
+          ${o.ip ? `<span style="font-weight:400;color:var(--text-muted);">${esc(o.ip)}</span>` : ''}
+          ${o.env_temp ? `<span style="color:#f59e0b;">${esc(o.env_temp)}</span>` : ''}
+        </span>
+      `
+      )
+      .join('');
+  };
+
+  const loadSmartOltConfig = async () => {
+    if (!document.getElementById('smartolt-config-card')) return;
+    try {
+      const res = await apiOctuvia('/api/smartolt/config');
+      const c = res?.config;
+      if (!c) return;
+      const en = document.getElementById('smartolt-enabled-toggle') as HTMLInputElement | null;
+      const sub = document.getElementById('smartolt-subdomain') as HTMLInputElement | null;
+      const key = document.getElementById('smartolt-api-key') as HTMLInputElement | null;
+      const pill = document.getElementById('smartolt-status-pill');
+      if (en) en.checked = Boolean(c.enabled);
+      if (sub) sub.value = c.subdomain || '';
+      if (key && c.apiKeyMasked) key.placeholder = c.apiKeyMasked;
+      if (pill) {
+        const active = Boolean(c.enabled && c.subdomain && c.hasApiKey);
+        pill.className = `micro-perm-pill ${active ? 'on' : 'off'}`;
+        pill.innerHTML = `<span class="status-dot"></span><span>${active ? 'SmartOLT Activo' : 'Sin configurar'}</span>`;
+      }
+      if (c.enabled && c.subdomain && c.hasApiKey) {
+        apiOctuvia('/api/smartolt/olts')
+          .then((r) => renderSmartOltsChips(r?.olts || []))
+          .catch(() => {});
+      }
+    } catch {}
+  };
+
+  void loadSmartOltConfig();
+
+  document.getElementById('btn-smartolt-save')?.addEventListener('click', async () => {
+    try {
+      setSmartFeedback('Guardando configuración de SmartOLT...');
+      const payload = {
+        enabled: (document.getElementById('smartolt-enabled-toggle') as HTMLInputElement)?.checked,
+        subdomain: (document.getElementById('smartolt-subdomain') as HTMLInputElement)?.value?.trim() || '',
+        apiKey: (document.getElementById('smartolt-api-key') as HTMLInputElement)?.value?.trim() || '',
+      };
+      await apiOctuvia('/api/smartolt/config', {
+        method: 'PUT',
+        body: JSON.stringify(payload),
+      });
+      setSmartFeedback('Configuración de SmartOLT guardada correctamente.', 'success');
+      await loadSmartOltConfig();
+    } catch (err: any) {
+      setSmartFeedback(`Error guardando SmartOLT: ${err.message}`, 'error');
+    }
+  });
+
+  document.getElementById('btn-smartolt-test')?.addEventListener('click', async () => {
+    try {
+      setSmartFeedback('Probando conexión con SmartOLT API...');
+      const res = await apiOctuvia('/api/smartolt/test', {
+        method: 'POST',
+        body: JSON.stringify({
+          subdomain: (document.getElementById('smartolt-subdomain') as HTMLInputElement)?.value?.trim() || '',
+          apiKey: (document.getElementById('smartolt-api-key') as HTMLInputElement)?.value?.trim() || '',
+        }),
+      });
+      renderSmartOltsChips(res?.olts || []);
+      setSmartFeedback(`Conexión exitosa: ${res.count || 0} OLT(s) detectada(s) en SmartOLT.`, 'success');
+    } catch (err: any) {
+      setSmartFeedback(`Error de conexión SmartOLT: ${err.message}`, 'error');
     }
   });
 }

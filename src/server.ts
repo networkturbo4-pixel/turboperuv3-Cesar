@@ -34,6 +34,7 @@ import { mailAdvancedRoutes } from "./modules/mail/mail-advanced.routes";
 import { startMailBackgroundWorkers } from "./modules/mail/mail.service";
 import { botRoutes } from "./modules/bot/bot.routes";
 import { startBotEngine } from "./modules/bot/bot.engine";
+import { smartOltRoutes } from "./modules/network/smartolt.routes";
 import { whatsappRoutes } from "./modules/messages/whatsapp.routes";
 import { octuviaRoutes, octuviaWebhookRoutes } from "./modules/messages/octuvia.routes";
 import { mapsRoutes } from "./modules/maps/maps.routes";
@@ -575,6 +576,7 @@ export async function buildApp() {
   await fastify.register(mailRoutes, { prefix: "/api" });
   await fastify.register(mailAdvancedRoutes, { prefix: "/api" });
   await fastify.register(botRoutes, { prefix: "/api" });
+  await fastify.register(smartOltRoutes, { prefix: "/api" });
   await fastify.register(whatsappRoutes, { prefix: "/api" });
   await fastify.register(whatsappRoutes); // Permite /webhooks/whatsapp directo sin /api
   await fastify.register(octuviaRoutes, { prefix: "/api" });
