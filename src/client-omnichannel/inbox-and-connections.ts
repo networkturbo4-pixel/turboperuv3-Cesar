@@ -1063,9 +1063,15 @@ export function renderOmnichannelInboxModuleHtml(
       if (resolvedLoc && Number.isFinite(resolvedLoc.lat) && Number.isFinite(resolvedLoc.lng)) {
         const latStr = resolvedLoc.lat.toFixed(5);
         const lngStr = resolvedLoc.lng.toFixed(5);
-        const delta = 0.0045;
-        const bbox = `${(resolvedLoc.lng - delta).toFixed(5)},${(resolvedLoc.lat - delta).toFixed(5)},${(resolvedLoc.lng + delta).toFixed(5)},${(resolvedLoc.lat + delta).toFixed(5)}`;
-        const osmEmbedUrl = `https://www.openstreetmap.org/export/embed.html?bbox=${bbox}&layer=mapnik&marker=${latStr},${lngStr}`;
+        // Tile directo de OpenStreetMap (z=16) sin banner de donaciones ni recortes
+        const zoom = 16;
+        const n = Math.pow(2, zoom);
+        const xTile = Math.floor(((resolvedLoc.lng + 180) / 360) * n);
+        const latRad = (resolvedLoc.lat * Math.PI) / 180;
+        const yTile = Math.floor(
+          ((1 - Math.log(Math.tan(latRad) + 1 / Math.cos(latRad)) / Math.PI) / 2) * n
+        );
+        const tileUrl = `https://tile.openstreetmap.org/${zoom}/${xTile}/${yTile}.png`;
         const gmapsUrl = `https://www.google.com/maps?q=${latStr},${lngStr}`;
         const justSentCls = m.id === sub.lastSentMessageId ? 'is-just-sent' : '';
 
@@ -1073,9 +1079,9 @@ export function renderOmnichannelInboxModuleHtml(
           <div class="chat-msg-row ${isIncoming ? 'incoming' : 'outgoing'} ${justSentCls} ${highlightClass}" data-id="${m.id}" data-sender="${escapeHtml(m.sender_name)}" data-body="${escapeHtml(`📍 ${resolvedLoc.name}: ${latStr}, ${lngStr}`)}" data-media-type="none" data-media-url="" data-is-incoming="${isIncoming}" data-is-deleted="${Boolean(m.is_deleted)}" data-is-edited="${Boolean(m.is_edited)}">
             <div class="ios-location-card">
               <a href="${gmapsUrl}" target="_blank" rel="noopener noreferrer" class="ios-loc-map-wrap" title="Abrir ubicación en Google Maps">
-                <iframe class="ios-loc-iframe" src="${osmEmbedUrl}" loading="lazy" referrerpolicy="no-referrer" tabindex="-1" aria-hidden="true"></iframe>
+                <img class="ios-loc-tile-img" src="${tileUrl}" alt="Mapa de ubicación" loading="lazy" />
                 <span class="ios-loc-glass-badge"><i class="ri-map-pin-2-fill"></i> Mapa</span>
-                <span class="ios-loc-pin-pulse" aria-hidden="true"></span>
+                <span class="ios-loc-center-pin" aria-hidden="true"><i class="ri-map-pin-2-fill"></i></span>
               </a>
               <div class="ios-loc-body">
                 <div class="ios-loc-title">${escapeHtml(resolvedLoc.name)}</div>
