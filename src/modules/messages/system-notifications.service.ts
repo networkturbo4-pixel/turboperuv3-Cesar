@@ -7,6 +7,19 @@ import { WhatsAppService, cleanPhoneNumber } from "./whatsapp.service";
 import { loadTenantCustomers, saveTenantCustomers, CustomerRecord } from "../customers/customers.routes";
 import { loadTenantInvoices, saveTenantInvoices, loadTenantDevices } from "../invoices/invoices.routes";
 import { MikroTikService } from "../network/mikrotik.service";
+import { omnichannelDb as db } from "./omnichannel-db";
+import { normalizeChannelHandle } from "./handle-utils";
+import { emitInboxEvent } from "./whatsapp-qr-service";
+import {
+  dispatchOctuviaMessageForConversation,
+  getOctuviaConfig,
+  resolveOctuviaAccountIdForChannel,
+} from "./octuvia.service";
+import {
+  getSmartOltConfig,
+  lookupOnuDiagnostics,
+  runSmartOltOnuAction,
+} from "../network/smartolt.service";
 
 export interface SystemNotificationOptions {
   senderName?: string;
@@ -131,18 +144,91 @@ export class SystemNotificationsService {
       lastMessageTime: conversation.lastMessageTime,
     });
 
-    // Enviar a WhatsApp si está habilitado y el cliente tiene teléfono
+    // Enviar a WhatsApp: priorizar Octuvia API + registrar en la nueva Bandeja Omnicanal
     let whatsappSent = false;
     const shouldSendWa = options?.sendWhatsApp !== false && Boolean(customer.phone);
     if (shouldSendWa && customer.phone) {
       try {
-        const waRes = await WhatsAppService.sendMessage(tenantId, {
-          to: customer.phone,
-          text: messageText,
-        });
-        whatsappSent = waRes.success;
+        const octCfg = await getOctuviaConfig(tenantId);
+        const waAccountId = resolveOctuviaAccountIdForChannel(octCfg, "whatsapp");
+        if (octCfg.enabled && octCfg.apiKey && waAccountId) {
+          const handle = normalizeChannelHandle("whatsapp", customer.phone);
+          // Buscar o crear conversación en omnichannel_conversations
+          let convRes = await db.query(
+            `SELECT * FROM omnichannel_conversations
+             WHERE tenant_id = $1 AND channel = 'whatsapp' AND contact_handle = $2
+             ORDER BY id ASC LIMIT 1`,
+            [tenantId, handle]
+          );
+          let omnConv = convRes.rows[0];
+          if (!omnConv) {
+            const insConv = await db.query(
+              `INSERT INTO omnichannel_conversations
+               (tenant_id, channel, contact_name, contact_handle, octuvia_account_id, avatar_color, last_message_text, last_message_time)
+               VALUES ($1, 'whatsapp', $2, $3, $4, '#2563eb', $5, $6)
+               RETURNING *`,
+              [
+                tenantId,
+                customer.fullName || handle,
+                handle,
+                waAccountId,
+                messageText.slice(0, 140),
+                timeFormatted,
+              ]
+            );
+            omnConv = insConv.rows[0];
+          }
+
+          if (omnConv) {
+            const octRes = await dispatchOctuviaMessageForConversation(tenantId, omnConv, {
+              body: messageText,
+            });
+            whatsappSent = octRes.success;
+            const octMsgId = octRes.octuviaMessageId || "";
+            const status = octRes.success ? octRes.status || "sent" : "failed";
+            const errDetail = octRes.success ? "" : octRes.error || "";
+
+            const dup = octMsgId
+              ? await db.query(
+                  `SELECT id FROM omnichannel_messages WHERE octuvia_message_id = $1 LIMIT 1`,
+                  [octMsgId]
+                )
+              : { rows: [] as any[] };
+
+            if (!dup.rows[0]) {
+              await db.query(
+                `INSERT INTO omnichannel_messages
+                 (conversation_id, sender_type, sender_name, body, delivery_via, time_label, media_type, delivery_status, octuvia_message_id, error_detail)
+                 VALUES ($1, 'agent', $2, $3, 'octuvia', $4, 'none', $5, $6, $7)`,
+                [
+                  omnConv.id,
+                  options?.senderName || "Facturación TurboNetwork",
+                  messageText,
+                  timeFormatted,
+                  status,
+                  octMsgId,
+                  errDetail,
+                ]
+              );
+            }
+
+            await db.query(
+              `UPDATE omnichannel_conversations
+               SET last_message_text = $1, last_message_time = $2, updated_at = CURRENT_TIMESTAMP
+               WHERE id = $3`,
+              [messageText.slice(0, 140), timeFormatted, omnConv.id]
+            );
+            emitInboxEvent({ type: "new_message", tenantId, conversationId: omnConv.id });
+          }
+        } else {
+          const waRes = await WhatsAppService.sendMessage(tenantId, {
+            to: customer.phone,
+            text: messageText,
+          });
+          whatsappSent = waRes.success;
+        }
       } catch (err) {
-        console.warn("Aviso: No se pudo despachar por WhatsApp:", err);
+        console.warn("Aviso: No se pudo despachar por WhatsApp/Octuvia:", err);
       }
     }
 
@@ -168,9 +254,29 @@ export class SystemNotificationsService {
       // Si el usuario desactivó esta alerta específicamente
     }
 
-    const mikrotikMsg = mikrotikReport
-      ? `\n🌐 *Servicio de red MikroTik restablecido automáticamente.* (Tráfico habilitado)`
-      : "";
+    // Reactivar automáticamente en SmartOLT si está habilitado y la ONU estaba suspendida
+    let smartOltReconnected = false;
+    try {
+      const sCfg = await getSmartOltConfig(tenantId);
+      if (sCfg.enabled && sCfg.subdomain && sCfg.apiKey) {
+        const onu = await lookupOnuDiagnostics(tenantId, {
+          serial: customer.equipmentSerial || "",
+          customerCode: customer.customerCode || "",
+          name: customer.fullName || customer.name || "",
+        });
+        if (onu?.externalId && String(onu.adminStatus || "").toLowerCase() === "disabled") {
+          await runSmartOltOnuAction(tenantId, onu.externalId, "enable");
+          smartOltReconnected = true;
+        }
+      }
+    } catch (sErr) {
+      console.warn("[SMARTOLT-PAYMENT-ENABLE] Aviso:", (sErr as Error).message);
+    }
+
+    const mikrotikMsg =
+      mikrotikReport || smartOltReconnected
+        ? `\n🌐 *Servicio de fibra óptica restablecido automáticamente.* (Tráfico habilitado)`
+        : "";
 
     const text = `✅ *¡PAGO REGISTRADO CON ÉXITO!*
     
@@ -518,8 +624,22 @@ Hora de registro: ${timeFormatted}`;
             });
             mikrotikActionDone = true;
           }
+
+          // Suspender también la ONU en SmartOLT si la integración está activa
+          const sCfg = await getSmartOltConfig(tenantId);
+          if (sCfg.enabled && sCfg.subdomain && sCfg.apiKey) {
+            const onu = await lookupOnuDiagnostics(tenantId, {
+              serial: (customer as any).equipmentSerial || "",
+              customerCode: customer.customerCode || "",
+              name: customer.fullName || "",
+            });
+            if (onu?.externalId) {
+              await runSmartOltOnuAction(tenantId, onu.externalId, "disable");
+              mikrotikActionDone = true;
+            }
+          }
         } catch (mktErr: any) {
-          console.warn("Aviso al suspender en MikroTik durante auto-despacho:", mktErr?.message);
+          console.warn("Aviso al suspender en MikroTik/SmartOLT durante auto-despacho:", mktErr?.message);
         }
       }
 
