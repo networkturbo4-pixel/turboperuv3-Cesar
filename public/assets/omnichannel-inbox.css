@@ -10932,3 +10932,188 @@ html.dark #omnichannel-inbox-root .inbox-filter-pill.active {
     grid-row: 1 !important;
   }
 }
+
+/* ============================================================================
+   CHAT: QUITAR OVERLAY OSCURO EN FOTOS + COMPOSITOR MODERNO TELEGRAM / WHATSAPP
+   ============================================================================ */
+#omnichannel-inbox-root .wa-image-gradient-overlay,
+#omnichannel-inbox-root .wa-video-gradient-overlay {
+  left: auto !important;
+  right: 8px !important;
+  bottom: 8px !important;
+  width: auto !important;
+  padding: 2px 8px !important;
+  border-radius: 9999px !important;
+  background: rgba(15, 23, 42, 0.56) !important;
+  backdrop-filter: blur(8px) saturate(140%) !important;
+  -webkit-backdrop-filter: blur(8px) saturate(140%) !important;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.18) !important;
+}
+#omnichannel-inbox-root .wa-image-time-stamp {
+  font-size: 0.68rem !important;
+  font-weight: 600 !important;
+  text-shadow: none !important;
+  letter-spacing: 0.01em !important;
+}
+
+/* Compositor moderno en una sola cápsula (estilo Telegram / WhatsApp) */
+#omnichannel-inbox-root .chat-composer-area {
+  padding: 10px 14px calc(12px + env(safe-area-inset-bottom, 0px)) !important;
+  background: transparent !important;
+  border-top: none !important;
+}
+#omnichannel-inbox-root .chat-composer-form {
+  max-width: 960px;
+  margin: 0 auto;
+  width: 100%;
+}
+#omnichannel-inbox-root .chat-composer-pill.chat-composer-card {
+  display: flex !important;
+  flex-direction: row !important;
+  align-items: flex-end !important;
+  gap: 6px !important;
+  padding: 6px 7px !important;
+  border-radius: 28px !important;
+  background: #ffffff !important;
+  border: 1px solid rgba(15, 23, 42, 0.09) !important;
+  box-shadow: 0 8px 24px -10px rgba(15, 23, 42, 0.14), 0 1px 3px rgba(15, 23, 42, 0.05) !important;
+  transition: border-color 160ms ease, box-shadow 160ms ease !important;
+}
+#omnichannel-inbox-root .chat-composer-pill.chat-composer-card:focus-within {
+  border-color: rgba(var(--brand-primary-rgb, 37, 99, 235), 0.45) !important;
+  box-shadow: 0 10px 28px -10px rgba(var(--brand-primary-rgb, 37, 99, 235), 0.2), 0 0 0 3px rgba(var(--brand-primary-rgb, 37, 99, 235), 0.1) !important;
+}
+html.dark #omnichannel-inbox-root .chat-composer-pill.chat-composer-card {
+  background: #1a1d26 !important;
+  border-color: rgba(255, 255, 255, 0.11) !important;
+  box-shadow: 0 10px 28px -10px rgba(0, 0, 0, 0.6) !important;
+}
+#omnichannel-inbox-root .chat-composer-toolbar {
+  display: contents !important;
+}
+#omnichannel-inbox-root .chat-composer-tools-left {
+  order: 1 !important;
+  display: flex !important;
+  align-items: center !important;
+  gap: 2px !important;
+  flex-shrink: 0 !important;
+  padding-bottom: 1px !important;
+}
+#omnichannel-inbox-root .chat-composer-textarea {
+  order: 2 !important;
+  flex: 1 1 auto !important;
+  min-width: 0 !important;
+  min-height: 38px !important;
+  max-height: 132px !important;
+  padding: 9px 6px !important;
+  margin: 0 !important;
+  border: none !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  font-size: 0.9rem !important;
+  line-height: 1.38 !important;
+  resize: none !important;
+  outline: none !important;
+}
+html.dark #omnichannel-inbox-root .chat-composer-textarea {
+  color: #f8fafc !important;
+}
+#omnichannel-inbox-root .chat-composer-textarea::placeholder {
+  color: #94a3b8 !important;
+}
+#omnichannel-inbox-root .chat-composer-tools-right {
+  order: 3 !important;
+  display: flex !important;
+  align-items: center !important;
+  gap: 4px !important;
+  flex-shrink: 0 !important;
+  padding-bottom: 1px !important;
+}
+#omnichannel-inbox-root .chat-composer-hint,
+#omnichannel-inbox-root .chat-action-btn .chat-send-label {
+  display: none !important;
+}
+#omnichannel-inbox-root .chat-pill-icon-btn {
+  width: 36px !important;
+  height: 36px !important;
+  border-radius: 9999px !important;
+  border: none !important;
+  background: transparent !important;
+  color: #64748b !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  font-size: 1.15rem !important;
+  transition: background-color 140ms ease, color 140ms ease, transform 95ms ease !important;
+}
+#omnichannel-inbox-root .chat-pill-icon-btn:hover {
+  background: rgba(15, 23, 42, 0.06) !important;
+  color: #0f172a !important;
+}
+html.dark #omnichannel-inbox-root .chat-pill-icon-btn {
+  color: #94a3b8 !important;
+}
+html.dark #omnichannel-inbox-root .chat-pill-icon-btn:hover {
+  background: rgba(255, 255, 255, 0.08) !important;
+  color: #ffffff !important;
+}
+#omnichannel-inbox-root .chat-composer-qr-pill {
+  height: 34px !important;
+  padding: 0 11px !important;
+  border-radius: 9999px !important;
+  border: none !important;
+  background: rgba(15, 23, 42, 0.05) !important;
+  color: #475569 !important;
+  font-size: 0.75rem !important;
+  font-weight: 600 !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 4px !important;
+  transition: background-color 140ms ease, color 140ms ease !important;
+}
+#omnichannel-inbox-root .chat-composer-qr-pill:hover {
+  background: rgba(var(--brand-primary-rgb, 37, 99, 235), 0.12) !important;
+  color: var(--brand-primary, #2563eb) !important;
+}
+html.dark #omnichannel-inbox-root .chat-composer-qr-pill {
+  background: rgba(255, 255, 255, 0.07) !important;
+  color: #cbd5e1 !important;
+}
+@media (max-width: 640px) {
+  #omnichannel-inbox-root .chat-composer-qr-pill span {
+    display: none !important;
+  }
+  #omnichannel-inbox-root .chat-composer-qr-pill {
+    width: 34px !important;
+    padding: 0 !important;
+    justify-content: center !important;
+  }
+}
+#omnichannel-inbox-root .chat-action-btn {
+  width: 38px !important;
+  height: 38px !important;
+  min-width: 38px !important;
+  padding: 0 !important;
+  border-radius: 9999px !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  border: none !important;
+  transition: transform 110ms ease, background-color 160ms ease, box-shadow 160ms ease !important;
+}
+#omnichannel-inbox-root .chat-action-btn.is-send {
+  background: var(--brand-primary, #2563eb) !important;
+  color: #ffffff !important;
+  box-shadow: 0 4px 12px -2px rgba(var(--brand-primary-rgb, 37, 99, 235), 0.45) !important;
+}
+#omnichannel-inbox-root .chat-action-btn.is-mic {
+  background: rgba(15, 23, 42, 0.06) !important;
+  color: #334155 !important;
+}
+html.dark #omnichannel-inbox-root .chat-action-btn.is-mic {
+  background: rgba(255, 255, 255, 0.09) !important;
+  color: #e2e8f0 !important;
+}
+#omnichannel-inbox-root .chat-action-btn:active {
+  transform: scale(0.92) !important;
+}
