@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="es" class="dark">
+<html lang="es">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
@@ -8,25 +8,25 @@
   <script>
     (function() {
       try {
-        var t = localStorage.getItem('turbonetwork_theme');
-        if (t === 'light') {
-          document.documentElement.classList.remove('dark');
-        } else {
+        var t = localStorage.getItem('turbonetwork_tech_theme');
+        if (t === 'dark') {
           document.documentElement.classList.add('dark');
+        } else {
+          document.documentElement.classList.remove('dark');
         }
       } catch (e) {}
     })();
   </script>
 
   <link rel="manifest" href="/manifest.json">
-  <meta name="theme-color" content="#2563eb">
+  <meta name="theme-color" content="#ffffff">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <meta name="apple-mobile-web-app-title" content="TurboTech">
   <link rel="icon" type="image/png" href="/icons/icon-192.png">
 
-  <link rel="stylesheet" href="/assets/tailwind.min.css?v=apartados_v3">
+  <link rel="stylesheet" href="/assets/tailwind.min.css?v=tech_v4">
   <link rel="stylesheet" href="/assets/mapbox-gl.css">
   <script src="/js/mapbox-gl.js"></script>
   <script src="/js/session-guard.js"></script>
@@ -37,54 +37,37 @@
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
 
   <style>
+    :root {
+      --tn-bg: #ffffff;
+      --tn-surface: #f4f5f7;
+      --tn-surface-hover: #eceef2;
+      --tn-hero-bg: #0a0a0c;
+      --tn-ink: #0b0b0e;
+      --tn-muted: #71717a;
+      --tn-border: rgba(15, 23, 42, 0.08);
+    }
+    html.dark {
+      --tn-bg: #09090b;
+      --tn-surface: #141418;
+      --tn-surface-hover: #1c1c22;
+      --tn-hero-bg: #141418;
+      --tn-ink: #fafafa;
+      --tn-muted: #a1a1aa;
+      --tn-border: rgba(255, 255, 255, 0.09);
+    }
+
     body {
       font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
       -webkit-tap-highlight-color: transparent;
       user-select: none;
+      background-color: var(--tn-bg);
+      color: var(--tn-ink);
     }
     .font-mono {
       font-family: 'JetBrains Mono', monospace;
     }
-    dialog#techAppDialog {
-      margin: 0;
-      padding: 0;
-      width: 100%;
-      max-width: 100%;
-      height: 92dvh;
-      max-height: 92dvh;
-      position: fixed;
-      inset: auto 0 0 0;
-      border: none;
-      border-radius: 1.75rem 1.75rem 0 0;
-      background: transparent;
-      overflow: hidden;
-    }
-    @media (min-width: 640px) {
-      dialog#techAppDialog {
-        margin: auto;
-        inset: 0;
-        max-width: 34rem;
-        height: 86dvh;
-        max-height: 86dvh;
-        border-radius: 1.75rem;
-      }
-    }
-    dialog#techAppDialog::backdrop {
-      background-color: rgba(2, 6, 23, 0.72);
-      backdrop-filter: blur(6px);
-    }
-    .app-icon-card {
-      transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.2s ease;
-    }
-    .app-icon-card:active {
-      transform: scale(0.95);
-    }
-    .pin-dot.active {
-      background-color: #3b82f6;
-      border-color: #60a5fa;
-      box-shadow: 0 0 12px rgba(59, 130, 246, 0.65);
-      transform: scale(1.15);
-    }
+
+    /* Contenedor móvil */
     .tech-shell {
       width: 100%;
       max-width: 28rem;
@@ -93,69 +76,591 @@
       min-height: 100dvh;
       display: flex;
       flex-direction: column;
-      padding-bottom: 6.5rem;
+      padding-bottom: 6.75rem;
+      background-color: var(--tn-bg);
+      position: relative;
+      overflow-x: hidden;
     }
-    .tech-bottom-nav {
-      position: fixed;
-      bottom: 0.75rem;
-      left: 50%;
-      transform: translateX(-50%);
-      width: calc(100% - 1.5rem);
-      max-width: 26.5rem;
-      z-index: 35;
+
+    .tech-home-layer {
+      display: flex;
+      flex-direction: column;
+      flex: 1;
+      transition: transform 0.3s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.3s ease;
+      will-change: transform, opacity;
+    }
+    .tech-home-layer.is-pushed {
+      transform: translateX(-14%);
+      opacity: 0.45;
+      pointer-events: none;
+    }
+
+    /* Header sticky light/dark garantizado */
+    .tn-header {
+      position: sticky;
+      top: 0;
+      z-index: 30;
+      background-color: rgba(255, 255, 255, 0.94);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      padding: 1rem 1.25rem 0.75rem 1.25rem;
+    }
+    html.dark .tn-header {
+      background-color: rgba(9, 9, 11, 0.94);
+    }
+    .tn-chip-muted {
+      background-color: var(--tn-surface);
+      color: var(--tn-ink);
+    }
+    .tn-gps-ring {
+      box-shadow: 0 0 0 2px var(--tn-bg);
+    }
+
+    /* Superficies suaves estilo imagen 2 */
+    .tn-soft-card {
+      background-color: var(--tn-surface);
       border-radius: 1.5rem;
-      box-shadow: 0 12px 32px -8px rgba(15, 23, 42, 0.22);
+      border: 1px solid transparent;
     }
-    .tech-bottom-nav-grid {
-      display: grid !important;
-      grid-template-columns: repeat(5, minmax(0, 1fr)) !important;
-      align-items: center !important;
-      padding: 0.45rem 0.5rem;
+    html.dark .tn-soft-card {
+      border-color: var(--tn-border);
     }
-    .tech-nav-btn {
+    .tn-hero-card {
+      background-color: #0a0a0c;
+      color: #ffffff;
+      border-radius: 1.75rem;
+      box-shadow: 0 18px 40px -16px rgba(0, 0, 0, 0.35);
+    }
+    html.dark .tn-hero-card {
+      background-color: #16161b;
+      border: 1px solid rgba(255, 255, 255, 0.1);
+    }
+    .tn-icon-btn {
+      width: 2.5rem;
+      height: 2.5rem;
+      border-radius: 9999px;
+      background-color: var(--tn-surface);
+      color: var(--tn-ink);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      transition: background-color 0.16s ease, transform 0.15s ease;
+    }
+    .tn-icon-btn:hover {
+      background-color: var(--tn-surface-hover);
+    }
+    .tn-icon-btn:active {
+      transform: scale(0.94);
+    }
+
+    /* Barra de búsqueda tipo pill */
+    .tn-search-pill {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      background-color: #ffffff;
+      border: 1px solid rgba(15, 23, 42, 0.09);
+      border-radius: 9999px;
+      padding: 0.375rem 0.375rem 0.375rem 1rem;
+      box-shadow: 0 4px 16px -4px rgba(15, 23, 42, 0.06);
+      transition: border-color 0.18s ease, box-shadow 0.18s ease;
+    }
+    .tn-search-pill:focus-within {
+      border-color: rgba(11, 11, 14, 0.35);
+      box-shadow: 0 6px 20px -6px rgba(15, 23, 42, 0.12);
+    }
+    html.dark .tn-search-pill {
+      background-color: #141418;
+      border-color: rgba(255, 255, 255, 0.1);
+      box-shadow: none;
+    }
+    .tn-search-submit {
+      width: 2.5rem;
+      height: 2.5rem;
+      flex-shrink: 0;
+      border-radius: 9999px;
+      background-color: #0a0a0c;
+      color: #ffffff;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      transition: transform 0.15s ease, opacity 0.15s ease;
+    }
+    html.dark .tn-search-submit {
+      background-color: #ffffff;
+      color: #0a0a0c;
+    }
+    .tn-search-submit:active {
+      transform: scale(0.93);
+    }
+
+    /* Stepper horizontal de asistencia (estilo Current Tracking) */
+    .tn-stepper {
+      position: relative;
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 0.25rem;
+      align-items: start;
+    }
+    .tn-stepper-track {
+      position: absolute;
+      top: 0.72rem;
+      left: 12.5%;
+      right: 12.5%;
+      height: 2px;
+      background-color: #d4d4d8;
+      z-index: 0;
+    }
+    html.dark .tn-stepper-track {
+      background-color: rgba(255, 255, 255, 0.14);
+    }
+    .tn-stepper-progress {
+      height: 100%;
+      width: 0%;
+      background-color: #0a0a0c;
+      transition: width 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    html.dark .tn-stepper-progress {
+      background-color: #ffffff;
+    }
+    .tn-step-node {
+      position: relative;
+      z-index: 1;
       display: flex;
       flex-direction: column;
       align-items: center;
-      justify-content: center;
-      gap: 0.2rem;
-      padding: 0.35rem 0.25rem;
-      border-radius: 0.85rem;
       text-align: center;
+    }
+    .tn-step-dot {
+      width: 1.5rem;
+      height: 1.5rem;
+      border-radius: 9999px;
+      background-color: #d4d4d8;
+      color: transparent;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border: 3px solid var(--tn-surface);
+      transition: all 0.22s ease;
+    }
+    html.dark .tn-step-dot {
+      background-color: #27272a;
+    }
+    .tn-step-node.done .tn-step-dot {
+      background-color: #0a0a0c;
+      color: #ffffff;
+    }
+    html.dark .tn-step-node.done .tn-step-dot {
+      background-color: #ffffff;
+      color: #0a0a0c;
+    }
+
+    .tn-stepper-3 {
+      position: relative;
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 0.25rem;
+      align-items: start;
+    }
+    .tn-stepper-3 .tn-stepper-track {
+      left: 16.6%;
+      right: 16.6%;
+    }
+    .tn-seg-bar {
+      display: flex;
+      padding: 0.28rem;
+      border-radius: 9999px;
+      background-color: var(--tn-surface);
+      gap: 0.25rem;
+    }
+    .tn-seg-btn {
+      flex: 1;
+      padding: 0.55rem 0.75rem;
+      border-radius: 9999px;
+      font-size: 0.75rem;
+      font-weight: 600;
+      color: var(--tn-muted);
+      transition: all 0.2s ease;
+      text-align: center;
+      cursor: pointer;
+    }
+    .tn-seg-btn.is-active {
+      background-color: #0a0a0c;
+      color: #ffffff;
+      box-shadow: 0 4px 12px -4px rgba(0, 0, 0, 0.35);
+    }
+    html.dark .tn-seg-btn.is-active {
+      background-color: #ffffff;
+      color: #0a0a0c;
+    }
+    .tn-input {
+      width: 100%;
+      padding: 0.7rem 0.95rem;
+      border-radius: 1rem;
+      background-color: #ffffff;
+      border: 1px solid rgba(15, 23, 42, 0.1);
+      color: var(--tn-ink);
+      font-size: 0.78rem;
+      font-weight: 500;
+      outline: none;
+      transition: border-color 0.16s ease;
+    }
+    .tn-input:focus {
+      border-color: #0a0a0c;
+    }
+    html.dark .tn-input {
+      background-color: #09090b;
+      border-color: rgba(255, 255, 255, 0.12);
+    }
+    html.dark .tn-input:focus {
+      border-color: #ffffff;
+    }
+
+    .tn-inner-box {
+      background-color: #ffffff;
+      border: 1px solid rgba(15, 23, 42, 0.08);
+      border-radius: 1.15rem;
+      padding: 0.9rem;
+    }
+    html.dark .tn-inner-box {
+      background-color: #0b0b0e;
+      border-color: rgba(255, 255, 255, 0.1);
+    }
+    .tn-toast-pill {
+      background-color: #0a0a0c;
+      color: #ffffff !important;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 9999px;
+      box-shadow: 0 14px 34px -8px rgba(0, 0, 0, 0.35);
+    }
+    html.dark .tn-toast-pill {
+      background-color: #fafafa;
+      color: #0a0a0c !important;
+      border-color: rgba(0, 0, 0, 0.08);
+      box-shadow: 0 14px 34px -8px rgba(0, 0, 0, 0.65);
+    }
+    .tn-toast-pill span {
+      color: inherit;
+    }
+    .tn-picker-wrap {
+      position: relative;
+      display: flex;
+      align-items: center;
+      background-color: #ffffff;
+      border: 1px solid rgba(15, 23, 42, 0.1);
+      border-radius: 9999px;
+      padding: 0.25rem 0.5rem 0.25rem 0.9rem;
+      gap: 0.5rem;
+      transition: border-color 0.18s ease, box-shadow 0.18s ease;
+    }
+    .tn-picker-wrap:focus-within {
+      border-color: #0a0a0c;
+      box-shadow: 0 6px 18px -6px rgba(15, 23, 42, 0.14);
+    }
+    html.dark .tn-picker-wrap {
+      background-color: #0b0b0e;
+      border-color: rgba(255, 255, 255, 0.12);
+    }
+    html.dark .tn-picker-wrap:focus-within {
+      border-color: #ffffff;
+      box-shadow: 0 6px 18px -6px rgba(0, 0, 0, 0.6);
+    }
+    .tn-picker-input {
+      flex: 1;
+      min-width: 0;
+      background: transparent;
+      border: none;
+      outline: none;
+      font-size: 0.78rem;
+      font-weight: 500;
+      color: var(--tn-ink);
+      padding: 0.48rem 0;
+    }
+    .tn-picker-clear {
+      width: 1.65rem;
+      height: 1.65rem;
+      border-radius: 9999px;
+      background-color: var(--tn-surface);
+      color: var(--tn-muted);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 0.85rem;
+      flex-shrink: 0;
+      cursor: pointer;
+    }
+    .tn-picker-menu {
+      margin-top: 0.45rem;
+      max-height: 13.5rem;
+      overflow-y: auto;
+      border-radius: 1.25rem;
+      background-color: #ffffff;
+      border: 1px solid rgba(15, 23, 42, 0.1);
+      box-shadow: 0 16px 36px -10px rgba(15, 23, 42, 0.18);
+      padding: 0.35rem;
+    }
+    html.dark .tn-picker-menu {
+      background-color: #0b0b0e;
+      border-color: rgba(255, 255, 255, 0.12);
+      box-shadow: 0 18px 40px -10px rgba(0, 0, 0, 0.7);
+    }
+    .tn-picker-option {
+      width: 100%;
+      text-align: left;
+      padding: 0.6rem 0.7rem;
+      border-radius: 0.9rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.65rem;
+      transition: background-color 0.14s ease;
+      cursor: pointer;
+    }
+    .tn-picker-option:hover {
+      background-color: var(--tn-surface);
+    }
+
+    /* Botones pill negro y blanco */
+    .tn-pill-primary {
+      background-color: #0a0a0c;
+      color: #ffffff;
+      border-radius: 9999px;
+      transition: transform 0.15s ease, opacity 0.15s ease;
+    }
+    .tn-pill-primary:hover {
+      opacity: 0.9;
+    }
+    .tn-pill-primary:active {
+      transform: scale(0.97);
+    }
+    html.dark .tn-pill-primary {
+      background-color: #ffffff;
+      color: #0a0a0c;
+    }
+    .tn-pill-secondary {
+      background-color: #ffffff;
+      color: #0b0b0e;
+      border: 1px solid rgba(15, 23, 42, 0.08);
+      border-radius: 9999px;
+      transition: transform 0.15s ease, background-color 0.15s ease;
+    }
+    .tn-pill-secondary:hover {
+      background-color: #f8fafc;
+    }
+    .tn-pill-secondary:active {
+      transform: scale(0.97);
+    }
+    html.dark .tn-pill-secondary {
+      background-color: rgba(255, 255, 255, 0.08);
+      color: #ffffff;
+      border-color: rgba(255, 255, 255, 0.1);
+    }
+
+    /* Cards de Apps */
+    .app-icon-card {
+      background-color: var(--tn-surface);
+      border-radius: 1.4rem;
+      border: 1px solid transparent;
+      transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.18s ease;
+    }
+    .app-icon-card:hover {
+      background-color: var(--tn-surface-hover);
+    }
+    .app-icon-card:active {
+      transform: scale(0.96);
+    }
+    html.dark .app-icon-card {
+      border-color: var(--tn-border);
+    }
+
+    /* NAVBAR INFERIOR FLOTANTE ESTILO PILL (IMAGEN 2) */
+    .tech-bottom-nav {
+      position: fixed;
+      bottom: calc(1rem + env(safe-area-inset-bottom, 0px));
+      left: 50%;
+      transform: translateX(-50%);
+      width: calc(100% - 2rem);
+      max-width: 24.5rem;
+      z-index: 45;
+      border-radius: 9999px;
+      padding: 0.38rem;
+      background: rgba(255, 255, 255, 0.95);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      border: 1px solid rgba(15, 23, 42, 0.08);
+      box-shadow: 0 14px 36px -6px rgba(15, 23, 42, 0.16), 0 2px 8px rgba(15, 23, 42, 0.05);
+    }
+    html.dark .tech-bottom-nav {
+      background: rgba(22, 22, 27, 0.94);
+      border-color: rgba(255, 255, 255, 0.1);
+      box-shadow: 0 16px 38px -6px rgba(0, 0, 0, 0.65);
+    }
+    .tech-bottom-nav-pill {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.25rem;
+      width: 100%;
+    }
+    .tech-nav-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.45rem;
+      height: 2.75rem;
+      min-width: 2.75rem;
+      padding: 0 0.75rem;
+      border-radius: 9999px;
+      color: #52525b;
+      font-size: 0.8rem;
+      font-weight: 600;
       white-space: nowrap;
-      transition: all 0.15s ease;
+      flex-shrink: 0;
+      transition: all 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+      cursor: pointer;
+      text-decoration: none;
+    }
+    .tech-nav-btn.hidden {
+      display: none !important;
+    }
+    .tech-nav-btn svg {
+      width: 20px !important;
+      height: 20px !important;
+      min-width: 20px;
+      min-height: 20px;
+      flex-shrink: 0;
+      display: block;
+    }
+    .tech-nav-btn:hover {
+      color: #0b0b0e;
+      background-color: rgba(15, 23, 42, 0.05);
+    }
+    html.dark .tech-nav-btn {
+      color: #a1a1aa;
+    }
+    html.dark .tech-nav-btn:hover {
+      color: #ffffff;
+      background-color: rgba(255, 255, 255, 0.08);
+    }
+    .tech-nav-btn .tech-nav-label {
+      display: none;
+      line-height: 1;
+    }
+    .tech-nav-btn.is-active {
+      background-color: #0a0a0c;
+      color: #ffffff;
+      padding: 0 1.15rem;
+      box-shadow: 0 6px 16px -4px rgba(0, 0, 0, 0.35);
+    }
+    .tech-nav-btn.is-active:hover {
+      background-color: #0a0a0c;
+      color: #ffffff;
+    }
+    html.dark .tech-nav-btn.is-active {
+      background-color: #ffffff;
+      color: #0a0a0c;
+    }
+    html.dark .tech-nav-btn.is-active:hover {
+      background-color: #ffffff;
+      color: #0a0a0c;
+    }
+    .tech-nav-btn.is-active .tech-nav-label {
+      display: inline-block;
+    }
+
+    /* PANTALLA NATIVA FULL-SCREEN DESLIZANTE (ESTILO APP MÓVIL iOS/ANDROID) */
+    .tn-native-screen {
+      position: fixed;
+      top: 0;
+      bottom: 0;
+      left: 50%;
+      width: 100%;
+      max-width: 28rem;
+      z-index: 40;
+      display: flex;
+      flex-direction: column;
+      background-color: var(--tn-bg);
+      color: var(--tn-ink);
+      transform: translate3d(calc(-50% + 100%), 0, 0);
+      visibility: hidden;
+      pointer-events: none;
+      transition: transform 0.3s cubic-bezier(0.22, 1, 0.36, 1), visibility 0.3s;
+      will-change: transform;
+      box-shadow: -12px 0 32px rgba(0, 0, 0, 0.14);
+    }
+    .tn-native-screen.is-open {
+      transform: translate3d(-50%, 0, 0);
+      visibility: visible;
+      pointer-events: auto;
+    }
+    .tn-native-screen-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+      padding: calc(0.85rem + env(safe-area-inset-top, 0px)) 1.25rem 0.85rem 1.25rem;
+      background-color: var(--tn-bg);
+      border-bottom: 1px solid var(--tn-border);
+      flex-shrink: 0;
+    }
+    .tn-native-screen-body {
+      flex: 1;
+      overflow-y: auto;
+      -webkit-overflow-scrolling: touch;
+      padding: 1.15rem 1.25rem 6.75rem 1.25rem;
+    }
+    .pin-dot.active {
+      background-color: #0a0a0c;
+      border-color: #0a0a0c;
+      transform: scale(1.15);
+    }
+    html.dark .pin-dot.active {
+      background-color: #ffffff;
+      border-color: #ffffff;
     }
   </style>
 </head>
-<body class="bg-slate-100 dark:bg-[#090d16] text-slate-900 dark:text-slate-100 min-h-screen pb-24">
+<body class="min-h-screen pb-24 antialiased">
 
-  <!-- CONTENEDOR PRINCIPAL ESTILO APLICATIVO MÓVIL -->
+  <!-- CONTENEDOR PRINCIPAL ESTILO APLICATIVO MÓVIL MINIMALISTA -->
   <div class="tech-shell">
+    <div id="techHomeLayer" class="tech-home-layer">
 
-    <!-- HEADER SUPERIOR COMPACTO CON ESTADO GPS Y TURNO -->
-    <header class="sticky top-0 z-30 mx-4 mt-2 rounded-3xl bg-white/95 dark:bg-[#111827]/95 backdrop-blur-xl border border-slate-200/90 dark:border-white/10 px-3.5 py-2.5 shadow-sm">
-      <div class="flex items-center justify-between gap-2">
-        <div class="flex items-center gap-2.5 min-w-0 flex-1">
+    <!-- HEADER SUPERIOR LIMPIO (ESTILO IMAGEN 2) -->
+    <header class="tn-header">
+      <div class="flex items-center justify-between gap-3">
+        <div class="flex items-center gap-3 min-w-0 flex-1">
           <div class="relative flex-shrink-0">
-            <img id="tech-user-avatar" src="https://api.dicebear.com/7.x/bottts/svg?seed=Tech" alt="Avatar" class="w-10 h-10 rounded-2xl object-cover border-2 border-blue-500/40 bg-slate-800">
-            <span id="tech-gps-dot" class="absolute -bottom-0.5 -right-0.5 w-3 h-3 rounded-full bg-emerald-500 ring-2 ring-white dark:ring-[#111827]" title="GPS Activo"></span>
+            <img id="tech-user-avatar" src="https://api.dicebear.com/7.x/bottts/svg?seed=Tech" alt="Avatar" class="w-11 h-11 rounded-full object-cover bg-slate-100 dark:bg-zinc-800 ring-1 ring-black/10 dark:ring-white/15">
+            <span id="tech-gps-dot" class="absolute bottom-0 right-0 w-3 h-3 rounded-full bg-emerald-500 tn-gps-ring" title="GPS Activo"></span>
           </div>
           <div class="min-w-0 flex-1">
-            <div class="flex items-center gap-1.5">
-              <span id="tech-apartado-badge" class="px-2 py-0.5 rounded-md text-[10px] font-semibold bg-blue-500/15 text-blue-600 dark:text-blue-400 border border-blue-500/25">TurboTech</span>
-              <span id="tech-attendance-pill" class="px-2 py-0.5 rounded-md text-[10px] font-medium bg-emerald-500/15 text-emerald-600 dark:text-emerald-400">En Campo</span>
+            <div class="flex items-center gap-1.5 flex-wrap">
+              <p class="text-[15px] font-bold text-slate-900 dark:text-white truncate leading-tight">
+                Hola, <span id="tech-user-name">Cargando técnico...</span>
+              </p>
             </div>
-            <p id="tech-user-name" class="text-xs sm:text-sm font-semibold text-slate-900 dark:text-white truncate mt-0.5">Cargando técnico...</p>
-            <p id="tech-gps-coords" class="text-[11px] font-mono tabular-nums text-slate-500 dark:text-slate-400 truncate">GPS: Obteniendo ubicación...</p>
+            <div class="flex items-center gap-1.5 mt-0.5 min-w-0">
+              <svg class="w-3.5 h-3.5 text-slate-400 flex-shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z"/>
+                <path stroke-linecap="round" stroke-linejoin="round" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z"/>
+              </svg>
+              <p id="tech-gps-coords" class="text-[11px] font-medium text-slate-500 dark:text-zinc-400 truncate">Obteniendo ubicación...</p>
+            </div>
+            <div class="flex items-center gap-1.5 mt-1">
+              <span id="tech-apartado-badge" class="px-2 py-0.5 rounded-full text-[10px] font-semibold tn-chip-muted">TurboTech</span>
+              <span id="tech-attendance-pill" class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-500/15 text-emerald-700 dark:text-emerald-400">En Campo</span>
+            </div>
           </div>
         </div>
 
-        <div class="flex items-center gap-1.5 flex-shrink-0">
-          <button onclick="toggleTechTheme()" class="p-2 rounded-xl bg-slate-100 dark:bg-white/5 hover:bg-slate-200 dark:hover:bg-white/10 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-white/10 transition" title="Cambiar Tema">
+        <div class="flex items-center gap-2 flex-shrink-0">
+          <button onclick="toggleTechTheme()" class="tn-icon-btn" title="Cambiar Tema">
             <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
               <path stroke-linecap="round" stroke-linejoin="round" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z"/>
             </svg>
           </button>
-          <button onclick="techLogout()" class="p-2 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 text-rose-500 border border-rose-500/20 transition" title="Cerrar Sesión">
+          <button onclick="techLogout()" class="tn-icon-btn text-rose-600 dark:text-rose-400" title="Cerrar Sesión">
             <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
               <path stroke-linecap="round" stroke-linejoin="round" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"/>
             </svg>
@@ -165,121 +670,73 @@
     </header>
 
     <!-- CONTENIDO PRINCIPAL -->
-    <main class="flex-1 px-4 pt-4 space-y-4">
+    <main class="flex-1 px-5 pt-2 space-y-5">
 
-      <!-- ALERTA DE DISPOSITIVO PENDIENTE / REVOCADO (DEVICE BINDING FASE 1) -->
-      <div id="tech-device-alert" class="hidden rounded-2xl border border-amber-500/40 bg-amber-500/15 px-3.5 py-2.5 text-xs text-amber-900 dark:text-amber-200 flex items-start gap-2.5">
-        <span class="text-base leading-none mt-0.5"><i class="ri-smartphone-line" aria-hidden="true"></i></span>
-        <div class="min-w-0 flex-1">
-          <div id="tech-device-alert-title" class="font-bold">Dispositivo pendiente de aprobación</div>
-          <p id="tech-device-alert-desc" class="text-[11px] opacity-90 mt-0.5">Este segundo celular requiere aprobación del administrador en Operaciones para reportar GPS.</p>
-          <p id="tech-device-alert-id" class="text-[10px] font-mono opacity-75 mt-1 truncate"></p>
-        </div>
-      </div>
-
-      <!-- WIDGET HERO: RESUMEN OPERATIVO EN VIVO -->
-      <section class="relative overflow-hidden rounded-2xl bg-[#111827] border border-white/10 p-4 text-white">
-        <div class="flex items-center justify-between mb-3">
-          <div>
-            <p class="text-xs font-medium text-slate-400">Resumen operativo de hoy</p>
-            <h2 id="tech-apartado-title" class="text-base font-semibold tracking-tight text-white">Mis accesos rápidos</h2>
-          </div>
-          <button onclick="refreshAllTechData()" class="px-3 py-1.5 rounded-lg bg-white/10 hover:bg-white/15 border border-white/10 text-xs font-medium flex items-center gap-1.5 transition-colors">
-            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
-            Sincronizar
-          </button>
-        </div>
-
-        <div class="grid grid-cols-3 gap-2.5">
-          <button onclick="openTechApp('my_installations')" class="text-left bg-white/5 hover:bg-white/10 rounded-xl p-2.5 border border-white/10 transition-colors">
-            <div class="text-[11px] text-slate-400 font-medium">Instalaciones</div>
-            <div id="hero-kpi-installations" class="text-lg font-semibold font-mono tabular-nums mt-0.5">0</div>
-            <div class="text-[11px] text-emerald-400 font-medium">Pendientes hoy</div>
-          </button>
-          <button onclick="openTechApp('my_stock')" class="text-left bg-white/5 hover:bg-white/10 rounded-xl p-2.5 border border-white/10 transition-colors">
-            <div class="text-[11px] text-slate-400 font-medium">Mi Mochila</div>
-            <div id="hero-kpi-stock" class="text-lg font-semibold font-mono tabular-nums mt-0.5">0</div>
-            <div class="text-[11px] text-blue-400 font-medium">Ítems en mano</div>
-          </button>
-          <button onclick="openTechApp('commissions_advances')" class="text-left bg-white/5 hover:bg-white/10 rounded-xl p-2.5 border border-white/10 transition-colors">
-            <div class="text-[11px] text-slate-400 font-medium">Comisiones</div>
-            <div id="hero-kpi-commissions" class="text-lg font-semibold font-mono tabular-nums mt-0.5">S/ 0</div>
-            <div class="text-[11px] text-amber-400 font-medium">Acumulado mes</div>
-          </button>
-        </div>
-      </section>
-
-      <!-- WIDGET MODERNO DE ASISTENCIA CONECTADO A RR.HH -->
-      <section id="tech-rrhh-attendance-widget" class="rounded-3xl bg-white dark:bg-[#111827] border border-slate-200/90 dark:border-white/10 p-4 shadow-xs space-y-3">
-        <div class="flex items-center justify-between gap-2">
-          <div class="flex items-center gap-2.5 min-w-0">
-            <div class="w-9 h-9 rounded-2xl bg-emerald-500/15 border border-emerald-500/25 text-emerald-600 dark:text-emerald-400 flex items-center justify-center flex-shrink-0">
-              <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
-            </div>
+      <!-- WIDGET DE ASISTENCIA CON STEPPER -->
+      <section id="tech-rrhh-attendance-widget">
+        <div class="tn-soft-card p-4 space-y-4">
+          <div class="flex items-start justify-between gap-2">
             <div class="min-w-0">
-              <div class="flex items-center gap-1.5">
-                <h3 class="text-xs font-extrabold text-slate-900 dark:text-white truncate">Mi Asistencia RR.HH</h3>
-                <span id="tech-hw-status-badge" class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-200 dark:bg-white/10 text-slate-600 dark:text-slate-300">Sincronizando</span>
-              </div>
-              <p id="tech-hw-schedule" class="text-[11px] font-mono text-slate-500 dark:text-slate-400 truncate">Turno: 08:00 - 17:00</p>
+              <p id="tech-hw-schedule" class="text-[11px] font-medium text-slate-500 dark:text-zinc-400 truncate">Turno: 08:00 - 17:00</p>
+              <div id="tech-hw-clock" class="text-base font-bold font-mono text-slate-900 dark:text-white tabular-nums mt-0.5">--:--</div>
+            </div>
+            <div class="flex items-center gap-2 flex-shrink-0">
+              <button id="tech-hw-history-btn" onclick="openTechApp('attendance_gps')" class="text-[11px] font-semibold text-slate-500 dark:text-zinc-400 hover:text-black dark:hover:text-white transition">Historial</button>
+              <span id="tech-hw-status-badge" class="px-3 py-1 rounded-full text-[11px] font-semibold bg-blue-100 text-blue-700 dark:bg-blue-500/20 dark:text-blue-300 flex-shrink-0">Sincronizando</span>
             </div>
           </div>
-          <div class="text-right flex-shrink-0">
-            <div id="tech-hw-clock" class="text-sm font-mono font-extrabold text-slate-900 dark:text-white tabular-nums">--:--</div>
-            <button onclick="openTechApp('attendance_gps')" class="text-[10px] font-bold text-blue-600 dark:text-blue-400 hover:underline">Historial</button>
-          </div>
-        </div>
 
-        <div class="grid grid-cols-4 gap-2 text-center">
-          <div class="p-2 rounded-2xl bg-slate-50 dark:bg-white/[0.03] border border-slate-200/70 dark:border-white/10">
-            <div class="text-[10px] text-slate-500 dark:text-slate-400 font-semibold">Entrada</div>
-            <div id="tech-hw-in" class="text-xs font-mono font-extrabold text-emerald-600 dark:text-emerald-400 mt-0.5 tabular-nums">--:--</div>
-          </div>
-          <div class="p-2 rounded-2xl bg-slate-50 dark:bg-white/[0.03] border border-slate-200/70 dark:border-white/10">
-            <div class="text-[10px] text-slate-500 dark:text-slate-400 font-semibold">Almuerzo</div>
-            <div id="tech-hw-lunch" class="text-xs font-mono font-extrabold text-amber-600 dark:text-amber-400 mt-0.5 tabular-nums">--:--</div>
-          </div>
-          <div class="p-2 rounded-2xl bg-slate-50 dark:bg-white/[0.03] border border-slate-200/70 dark:border-white/10">
-            <div class="text-[10px] text-slate-500 dark:text-slate-400 font-semibold">Retorno</div>
-            <div id="tech-hw-return" class="text-xs font-mono font-extrabold text-blue-600 dark:text-blue-400 mt-0.5 tabular-nums">--:--</div>
-          </div>
-          <div class="p-2 rounded-2xl bg-slate-50 dark:bg-white/[0.03] border border-slate-200/70 dark:border-white/10">
-            <div class="text-[10px] text-slate-500 dark:text-slate-400 font-semibold">Salida</div>
-            <div id="tech-hw-out" class="text-xs font-mono font-extrabold text-rose-600 dark:text-rose-400 mt-0.5 tabular-nums">--:--</div>
-          </div>
-        </div>
+          <!-- Stepper de 4 hitos diarios -->
+          <div class="tn-stepper pt-1">
+            <div class="tn-stepper-track">
+              <div id="tech-hw-stepper-bar" class="tn-stepper-progress"></div>
+            </div>
 
-        <div id="tech-hw-actions" class="grid grid-cols-2 gap-2">
-          <button onclick="submitTechAttendance('check-in')" class="py-2.5 px-3 rounded-2xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold transition shadow-xs">Marcar Entrada GPS</button>
-          <button onclick="openTechApp('attendance_gps')" class="py-2.5 px-3 rounded-2xl bg-slate-100 dark:bg-white/5 hover:bg-slate-200 dark:hover:bg-white/10 text-slate-700 dark:text-slate-200 text-xs font-bold border border-slate-200 dark:border-white/10 transition">Más opciones</button>
+            <div id="tech-step-in" class="tn-step-node">
+              <div class="tn-step-dot">
+                <svg class="w-3 h-3" fill="none" stroke="currentColor" stroke-width="3" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>
+              </div>
+              <div class="text-[11px] font-semibold text-slate-900 dark:text-white mt-2">Entrada</div>
+              <div id="tech-hw-in" class="text-[10px] font-mono text-slate-500 dark:text-zinc-400 tabular-nums mt-0.5">--:--</div>
+            </div>
+
+            <div id="tech-step-lunch" class="tn-step-node">
+              <div class="tn-step-dot">
+                <svg class="w-3 h-3" fill="none" stroke="currentColor" stroke-width="3" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>
+              </div>
+              <div class="text-[11px] font-semibold text-slate-900 dark:text-white mt-2">Almuerzo</div>
+              <div id="tech-hw-lunch" class="text-[10px] font-mono text-slate-500 dark:text-zinc-400 tabular-nums mt-0.5">--:--</div>
+            </div>
+
+            <div id="tech-step-return" class="tn-step-node">
+              <div class="tn-step-dot">
+                <svg class="w-3 h-3" fill="none" stroke="currentColor" stroke-width="3" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>
+              </div>
+              <div class="text-[11px] font-semibold text-slate-900 dark:text-white mt-2">Retorno</div>
+              <div id="tech-hw-return" class="text-[10px] font-mono text-slate-500 dark:text-zinc-400 tabular-nums mt-0.5">--:--</div>
+            </div>
+
+            <div id="tech-step-out" class="tn-step-node">
+              <div class="tn-step-dot">
+                <svg class="w-3 h-3" fill="none" stroke="currentColor" stroke-width="3" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>
+              </div>
+              <div class="text-[11px] font-semibold text-slate-900 dark:text-white mt-2">Salida</div>
+              <div id="tech-hw-out" class="text-[10px] font-mono text-slate-500 dark:text-zinc-400 tabular-nums mt-0.5">--:--</div>
+            </div>
+          </div>
+
+          <div id="tech-hw-actions" class="grid grid-cols-2 gap-2.5 pt-1">
+            <button onclick="submitTechAttendance('check-in')" class="tn-pill-primary py-2.5 px-3 text-xs font-semibold">Marcar Entrada GPS</button>
+            <button onclick="openTechApp('attendance_gps')" class="tn-pill-secondary py-2.5 px-3 text-xs font-semibold">Más opciones</button>
+          </div>
         </div>
       </section>
 
-      <!-- BUSCADOR RÁPIDO CIZ DIRECTO EN LA PANTALLA DE INICIO -->
-      <div id="quick-ciz-bar" class="relative">
-        <input
-          type="text"
-          id="home-ciz-input"
-          placeholder="Buscar cliente por CIZ, DNI, Nombre o PPPoE..."
-          onkeydown="if(event.key==='Enter'){ openTechApp('ciz_search', this.value); }"
-          class="w-full pl-10 pr-24 py-3.5 rounded-2xl bg-white dark:bg-[#111827] border border-slate-200/90 dark:border-white/10 text-xs font-medium text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500 shadow-xs"
-        >
-        <svg class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-          <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/>
-        </svg>
-        <button
-          onclick="openTechApp('ciz_search', document.getElementById('home-ciz-input').value)"
-          class="absolute right-2 top-1/2 -translate-y-1/2 px-3 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-[11px] font-bold transition"
-        >
-          Buscar CIZ
-        </button>
-      </div>
-
-      <!-- LAUNCHPAD: GRID DE ACCESOS DIRECTOS TIPO APP MÓVIL -->
-      <section>
-        <div class="flex items-center justify-between mb-2.5 px-1">
-          <h3 class="text-xs font-semibold text-slate-500 dark:text-slate-400">Aplicaciones habilitadas</h3>
-          <span id="tech-enabled-count" class="text-[11px] font-mono tabular-nums font-medium text-blue-600 dark:text-blue-400">8 apps activas</span>
+      <!-- LAUNCHPAD: APLICACIONES HABILITADAS (ESTILO CLEAN CARDS) -->
+      <section class="space-y-2.5">
+        <div class="flex items-center justify-between px-0.5">
+          <h3 class="text-sm font-bold text-slate-900 dark:text-white">Aplicaciones habilitadas</h3>
+          <span id="tech-enabled-count" class="text-xs font-medium text-slate-500 dark:text-zinc-400 tabular-nums">8 apps activas</span>
         </div>
 
         <div id="tech-apps-grid" class="grid grid-cols-2 gap-3">
@@ -288,100 +745,106 @@
       </section>
 
       <!-- AGENDA RÁPIDA DE PRÓXIMA VISITA EN CAMPO -->
-      <section id="next-visit-card-section" class="pt-1">
-        <div class="flex items-center justify-between mb-2 px-1">
-          <h3 class="text-xs font-semibold text-slate-500 dark:text-slate-400">Próxima orden asignada</h3>
-          <button onclick="openTechApp('my_installations')" class="text-[11px] font-medium text-blue-600 dark:text-blue-400 hover:underline">Ver todas</button>
+      <section id="next-visit-card-section" class="space-y-2.5">
+        <div class="flex items-center justify-between px-0.5">
+          <h3 class="text-sm font-bold text-slate-900 dark:text-white">Próxima orden asignada</h3>
+          <button onclick="openTechApp('my_installations')" class="text-xs font-medium text-slate-500 dark:text-zinc-400 hover:text-black dark:hover:text-white transition">Ver todas</button>
         </div>
         <div id="next-visit-preview"></div>
       </section>
 
     </main>
+    </div>
 
-    <!-- BARRA DE NAVEGACIÓN INFERIOR FIJA TIPO DOCK MÓVIL -->
-    <nav class="tech-bottom-nav bg-white/95 dark:bg-[#111827]/95 backdrop-blur-xl border border-slate-200/90 dark:border-white/10">
-      <div class="tech-bottom-nav-grid">
-        <button onclick="closeTechDialog()" class="tech-nav-btn text-blue-600 dark:text-blue-400">
-          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zM14 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zM14 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z"/></svg>
-          <span class="text-[10px] font-bold">Apps</span>
+    <!-- PANTALLA NATIVA FULL-SCREEN DESLIZANTE PARA CADA MINI-APP (ESTILO iOS/ANDROID) -->
+    <section id="techAppScreen" class="tn-native-screen" aria-labelledby="techModalTitle" aria-hidden="true">
+      <div class="tn-native-screen-header">
+        <button type="button" onclick="closeTechDialog()" class="tn-icon-btn" aria-label="Volver">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"/></svg>
         </button>
-        <button onclick="openTechApp('attendance_gps')" class="tech-nav-btn text-slate-500 dark:text-slate-400 hover:text-emerald-500">
-          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
-          <span class="text-[10px] font-semibold">Asistencia</span>
-        </button>
-        <!-- Botón Central Flotante Escáner QR -->
-        <div class="flex justify-center -mt-5">
-          <button onclick="openTechApp('qr_scanner')" class="w-12 h-12 rounded-2xl bg-blue-600 hover:bg-blue-500 text-white shadow-sm flex flex-col items-center justify-center border-2 border-white dark:border-[#111827] active:scale-95 transition-colors" title="Escáner QR">
-            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v1m6 11h2m-6 0h-2v4m0-11v3m0 0h.01M12 12h4.01M16 20h4M4 12h4m12 0h.01M5 8h2a1 1 0 001-1V5a1 1 0 00-1-1H5a1 1 0 00-1 1v2a1 1 0 001 1zm12 0h2a1 1 0 001-1V5a1 1 0 00-1-1h-2a1 1 0 00-1 1v2a1 1 0 001 1zM5 20h2a1 1 0 001-1v-2a1 1 0 00-1-1H5a1 1 0 00-1 1v2a1 1 0 001 1z"/></svg>
-          </button>
+        <div class="text-center min-w-0 flex-1">
+          <h2 id="techModalTitle" class="text-[15px] font-bold text-slate-900 dark:text-white truncate leading-tight">Aplicación</h2>
+          <span id="techModalSubtitle" class="block text-[10px] font-medium uppercase tracking-wider text-slate-400 dark:text-zinc-500 truncate mt-0.5">Mini-App</span>
         </div>
-        <button onclick="openTechApp('nearby_naps')" class="tech-nav-btn text-slate-500 dark:text-slate-400 hover:text-blue-500">
-          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z"/><path stroke-linecap="round" stroke-linejoin="round" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
-          <span class="text-[10px] font-semibold">NAPs GPS</span>
+        <div class="w-10 flex-shrink-0"></div>
+      </div>
+
+      <!-- Toast interno de pantalla -->
+      <div id="tech-dialog-toast" class="hidden mx-5 mt-3 px-4 py-2.5 tn-toast-pill text-xs font-semibold flex items-center gap-2">
+        <span id="tech-dialog-toast-dot" class="w-2 h-2 rounded-full bg-emerald-400 flex-shrink-0"></span>
+        <span id="tech-dialog-toast-text" class="flex-1">Operación completada</span>
+      </div>
+
+      <!-- Cuerpo scrollable nativo -->
+      <div id="techModalBody" class="tn-native-screen-body space-y-4"></div>
+    </section>
+
+    <!-- BARRA DE NAVEGACIÓN INFERIOR FLOTANTE TIPO PILL (ESTILO IMAGEN 2) -->
+    <nav class="tech-bottom-nav" aria-label="Navegación principal técnico">
+      <div class="tech-bottom-nav-pill">
+        <button id="nav-btn-home" onclick="setActiveTechNav('home'); closeTechDialog();" class="tech-nav-btn is-active" title="Inicio / Apps">
+          <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 10.5L12 3l9 7.5V20a1 1 0 01-1 1h-5.5v-6.5h-5V21H4a1 1 0 01-1-1v-9.5z"/></svg>
+          <span class="tech-nav-label">Inicio</span>
         </button>
-        <a href="/chat" class="tech-nav-btn text-slate-500 dark:text-slate-400 hover:text-emerald-500">
-          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z"/></svg>
-          <span class="text-[10px] font-semibold">TurboChat</span>
+
+        <button id="nav-btn-attendance" onclick="setActiveTechNav('attendance'); openTechApp('attendance_gps');" class="tech-nav-btn" title="Asistencia">
+          <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+          <span class="tech-nav-label">Asistencia</span>
+        </button>
+
+        <button id="nav-btn-qr" onclick="setActiveTechNav('qr'); openTechApp('qr_scanner');" class="tech-nav-btn" title="Escáner QR">
+          <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v1m6 11h2m-6 0h-2v4m0-11v3m0 0h.01M12 12h4.01M16 20h4M4 12h4m12 0h.01M5 8h2a1 1 0 001-1V5a1 1 0 00-1-1H5a1 1 0 00-1 1v2a1 1 0 001 1zm12 0h2a1 1 0 001-1V5a1 1 0 00-1-1h-2a1 1 0 00-1 1v2a1 1 0 001 1zM5 20h2a1 1 0 001-1v-2a1 1 0 00-1-1H5a1 1 0 00-1 1v2a1 1 0 001 1z"/></svg>
+          <span class="tech-nav-label">QR</span>
+        </button>
+
+        <button id="nav-btn-naps" onclick="setActiveTechNav('naps'); openTechApp('nearby_naps');" class="tech-nav-btn" title="NAPs GPS">
+          <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z"/><path stroke-linecap="round" stroke-linejoin="round" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+          <span class="tech-nav-label">NAPs</span>
+        </button>
+
+        <a id="nav-btn-chat" href="/chat" class="tech-nav-btn" title="TurboChat">
+          <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z"/></svg>
+          <span class="tech-nav-label">Chat</span>
         </a>
       </div>
     </nav>
   </div>
 
-  <!-- MODAL NATIVO CON LIGHT-DISMISS (closedby="any") PARA CADA MINI-APP -->
-  <dialog id="techAppDialog" closedby="any" aria-labelledby="techModalTitle">
-    <div id="techAppDialogBox" class="w-full h-full bg-white dark:bg-[#0f172a] text-slate-900 dark:text-slate-100 flex flex-col border-t sm:border border-slate-200 dark:border-white/10 shadow-2xl">
-      <!-- Barra superior del sheet móvil -->
-      <div class="pt-2.5 px-4 pb-3 border-b border-slate-200/80 dark:border-white/10 flex-shrink-0">
-        <div class="w-10 h-1 rounded-full bg-slate-300 dark:bg-slate-700 mx-auto mb-2.5"></div>
-        <div class="flex items-center justify-between gap-3">
-          <div>
-            <span id="techModalSubtitle" class="text-[10px] font-mono font-bold uppercase tracking-wider text-blue-600 dark:text-blue-400">Mini-App</span>
-            <h2 id="techModalTitle" class="text-base font-extrabold text-slate-900 dark:text-white">Aplicación</h2>
-          </div>
-          <button type="button" onclick="closeTechDialog()" class="p-2 rounded-xl bg-slate-100 dark:bg-white/5 hover:bg-slate-200 dark:hover:bg-white/10 text-slate-500 dark:text-slate-300 transition">
-            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
-          </button>
-        </div>
-      </div>
-
-      <!-- Cuerpo dinámico de la Mini-App -->
-      <div id="tech-dialog-toast" class="hidden mx-4 mt-3 px-3.5 py-2.5 rounded-2xl bg-slate-900 dark:bg-emerald-950/90 text-white text-xs font-bold border border-emerald-500/30 flex items-center gap-2 shadow-lg">
-        <span id="tech-dialog-toast-dot" class="w-2.5 h-2.5 rounded-full bg-emerald-400 flex-shrink-0"></span>
-        <span id="tech-dialog-toast-text" class="flex-1">Operación completada</span>
-      </div>
-      <div id="techModalBody" class="flex-1 overflow-y-auto p-4 space-y-4"></div>
-    </div>
-  </dialog>
-
   <!-- TOAST DE NOTIFICACIÓN -->
-  <div id="tech-toast" class="fixed top-4 inset-x-4 max-w-sm mx-auto z-50 hidden px-4 py-3 rounded-2xl bg-slate-900/95 text-white text-xs font-bold shadow-2xl border border-white/15 flex items-center gap-2.5">
-    <span id="tech-toast-dot" class="w-2.5 h-2.5 rounded-full bg-emerald-400 flex-shrink-0"></span>
+  <div id="tech-toast" class="fixed top-4 inset-x-4 max-w-sm mx-auto z-50 hidden px-4 py-3 tn-toast-pill text-xs font-semibold flex items-center gap-2.5">
+    <span id="tech-toast-dot" class="w-2 h-2 rounded-full bg-emerald-400 flex-shrink-0"></span>
     <span id="tech-toast-text" class="flex-1">Operación completada</span>
   </div>
 
   <script>
     // =========================================================================
-    // FALLBACK OFICIAL LIGHT-DISMISS PARA NAVEGADORES SIN SOPORTE DE closedby
+    // NAVEGACIÓN NATIVA DE PANTALLAS (PUSH / POP CON HISTORIAL DEL DISPOSITIVO)
     // =========================================================================
-    const techDialog = document.getElementById('techAppDialog');
-    if (techDialog && !('closedBy' in HTMLDialogElement.prototype)) {
-      techDialog.addEventListener('click', (event) => {
-        if (event.target !== techDialog) return;
-        const rect = techDialog.getBoundingClientRect();
-        const isDialogContent = (
-          rect.top <= event.clientY &&
-          event.clientY <= rect.top + rect.height &&
-          rect.left <= event.clientX &&
-          event.clientX <= rect.left + rect.width
-        );
-        if (isDialogContent) return;
-        techDialog.close();
-      });
+    const techScreen = document.getElementById('techAppScreen');
+    const techHomeLayer = document.getElementById('techHomeLayer');
+    function isTechScreenOpen() {
+      return Boolean(techScreen && techScreen.classList.contains('is-open'));
     }
-    if (techDialog) {
-      techDialog.addEventListener('close', () => {
-        stopQrCameraStream();
+    window.addEventListener('popstate', () => {
+      if (isTechScreenOpen()) {
+        closeTechDialog(true);
+      }
+    });
+
+    function setActiveTechNav(navKey) {
+      const map = {
+        home: 'nav-btn-home',
+        attendance: 'nav-btn-attendance',
+        qr: 'nav-btn-qr',
+        naps: 'nav-btn-naps',
+        chat: 'nav-btn-chat'
+      };
+      Object.values(map).forEach((id) => {
+        const el = document.getElementById(id);
+        if (el) el.classList.remove('is-active');
       });
+      const activeEl = document.getElementById(map[navKey] || 'nav-btn-home');
+      if (activeEl) activeEl.classList.add('is-active');
     }
 
     // =========================================================================
@@ -418,7 +881,7 @@
       const dEl = document.getElementById('tech-dialog-toast');
       const dDot = document.getElementById('tech-dialog-toast-dot');
       const dTxt = document.getElementById('tech-dialog-toast-text');
-      if (dEl && dTxt && techDialog && techDialog.open) {
+      if (dEl && dTxt && isTechScreenOpen()) {
         dTxt.textContent = msg;
         if (dDot) dDot.className = dotClass;
         dEl.classList.remove('hidden');
@@ -430,16 +893,84 @@
       }, 3200);
     }
 
+    let currentOpenTechAppId = null;
+    let lastTechAccessSyncAt = 0;
+
+    function isTechAppEnabled(appId) {
+      if (!techApartado) return true;
+      return Array.isArray(techEnabledApps) && techEnabledApps.some(a => a.id === appId);
+    }
+
     function hasAppPermission(permId) {
       if (!techApartado || !Array.isArray(techPermissions)) return true;
       return techPermissions.includes(permId);
     }
 
+    function applyTechAccessVisibility() {
+      const hasComm = isTechAppEnabled('commissions_advances') && hasAppPermission('commissions:view');
+      const hasInst = isTechAppEnabled('my_installations') && hasAppPermission('installations:view');
+      const hasStock = isTechAppEnabled('my_stock') && hasAppPermission('stock:view');
+      const hasCiz = isTechAppEnabled('ciz_search') && hasAppPermission('ciz:search');
+      const hasAtt = isTechAppEnabled('attendance_gps');
+      const hasAttHistory = hasAtt && hasAppPermission('attendance:history');
+      const hasQr = isTechAppEnabled('qr_scanner');
+      const hasNaps = isTechAppEnabled('nearby_naps');
+
+      // Hero: Comisiones vs título fallback
+      const commBox = document.getElementById('hero-commissions-box');
+      const fallbackTitle = document.getElementById('hero-fallback-title');
+      if (commBox) commBox.classList.toggle('hidden', !hasComm);
+      if (fallbackTitle) fallbackTitle.classList.toggle('hidden', hasComm);
+
+      // Hero: Botones rápidos Órdenes y Mi Mochila
+      const btnInst = document.getElementById('hero-btn-installations');
+      const btnStock = document.getElementById('hero-btn-stock');
+      const quickActions = document.getElementById('hero-quick-actions');
+      if (btnInst) btnInst.classList.toggle('hidden', !hasInst);
+      if (btnStock) btnStock.classList.toggle('hidden', !hasStock);
+      if (quickActions) {
+        const visibleCount = (hasInst ? 1 : 0) + (hasStock ? 1 : 0);
+        quickActions.classList.toggle('hidden', visibleCount === 0);
+        quickActions.classList.toggle('grid-cols-2', visibleCount === 2);
+        quickActions.classList.toggle('grid-cols-1', visibleCount === 1);
+      }
+
+      // Buscador CIZ
+      const quickCizBar = document.getElementById('quick-ciz-bar');
+      if (quickCizBar) quickCizBar.classList.toggle('hidden', !hasCiz);
+
+      // Widget Asistencia RR.HH y botón Historial
+      const attWidget = document.getElementById('tech-rrhh-attendance-widget');
+      if (attWidget) attWidget.classList.toggle('hidden', !hasAtt);
+      const attHistBtn = document.getElementById('tech-hw-history-btn');
+      if (attHistBtn) attHistBtn.classList.toggle('hidden', !hasAttHistory);
+
+      // Próxima orden asignada
+      const nextVisitSection = document.getElementById('next-visit-card-section');
+      if (nextVisitSection) nextVisitSection.classList.toggle('hidden', !hasInst);
+
+      // Navbar inferior flotante
+      const navAtt = document.getElementById('nav-btn-attendance');
+      const navQr = document.getElementById('nav-btn-qr');
+      const navNaps = document.getElementById('nav-btn-naps');
+      if (navAtt) navAtt.classList.toggle('hidden', !hasAtt);
+      if (navQr) navQr.classList.toggle('hidden', !hasQr);
+      if (navNaps) navNaps.classList.toggle('hidden', !hasNaps);
+
+      // Si una mini-app está abierta y fue desactivada por admin, cerrarla
+      if (currentOpenTechAppId && isTechScreenOpen() && !isTechAppEnabled(currentOpenTechAppId)) {
+        closeTechDialog();
+        showTechToast('Esta aplicación fue desactivada por el administrador.', 'warn');
+      }
+    }
+
     function toggleTechTheme() {
       const isDark = document.documentElement.classList.toggle('dark');
       try {
-        localStorage.setItem('turbonetwork_theme', isDark ? 'dark' : 'light');
+        localStorage.setItem('turbonetwork_tech_theme', isDark ? 'dark' : 'light');
       } catch (e) {}
+      const meta = document.querySelector('meta[name="theme-color"]');
+      if (meta) meta.setAttribute('content', isDark ? '#09090b' : '#ffffff');
     }
 
     // =========================================================================
@@ -499,6 +1030,46 @@
       redirectTechToUnifiedLogin(Boolean(fromGuard));
     }
 
+    async function loadTechAccessConfig() {
+      if (!techUser) return;
+      const urlParams = new URLSearchParams(window.location.search);
+      const slugParam = urlParams.get('apartado') || 'tecnicos';
+      const tenantId = getActiveTechTenantId();
+      const qs = new URLSearchParams({
+        userId: String(techUser.id || 0),
+        roleId: String(techUser.roleId || 4),
+        slug: slugParam,
+        tenantId,
+        _t: String(Date.now())
+      });
+      if (techUser.assignedApartadoId) {
+        qs.set('apartadoId', String(techUser.assignedApartadoId));
+      }
+
+      const accessRes = await fetch(`/api/apartados/my-access?${qs.toString()}`, {
+        cache: 'no-store',
+        headers: { 'x-tenant-id': tenantId }
+      });
+      const accessData = await accessRes.json();
+      if (accessData.success) {
+        techApartado = accessData.apartado;
+        techCatalog = accessData.catalog || [];
+        techEnabledApps = accessData.apps || [];
+        techPermissions = Array.isArray(techApartado?.enabledPermissions) ? techApartado.enabledPermissions : [];
+        lastTechAccessSyncAt = Date.now();
+
+        const aptBadge = document.getElementById('tech-apartado-badge');
+        const aptTitle = document.getElementById('tech-apartado-title');
+        const aptTitleAlt = document.getElementById('tech-apartado-title-alt');
+        if (aptBadge) aptBadge.textContent = techApartado?.slug?.toUpperCase() || 'TURBOTECH';
+        if (aptTitle) aptTitle.textContent = techApartado?.name || 'Apartado Técnico Móvil';
+        if (aptTitleAlt) aptTitleAlt.textContent = techApartado?.name || 'Apartado Técnico Móvil';
+      }
+
+      applyTechAccessVisibility();
+      renderTechLaunchpad();
+    }
+
     // =========================================================================
     // INICIALIZACIÓN DEL APARTADO Y SUS 8 APLICACIONES
     // =========================================================================
@@ -515,10 +1086,13 @@
       }
 
       try {
-        const techTenant = (techUser.assignedTenantId && techUser.assignedTenantId !== '*')
-          ? techUser.assignedTenantId
-          : (Array.isArray(techUser.allowedTenants) && techUser.allowedTenants[0] && techUser.allowedTenants[0] !== '*' ? techUser.allowedTenants[0] : '');
-        if (techTenant) localStorage.setItem('turbonetwork_active_tenant', techTenant);
+        const currentStoredTenant = localStorage.getItem('turbonetwork_active_tenant');
+        if (!currentStoredTenant || currentStoredTenant === '*') {
+          const techTenant = (techUser.assignedTenantId && techUser.assignedTenantId !== '*')
+            ? techUser.assignedTenantId
+            : (Array.isArray(techUser.allowedTenants) && techUser.allowedTenants[0] && techUser.allowedTenants[0] !== '*' ? techUser.allowedTenants[0] : '');
+          if (techTenant) localStorage.setItem('turbonetwork_active_tenant', techTenant);
+        }
       } catch (e) {}
 
       document.getElementById('tech-user-name').textContent = techUser.name || 'Técnico FTTH';
@@ -526,30 +1100,8 @@
         document.getElementById('tech-user-avatar').src = techUser.avatar;
       }
 
-      const urlParams = new URLSearchParams(window.location.search);
-      const slugParam = urlParams.get('apartado') || 'tecnicos';
-
-      const accessRes = await fetch(`/api/apartados/my-access?userId=${encodeURIComponent(techUser.id || 0)}&roleId=${encodeURIComponent(techUser.roleId || 4)}&slug=${encodeURIComponent(slugParam)}`);
-      const accessData = await accessRes.json();
-      if (accessData.success) {
-        techApartado = accessData.apartado;
-        techCatalog = accessData.catalog || [];
-        techEnabledApps = accessData.apps || [];
-        techPermissions = techApartado?.enabledPermissions || [];
-
-        document.getElementById('tech-apartado-badge').textContent = techApartado?.slug?.toUpperCase() || 'TURBOTECH';
-        document.getElementById('tech-apartado-title').textContent = techApartado?.name || 'Apartado Técnico Móvil';
-      }
-
-      // Ocultar barra rápida CIZ si la app ciz_search fue desactivada por el administrador
-      const quickCizBar = document.getElementById('quick-ciz-bar');
-      if (quickCizBar) {
-        const hasCiz = techEnabledApps.some(a => a.id === 'ciz_search');
-        quickCizBar.classList.toggle('hidden', !hasCiz);
-      }
-
-      renderTechLaunchpad();
-      await refreshAllTechData();
+      await loadTechAccessConfig();
+      await refreshAllTechData(true);
     }
 
     function getAppIconSvg(iconId) {
@@ -568,14 +1120,14 @@
 
     function getAppColorClasses(color) {
       const map = {
-        emerald: { bg: 'bg-emerald-500/15 text-emerald-500 border-emerald-500/25', pill: 'bg-emerald-500/15 text-emerald-500' },
-        amber: { bg: 'bg-amber-500/15 text-amber-500 border-amber-500/25', pill: 'bg-amber-500/15 text-amber-500' },
-        blue: { bg: 'bg-blue-500/15 text-blue-500 border-blue-500/25', pill: 'bg-blue-500/15 text-blue-500' },
-        purple: { bg: 'bg-purple-500/15 text-purple-500 border-purple-500/25', pill: 'bg-purple-500/15 text-purple-500' },
-        cyan: { bg: 'bg-cyan-500/15 text-cyan-500 border-cyan-500/25', pill: 'bg-cyan-500/15 text-cyan-500' },
-        indigo: { bg: 'bg-indigo-500/15 text-indigo-500 border-indigo-500/25', pill: 'bg-indigo-500/15 text-indigo-500' },
-        rose: { bg: 'bg-rose-500/15 text-rose-500 border-rose-500/25', pill: 'bg-rose-500/15 text-rose-500' },
-        sky: { bg: 'bg-sky-500/15 text-sky-500 border-sky-500/25', pill: 'bg-sky-500/15 text-sky-500' },
+        emerald: { bg: 'bg-white dark:bg-white/10 text-emerald-600 dark:text-emerald-400', pill: 'bg-emerald-100/90 dark:bg-emerald-500/20 text-emerald-700 dark:text-emerald-300' },
+        amber: { bg: 'bg-white dark:bg-white/10 text-amber-600 dark:text-amber-400', pill: 'bg-amber-100/90 dark:bg-amber-500/20 text-amber-700 dark:text-amber-300' },
+        blue: { bg: 'bg-white dark:bg-white/10 text-blue-600 dark:text-blue-400', pill: 'bg-blue-100/90 dark:bg-blue-500/20 text-blue-700 dark:text-blue-300' },
+        purple: { bg: 'bg-white dark:bg-white/10 text-purple-600 dark:text-purple-400', pill: 'bg-purple-100/90 dark:bg-purple-500/20 text-purple-700 dark:text-purple-300' },
+        cyan: { bg: 'bg-white dark:bg-white/10 text-cyan-600 dark:text-cyan-400', pill: 'bg-cyan-100/90 dark:bg-cyan-500/20 text-cyan-700 dark:text-cyan-300' },
+        indigo: { bg: 'bg-white dark:bg-white/10 text-indigo-600 dark:text-indigo-400', pill: 'bg-indigo-100/90 dark:bg-indigo-500/20 text-indigo-700 dark:text-indigo-300' },
+        rose: { bg: 'bg-white dark:bg-white/10 text-rose-600 dark:text-rose-400', pill: 'bg-rose-100/90 dark:bg-rose-500/20 text-rose-700 dark:text-rose-300' },
+        sky: { bg: 'bg-white dark:bg-white/10 text-sky-600 dark:text-sky-400', pill: 'bg-sky-100/90 dark:bg-sky-500/20 text-sky-700 dark:text-sky-300' },
       };
       return map[color] || map.blue;
     }
@@ -585,39 +1137,43 @@
       const countEl = document.getElementById('tech-enabled-count');
       if (!grid) return;
 
+      // Excluir del grid las apps que ya tienen acceso directo en el navbar / inicio
+      const navbarExclusiveApps = new Set(['qr_scanner', 'attendance_gps', 'nearby_naps']);
+      const launchpadApps = techEnabledApps.filter((a) => !navbarExclusiveApps.has(a.id));
+
       if (countEl) {
-        countEl.textContent = `${techEnabledApps.length} ${techEnabledApps.length === 1 ? 'app activa' : 'apps activas'}`;
+        countEl.textContent = `${launchpadApps.length} ${launchpadApps.length === 1 ? 'app activa' : 'apps activas'}`;
       }
 
-      if (techEnabledApps.length === 0) {
+      if (launchpadApps.length === 0) {
         grid.innerHTML = `
-          <div class="col-span-2 p-6 rounded-3xl bg-white dark:bg-[#111827] border border-slate-200 dark:border-white/10 text-center">
-            <p class="text-sm font-bold text-slate-700 dark:text-slate-200">Sin aplicaciones asignadas</p>
-            <p class="text-xs text-slate-400 mt-1">El administrador aún no ha habilitado accesos directos en tu apartado.</p>
+          <div class="col-span-2 p-6 tn-soft-card text-center">
+            <p class="text-sm font-bold text-slate-900 dark:text-white">Sin aplicaciones adicionales</p>
+            <p class="text-xs text-slate-500 dark:text-zinc-400 mt-1">Usa la barra inferior para acceder a Asistencia, Escáner QR, Mapas NAP y Chat.</p>
           </div>
         `;
         return;
       }
 
-      grid.innerHTML = techEnabledApps.map((app) => {
+      grid.innerHTML = launchpadApps.map((app) => {
         const clr = getAppColorClasses(app.color);
         return `
           <button
             type="button"
             onclick="openTechApp('${app.id}')"
-            class="app-icon-card text-left p-4 rounded-3xl bg-white dark:bg-[#111827] hover:bg-slate-50 dark:hover:bg-[#161f33] border border-slate-200/90 dark:border-white/10 shadow-xs flex flex-col justify-between min-h-[126px]"
+            class="app-icon-card text-left p-4 flex flex-col justify-between min-h-[124px]"
           >
             <div class="flex items-start justify-between gap-2 w-full">
-              <div class="w-12 h-12 rounded-2xl border flex items-center justify-center ${clr.bg}">
+              <div class="w-10 h-10 rounded-full shadow-xs flex items-center justify-center ${clr.bg}">
                 ${getAppIconSvg(app.icon)}
               </div>
-              <span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${clr.pill}">
+              <span class="px-2.5 py-0.5 rounded-full text-[10px] font-semibold ${clr.pill}">
                 ${app.badge}
               </span>
             </div>
-            <div class="mt-3">
-              <div class="text-xs font-extrabold text-slate-900 dark:text-white leading-snug">${app.name}</div>
-              <div class="text-[11px] text-slate-500 dark:text-slate-400 line-clamp-1 mt-0.5">${app.description}</div>
+            <div class="mt-3.5">
+              <div class="text-xs font-bold text-slate-900 dark:text-white leading-snug">${app.name}</div>
+              <div class="text-[11px] text-slate-500 dark:text-zinc-400 line-clamp-1 mt-0.5">${app.description}</div>
             </div>
           </button>
         `;
@@ -714,9 +1270,12 @@
       });
     }
 
-    async function refreshAllTechData() {
+    async function refreshAllTechData(skipAccessReload = false) {
       if (!techUser) return;
       try {
+        if (!skipAccessReload) {
+          await loadTechAccessConfig();
+        }
         const empIdParam = techUser?.id ? `?employeeId=${encodeURIComponent(techUser.id)}` : '';
         const [instRes, stockRes, commRes, advRes, matRes, attRes] = await Promise.all([
           fetch('/api/apartados/installations').then(r => r.ok ? r.json() : { data: [] }).catch(() => ({ data: [] })),
@@ -737,13 +1296,16 @@
         cachedMaterialRequests = Array.isArray(matRes.data) ? matRes.data : [];
         cachedAttendance = Array.isArray(attRes.data) ? attRes.data : [];
 
-        // Actualizar KPIs del Hero
+        // Actualizar KPIs si existen en el DOM
         const pendingInst = cachedInstallations.filter(i => i.status !== 'completada');
-        document.getElementById('hero-kpi-installations').textContent = pendingInst.length;
-        document.getElementById('hero-kpi-stock').textContent = cachedStock.length;
+        const kpiInst = document.getElementById('hero-kpi-installations');
+        const kpiStock = document.getElementById('hero-kpi-stock');
+        const kpiComm = document.getElementById('hero-kpi-commissions');
+        if (kpiInst) kpiInst.textContent = pendingInst.length;
+        if (kpiStock) kpiStock.textContent = cachedStock.length;
 
         const totalComm = cachedCommissions.reduce((acc, c) => acc + (Number(c.amount) || 0), 0);
-        document.getElementById('hero-kpi-commissions').textContent = `S/ ${totalComm.toFixed(0)}`;
+        if (kpiComm) kpiComm.textContent = `S/ ${totalComm.toFixed(0)}`;
 
         renderHomeAttendanceWidget();
         renderNextVisitPreview(pendingInst[0]);
@@ -790,62 +1352,79 @@
       const todayRec = myRecords.find(r => r.date === todayPeru) || {};
 
       const setText = (id, val) => { const el = document.getElementById(id); if (el) el.textContent = val || '--:--'; };
+      const outTime = todayRec.checkOut || todayRec.checkOutTime;
       setText('tech-hw-in', todayRec.checkInTime);
       setText('tech-hw-lunch', todayRec.lunchStart);
       setText('tech-hw-return', todayRec.lunchEndTime);
-      setText('tech-hw-out', todayRec.checkOut || todayRec.checkOutTime);
+      setText('tech-hw-out', outTime);
+
+      // Actualizar stepper minimalista estilo imagen 2
+      const stepIn = document.getElementById('tech-step-in');
+      const stepLunch = document.getElementById('tech-step-lunch');
+      const stepReturn = document.getElementById('tech-step-return');
+      const stepOut = document.getElementById('tech-step-out');
+      const stepperBar = document.getElementById('tech-hw-stepper-bar');
+      if (stepIn) stepIn.classList.toggle('done', Boolean(todayRec.checkInTime));
+      if (stepLunch) stepLunch.classList.toggle('done', Boolean(todayRec.lunchStart));
+      if (stepReturn) stepReturn.classList.toggle('done', Boolean(todayRec.lunchEndTime));
+      if (stepOut) stepOut.classList.toggle('done', Boolean(outTime));
+      if (stepperBar) {
+        const pct = outTime ? 100 : (todayRec.lunchEndTime ? 66 : (todayRec.lunchStart ? 33 : 0));
+        stepperBar.style.width = `${pct}%`;
+      }
 
       const badge = document.getElementById('tech-hw-status-badge');
       const pill = document.getElementById('tech-attendance-pill');
       const actionsBox = document.getElementById('tech-hw-actions');
       const canCheckin = hasAppPermission('attendance:checkin');
       const canLunch = hasAppPermission('attendance:lunch');
+      const canHistory = hasAppPermission('attendance:history');
 
       let statusLabel = 'Sin marcar hoy';
-      let badgeCls = 'bg-slate-200 dark:bg-white/10 text-slate-600 dark:text-slate-300';
-      if (todayRec.checkOut || todayRec.checkOutTime) {
+      let badgeCls = 'bg-slate-200/80 dark:bg-white/10 text-slate-600 dark:text-zinc-300';
+      if (outTime) {
         statusLabel = 'Turno Cerrado';
-        badgeCls = 'bg-rose-500/15 text-rose-500';
+        badgeCls = 'bg-rose-100 dark:bg-rose-500/20 text-rose-700 dark:text-rose-300';
         if (pill) pill.textContent = 'Turno Cerrado';
       } else if (todayRec.lunchStart && !todayRec.lunchEndTime) {
         statusLabel = 'En Refrigerio';
-        badgeCls = 'bg-amber-500/15 text-amber-500';
+        badgeCls = 'bg-amber-100 dark:bg-amber-500/20 text-amber-700 dark:text-amber-300';
         if (pill) pill.textContent = 'En Refrigerio';
       } else if (todayRec.checkInTime) {
         statusLabel = 'En Jornada';
-        badgeCls = 'bg-emerald-500/15 text-emerald-500';
+        badgeCls = 'bg-blue-100 dark:bg-blue-500/20 text-blue-700 dark:text-blue-300';
         if (pill) pill.textContent = 'En Ruta';
       }
 
       if (badge) {
         badge.textContent = statusLabel;
-        badge.className = `px-2 py-0.5 rounded-full text-[10px] font-bold ${badgeCls}`;
+        badge.className = `px-3 py-1 rounded-full text-[11px] font-semibold flex-shrink-0 ${badgeCls}`;
       }
 
       if (actionsBox) {
         if (!todayRec.checkInTime) {
           actionsBox.innerHTML = `
-            <button ${canCheckin ? '' : 'disabled'} onclick="submitTechAttendance('check-in')" class="py-2.5 px-3 rounded-2xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold transition shadow-xs disabled:opacity-40">1. Marcar Entrada GPS</button>
-            <button onclick="openTechApp('attendance_gps')" class="py-2.5 px-3 rounded-2xl bg-slate-100 dark:bg-white/5 hover:bg-slate-200 dark:hover:bg-white/10 text-slate-700 dark:text-slate-200 text-xs font-bold border border-slate-200 dark:border-white/10 transition">Ver Historial</button>
+            <button ${canCheckin ? '' : 'disabled'} onclick="submitTechAttendance('check-in')" class="tn-pill-primary py-2.5 px-3 text-xs font-semibold disabled:opacity-40 ${canHistory ? '' : 'col-span-2'}">Marcar Entrada GPS</button>
+            ${canHistory ? `<button onclick="openTechApp('attendance_gps')" class="tn-pill-secondary py-2.5 px-3 text-xs font-semibold">Ver Historial</button>` : ''}
           `;
-        } else if (!todayRec.lunchStart && !(todayRec.checkOut || todayRec.checkOutTime)) {
+        } else if (!todayRec.lunchStart && !outTime) {
           actionsBox.innerHTML = `
-            <button ${canLunch ? '' : 'disabled'} onclick="submitTechAttendance('lunch-start')" class="py-2.5 px-3 rounded-2xl bg-amber-600 hover:bg-amber-500 text-white text-xs font-bold transition shadow-xs disabled:opacity-40">2. Iniciar Almuerzo</button>
-            <button ${canCheckin ? '' : 'disabled'} onclick="submitTechAttendance('check-out')" class="py-2.5 px-3 rounded-2xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold transition shadow-xs disabled:opacity-40">4. Marcar Salida</button>
+            <button ${canLunch ? '' : 'disabled'} onclick="submitTechAttendance('lunch-start')" class="tn-pill-primary py-2.5 px-3 text-xs font-semibold disabled:opacity-40">Iniciar Almuerzo</button>
+            <button ${canCheckin ? '' : 'disabled'} onclick="submitTechAttendance('check-out')" class="tn-pill-secondary py-2.5 px-3 text-xs font-semibold disabled:opacity-40">Marcar Salida</button>
           `;
-        } else if (todayRec.lunchStart && !todayRec.lunchEndTime && !(todayRec.checkOut || todayRec.checkOutTime)) {
+        } else if (todayRec.lunchStart && !todayRec.lunchEndTime && !outTime) {
           actionsBox.innerHTML = `
-            <button ${canLunch ? '' : 'disabled'} onclick="submitTechAttendance('lunch-end')" class="py-2.5 px-3 rounded-2xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold transition shadow-xs disabled:opacity-40">3. Fin de Almuerzo</button>
-            <button ${canCheckin ? '' : 'disabled'} onclick="submitTechAttendance('check-out')" class="py-2.5 px-3 rounded-2xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold transition shadow-xs disabled:opacity-40">4. Marcar Salida</button>
+            <button ${canLunch ? '' : 'disabled'} onclick="submitTechAttendance('lunch-end')" class="tn-pill-primary py-2.5 px-3 text-xs font-semibold disabled:opacity-40">Fin de Almuerzo</button>
+            <button ${canCheckin ? '' : 'disabled'} onclick="submitTechAttendance('check-out')" class="tn-pill-secondary py-2.5 px-3 text-xs font-semibold disabled:opacity-40">Marcar Salida</button>
           `;
-        } else if (!(todayRec.checkOut || todayRec.checkOutTime)) {
+        } else if (!outTime) {
           actionsBox.innerHTML = `
-            <button ${canCheckin ? '' : 'disabled'} onclick="submitTechAttendance('check-out')" class="py-2.5 px-3 rounded-2xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold transition shadow-xs disabled:opacity-40">4. Marcar Salida GPS</button>
-            <button onclick="openTechApp('attendance_gps')" class="py-2.5 px-3 rounded-2xl bg-slate-100 dark:bg-white/5 hover:bg-slate-200 dark:hover:bg-white/10 text-slate-700 dark:text-slate-200 text-xs font-bold border border-slate-200 dark:border-white/10 transition">Ver Historial</button>
+            <button ${canCheckin ? '' : 'disabled'} onclick="submitTechAttendance('check-out')" class="tn-pill-primary py-2.5 px-3 text-xs font-semibold disabled:opacity-40 ${canHistory ? '' : 'col-span-2'}">Marcar Salida GPS</button>
+            ${canHistory ? `<button onclick="openTechApp('attendance_gps')" class="tn-pill-secondary py-2.5 px-3 text-xs font-semibold">Ver Historial</button>` : ''}
           `;
         } else {
           actionsBox.innerHTML = `
-            <div class="col-span-2 py-2 px-3 rounded-2xl bg-emerald-500/10 border border-emerald-500/20 text-center text-[11px] font-bold text-emerald-600 dark:text-emerald-400">
+            <div class="col-span-2 py-2.5 px-4 rounded-full bg-emerald-100/80 dark:bg-emerald-500/15 text-center text-[11px] font-semibold text-emerald-800 dark:text-emerald-300">
               Jornada de hoy completada y sincronizada con RR.HH
             </div>
           `;
@@ -858,30 +1437,32 @@
       if (!box) return;
       if (!order) {
         box.innerHTML = `
-          <div class="p-4 rounded-2xl bg-white dark:bg-[#111827] border border-slate-200/80 dark:border-white/10 text-center text-xs text-slate-400">
-             No tienes órdenes pendientes por ahora.
+          <div class="p-4 tn-soft-card text-center text-xs text-slate-500 dark:text-zinc-400">
+            No tienes órdenes pendientes por ahora.
           </div>
         `;
         return;
       }
-      const badgeColor = order.type === 'averia' ? 'bg-rose-500/15 text-rose-500 border-rose-500/30' : 'bg-blue-500/15 text-blue-500 border-blue-500/30';
+      const badgeColor = order.type === 'averia'
+        ? 'bg-rose-100 dark:bg-rose-500/20 text-rose-700 dark:text-rose-300'
+        : 'bg-blue-100 dark:bg-blue-500/20 text-blue-700 dark:text-blue-300';
       box.innerHTML = `
-        <div class="p-4 rounded-3xl bg-white dark:bg-[#111827] border border-slate-200/90 dark:border-white/10 shadow-xs space-y-2.5">
-          <div class="flex items-center justify-between">
-            <span class="px-2.5 py-0.5 rounded-full text-[10px] font-extrabold uppercase border ${badgeColor}">
+        <div class="p-4 tn-soft-card space-y-3">
+          <div class="flex items-center justify-between gap-2">
+            <span class="px-2.5 py-1 rounded-full text-[10px] font-bold uppercase ${badgeColor}">
               ${order.type.toUpperCase()} • ${order.code}
             </span>
-            <span class="text-xs font-mono font-bold text-slate-500 dark:text-slate-400">${order.scheduledTime}</span>
+            <span class="text-xs font-mono font-semibold text-slate-500 dark:text-zinc-400">${order.scheduledTime}</span>
           </div>
           <div>
-            <div class="text-sm font-extrabold text-slate-900 dark:text-white">${order.customerName} (${order.customerCiz})</div>
-            <div class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">${order.address}</div>
+            <div class="text-sm font-bold text-slate-900 dark:text-white">${order.customerName} (${order.customerCiz})</div>
+            <div class="text-xs text-slate-500 dark:text-zinc-400 mt-0.5">${order.address}</div>
           </div>
-          <div class="flex items-center justify-between pt-2 border-t border-slate-100 dark:border-white/5">
-            <span class="text-[11px] font-mono text-blue-600 dark:text-blue-400 font-semibold">${order.napCode || 'NAP'} • ${order.napPort || ''}</span>
+          <div class="flex items-center justify-between pt-2.5 border-t border-black/5 dark:border-white/10">
+            <span class="text-[11px] font-mono text-slate-600 dark:text-zinc-300 font-semibold">${order.napCode || 'NAP'} • ${order.napPort || ''}</span>
             <div class="flex items-center gap-2">
-              <button type="button" onclick="openTechCoordsInMapbox(${Number(order.lat || currentGps.lat)}, ${Number(order.lng || currentGps.lng)}, '${String(order.customerName || 'Orden').replace(/'/g, "\\'")}')" class="px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-white/5 text-xs font-bold text-slate-700 dark:text-slate-200">Mapa GPS</button>
-              <button onclick="openTechApp('my_installations')" class="px-3 py-1.5 rounded-xl bg-blue-600 text-white text-xs font-bold">Atender</button>
+              <button type="button" onclick="openTechCoordsInMapbox(${Number(order.lat || currentGps.lat)}, ${Number(order.lng || currentGps.lng)}, '${String(order.customerName || 'Orden').replace(/'/g, "\\'")}')" class="tn-pill-secondary px-3.5 py-1.5 text-xs font-semibold">Mapa GPS</button>
+              <button onclick="openTechApp('my_installations')" class="tn-pill-primary px-3.5 py-1.5 text-xs font-semibold">Atender</button>
             </div>
           </div>
         </div>
@@ -891,9 +1472,21 @@
     // =========================================================================
     // CONTROL DE APERTURA DE LAS 8 MINI-APPS EN EL DIALOG NATIVO
     // =========================================================================
-    function closeTechDialog() {
+    function closeTechDialog(fromPopState = false) {
+      const wasOpen = isTechScreenOpen();
+      currentOpenTechAppId = null;
       stopQrCameraStream();
-      if (techDialog && techDialog.open) techDialog.close();
+      if (techScreen) {
+        techScreen.classList.remove('is-open');
+        techScreen.setAttribute('aria-hidden', 'true');
+      }
+      if (techHomeLayer) {
+        techHomeLayer.classList.remove('is-pushed');
+      }
+      setActiveTechNav('home');
+      if (wasOpen && !fromPopState && window.history.state && window.history.state.techApp) {
+        try { window.history.back(); } catch (_) {}
+      }
     }
 
     function openTechApp(appId, initialParam) {
@@ -903,12 +1496,29 @@
         return;
       }
 
+      const wasOpen = isTechScreenOpen();
+      currentOpenTechAppId = appId;
       const appMeta = techCatalog.find(a => a.id === appId) || { name: 'Aplicación', badge: 'App' };
       document.getElementById('techModalSubtitle').textContent = appMeta.badge || 'Mini-App';
       document.getElementById('techModalTitle').textContent = appMeta.name;
 
-      if (techDialog && !techDialog.open) {
-        techDialog.showModal();
+      if (appId === 'attendance_gps') setActiveTechNav('attendance');
+      else if (appId === 'qr_scanner') setActiveTechNav('qr');
+      else if (appId === 'nearby_naps') setActiveTechNav('naps');
+      else setActiveTechNav('home');
+
+      if (techScreen) {
+        techScreen.classList.add('is-open');
+        techScreen.setAttribute('aria-hidden', 'false');
+      }
+      if (techHomeLayer) {
+        techHomeLayer.classList.add('is-pushed');
+      }
+      const bodyEl = document.getElementById('techModalBody');
+      if (bodyEl) bodyEl.scrollTop = 0;
+
+      if (!wasOpen) {
+        try { window.history.pushState({ techApp: appId }, ''); } catch (_) {}
       }
 
       if (appId === 'attendance_gps') renderAppAttendance();
@@ -1612,149 +2222,1428 @@
     }
 
     // =========================================================================
-    // 6. MINI-APP: SOLICITAR Y DEVOLVER MATERIAL
+    // 6. MINI-APP: SOLICITAR Y DEVOLVER MATERIAL (CONECTADO A INVENTARIO)
     // =========================================================================
+    let techMatActiveMode = 'solicitud'; // 'solicitud' | 'devolucion'
+    let techMatSelectedProduct = null;
+    let techMatSelectedReturn = null;
+    let techMatReturnPhotos = [];
+    let techMatReturnVideo = '';
+    let techMatReturnVideoName = '';
+
+    function compressImageFileToDataUrl(file, maxW = 1024, quality = 0.72) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onerror = () => reject(new Error('No se pudo leer la foto'));
+        reader.onload = () => {
+          const img = new Image();
+          img.onload = () => {
+            const scale = Math.min(1, maxW / Math.max(img.width || 1, img.height || 1));
+            const canvas = document.createElement('canvas');
+            canvas.width = Math.max(1, Math.round(img.width * scale));
+            canvas.height = Math.max(1, Math.round(img.height * scale));
+            const ctx = canvas.getContext('2d');
+            ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+            resolve(canvas.toDataURL('image/jpeg', quality));
+          };
+          img.onerror = () => resolve(String(reader.result || ''));
+          img.src = String(reader.result || '');
+        };
+        reader.readAsDataURL(file);
+      });
+    }
+
+    function readFileAsDataUrl(file) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onerror = () => reject(new Error('No se pudo leer el archivo'));
+        reader.onload = () => resolve(String(reader.result || ''));
+        reader.readAsDataURL(file);
+      });
+    }
+
+    function setTechMatMode(mode) {
+      techMatActiveMode = mode === 'devolucion' ? 'devolucion' : 'solicitud';
+      techMatSelectedProduct = null;
+      techMatSelectedReturn = null;
+      renderAppMaterialRequests();
+    }
+
+    function clearTechInventoryPicker() {
+      techMatSelectedProduct = null;
+      const input = document.getElementById('mat-product-search');
+      const hiddenId = document.getElementById('mat-selected-product-id');
+      const chip = document.getElementById('mat-selected-chip');
+      const clearBtn = document.getElementById('mat-product-clear');
+      if (input) { input.value = ''; input.focus(); }
+      if (hiddenId) hiddenId.value = '';
+      if (chip) chip.classList.add('hidden');
+      if (clearBtn) clearBtn.classList.add('hidden');
+      filterTechInventoryPicker('');
+    }
+
+    function filterTechInventoryPicker(query) {
+      const listBox = document.getElementById('mat-product-results');
+      const clearBtn = document.getElementById('mat-product-clear');
+      if (!listBox) return;
+      const term = String(query || '').trim().toLowerCase();
+      if (clearBtn) clearBtn.classList.toggle('hidden', !term);
+      techMatSelectedProduct = null;
+      const hiddenId = document.getElementById('mat-selected-product-id');
+      if (hiddenId) hiddenId.value = '';
+
+      const matches = (cachedProducts || [])
+        .filter(p => !term || String(p.name || '').toLowerCase().includes(term))
+        .slice(0, 14);
+
+      if (matches.length === 0) {
+        listBox.innerHTML = `<div class="p-3.5 text-center text-[11px] text-slate-400">No se encontraron productos en inventario</div>`;
+        listBox.classList.remove('hidden');
+        return;
+      }
+
+      listBox.innerHTML = matches.map(p => `
+        <button type="button" onclick="selectTechInventoryProduct(${Number(p.id)})" class="tn-picker-option">
+          <div class="flex items-center gap-2.5 min-w-0">
+            <span class="w-7 h-7 rounded-full tn-chip-muted flex items-center justify-center flex-shrink-0">
+              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"/></svg>
+            </span>
+            <span class="text-xs font-semibold text-slate-900 dark:text-white leading-snug line-clamp-2">${p.name}</span>
+          </div>
+          <span class="px-2 py-0.5 rounded-full tn-chip-muted text-[10px] font-mono flex-shrink-0">${p.unit || 'und'}</span>
+        </button>
+      `).join('');
+      listBox.classList.remove('hidden');
+    }
+
+    function selectTechInventoryProduct(prodId) {
+      const prod = (cachedProducts || []).find(p => Number(p.id) === Number(prodId));
+      if (!prod) return;
+      techMatSelectedProduct = prod;
+      const input = document.getElementById('mat-product-search');
+      const hiddenId = document.getElementById('mat-selected-product-id');
+      const listBox = document.getElementById('mat-product-results');
+      const chip = document.getElementById('mat-selected-chip');
+      const clearBtn = document.getElementById('mat-product-clear');
+      if (input) input.value = prod.name;
+      if (hiddenId) hiddenId.value = String(prod.id);
+      if (listBox) listBox.classList.add('hidden');
+      if (clearBtn) clearBtn.classList.remove('hidden');
+      if (chip) {
+        chip.textContent = `✓ ${prod.name}`;
+        chip.classList.remove('hidden');
+      }
+    }
+
+    function getTechReturnCandidates() {
+      if (cachedStock && cachedStock.length > 0) {
+        return cachedStock.map(s => ({
+          key: `asg:${s.id}`,
+          assignmentId: s.id,
+          productId: s.productId || '',
+          name: s.productName || 'Material',
+          badge: `En mochila: ${s.quantity || 1}`
+        }));
+      }
+      return (cachedProducts || []).map(p => ({
+        key: `prod:${p.id}`,
+        assignmentId: '',
+        productId: p.id,
+        name: p.name || 'Producto',
+        badge: p.unit || 'und'
+      }));
+    }
+
+    function clearTechReturnPicker() {
+      techMatSelectedReturn = null;
+      const input = document.getElementById('mat-return-search');
+      const chip = document.getElementById('mat-return-chip');
+      const clearBtn = document.getElementById('mat-return-clear');
+      if (input) { input.value = ''; input.focus(); }
+      if (chip) chip.classList.add('hidden');
+      if (clearBtn) clearBtn.classList.add('hidden');
+      filterTechReturnPicker('');
+    }
+
+    function filterTechReturnPicker(query) {
+      const listBox = document.getElementById('mat-return-results');
+      const clearBtn = document.getElementById('mat-return-clear');
+      if (!listBox) return;
+      const term = String(query || '').trim().toLowerCase();
+      if (clearBtn) clearBtn.classList.toggle('hidden', !term);
+      techMatSelectedReturn = null;
+
+      const items = getTechReturnCandidates()
+        .filter(item => !term || String(item.name || '').toLowerCase().includes(term))
+        .slice(0, 14);
+
+      if (items.length === 0) {
+        listBox.innerHTML = `<div class="p-3.5 text-center text-[11px] text-slate-400">Sin materiales encontrados</div>`;
+        listBox.classList.remove('hidden');
+        return;
+      }
+
+      listBox.innerHTML = items.map(item => `
+        <button type="button" onclick="selectTechReturnItem('${String(item.key).replace(/'/g, "\\'")}')" class="tn-picker-option">
+          <div class="flex items-center gap-2.5 min-w-0">
+            <span class="w-7 h-7 rounded-full tn-chip-muted flex items-center justify-center flex-shrink-0">
+              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"/></svg>
+            </span>
+            <span class="text-xs font-semibold text-slate-900 dark:text-white leading-snug line-clamp-2">${item.name}</span>
+          </div>
+          <span class="px-2 py-0.5 rounded-full tn-chip-muted text-[10px] font-mono flex-shrink-0">${item.badge}</span>
+        </button>
+      `).join('');
+      listBox.classList.remove('hidden');
+    }
+
+    function selectTechReturnItem(key) {
+      const item = getTechReturnCandidates().find(i => i.key === key);
+      if (!item) return;
+      techMatSelectedReturn = item;
+      const input = document.getElementById('mat-return-search');
+      const listBox = document.getElementById('mat-return-results');
+      const chip = document.getElementById('mat-return-chip');
+      const clearBtn = document.getElementById('mat-return-clear');
+      if (input) input.value = item.name;
+      if (listBox) listBox.classList.add('hidden');
+      if (clearBtn) clearBtn.classList.remove('hidden');
+      if (chip) {
+        chip.textContent = `✓ ${item.name} (${item.badge})`;
+        chip.classList.remove('hidden');
+      }
+    }
+
+    async function handleTechReturnPhotosChange(input) {
+      const files = Array.from(input.files || []);
+      if (files.length === 0) return;
+      for (const f of files) {
+        if (techMatReturnPhotos.length >= 6) break;
+        try {
+          const dataUrl = await compressImageFileToDataUrl(f, 1024, 0.72);
+          if (dataUrl) techMatReturnPhotos.push(dataUrl);
+        } catch (_) {}
+      }
+      input.value = '';
+      renderTechReturnEvidencePreview();
+    }
+
+    function removeTechReturnPhoto(idx) {
+      techMatReturnPhotos.splice(idx, 1);
+      renderTechReturnEvidencePreview();
+    }
+
+    async function handleTechReturnVideoChange(input) {
+      const file = (input.files || [])[0];
+      if (!file) return;
+      if (file.size > 18 * 1024 * 1024) {
+        showTechToast('El video es muy pesado (máx. 18 MB). Graba un clip más corto.', 'error');
+        input.value = '';
+        return;
+      }
+      try {
+        techMatReturnVideo = await readFileAsDataUrl(file);
+        techMatReturnVideoName = file.name || 'video_evidencia.mp4';
+      } catch (_) {
+        showTechToast('No se pudo cargar el video', 'error');
+      }
+      input.value = '';
+      renderTechReturnEvidencePreview();
+    }
+
+    function clearTechReturnVideo() {
+      techMatReturnVideo = '';
+      techMatReturnVideoName = '';
+      renderTechReturnEvidencePreview();
+    }
+
+    function renderTechReturnEvidencePreview() {
+      const photosBox = document.getElementById('mat-return-photos-preview');
+      const photosCount = document.getElementById('mat-return-photos-count');
+      const videoBox = document.getElementById('mat-return-video-preview');
+      if (photosCount) {
+        photosCount.textContent = `${techMatReturnPhotos.length} foto(s) • mín. 2 obligatorias`;
+      }
+      if (photosBox) {
+        photosBox.innerHTML = techMatReturnPhotos.map((src, i) => `
+          <div class="relative w-16 h-16 rounded-2xl overflow-hidden border border-black/10 dark:border-white/15">
+            <img src="${src}" class="w-full h-full object-cover" alt="Foto ${i + 1}">
+            <button type="button" onclick="removeTechReturnPhoto(${i})" class="absolute top-1 right-1 w-5 h-5 rounded-full bg-black/75 text-white text-[10px] font-bold flex items-center justify-center">×</button>
+          </div>
+        `).join('');
+      }
+      if (videoBox) {
+        videoBox.innerHTML = techMatReturnVideo
+          ? `<div class="space-y-1.5">
+               <video src="${techMatReturnVideo}" controls playsinline class="w-full max-h-40 rounded-2xl bg-black"></video>
+               <div class="flex items-center justify-between text-[11px] text-slate-500 dark:text-zinc-400">
+                 <span class="truncate">${techMatReturnVideoName || 'Video listo'}</span>
+                 <button type="button" onclick="clearTechReturnVideo()" class="text-rose-600 font-semibold">Quitar video</button>
+               </div>
+             </div>`
+          : `<div class="text-[11px] text-slate-400">Aún no has grabado el video corto obligatorio.</div>`;
+      }
+    }
+
+    function renderTechMaterialStatusCard(m) {
+      const isDev = m.type === 'devolucion';
+      const isApproved = m.status === 'aprobado';
+      const isRejected = m.status === 'rechazado';
+      const isReview = m.status === 'en_revision';
+
+      const step1Done = true;
+      const step2Done = isReview || isApproved || isRejected;
+      const step3Done = isApproved || isRejected;
+      const pct = step3Done ? 100 : (step2Done ? 50 : 0);
+
+      const badgeCls = isApproved
+        ? 'bg-emerald-100 dark:bg-emerald-500/20 text-emerald-700 dark:text-emerald-300'
+        : isRejected
+        ? 'bg-rose-100 dark:bg-rose-500/20 text-rose-700 dark:text-rose-300'
+        : isReview
+        ? 'bg-blue-100 dark:bg-blue-500/20 text-blue-700 dark:text-blue-300'
+        : 'bg-amber-100 dark:bg-amber-500/20 text-amber-700 dark:text-amber-300';
+
+      const badgeText = isApproved
+        ? (isDev ? 'Devuelto' : 'Asignado')
+        : isRejected
+        ? 'Rechazado'
+        : isReview
+        ? 'En Revisión'
+        : 'Pendiente';
+
+      const finalStepLabel = isRejected ? 'Rechazado' : (isDev ? 'Devuelto' : 'Asignado');
+      const createdShort = m.createdAt ? new Date(m.createdAt).toLocaleDateString('es-PE', { day: '2-digit', month: 'short' }) : '';
+
+      return `
+        <div class="tn-soft-card p-4 space-y-3.5">
+          <div class="flex items-start justify-between gap-2">
+            <div class="min-w-0">
+              <div class="flex items-center gap-1.5 flex-wrap">
+                <span class="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase ${isDev ? 'bg-amber-100 dark:bg-amber-500/20 text-amber-700 dark:text-amber-300' : 'bg-indigo-100 dark:bg-indigo-500/20 text-indigo-700 dark:text-indigo-300'}">${isDev ? 'Devolución' : 'Solicitud'}</span>
+                ${m.neededDate ? `<span class="text-[11px] text-slate-500 dark:text-zinc-400 font-medium">Para: ${m.neededDate}</span>` : `<span class="text-[11px] text-slate-400">${createdShort}</span>`}
+              </div>
+              <div class="text-sm font-bold text-slate-900 dark:text-white mt-1 leading-snug">${m.itemName} <span class="font-mono text-xs text-slate-500 dark:text-zinc-400">× ${m.quantity}</span></div>
+            </div>
+            <span class="px-3 py-1 rounded-full text-[11px] font-semibold flex-shrink-0 ${badgeCls}">${badgeText}</span>
+          </div>
+
+          <div class="tn-stepper-3 pt-1">
+            <div class="tn-stepper-track">
+              <div class="tn-stepper-progress" style="width:${pct}%"></div>
+            </div>
+            <div class="tn-step-node ${step1Done ? 'done' : ''}">
+              <div class="tn-step-dot"><svg class="w-3 h-3" fill="none" stroke="currentColor" stroke-width="3" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg></div>
+              <div class="text-[10px] font-semibold text-slate-900 dark:text-white mt-1.5">Enviada</div>
+            </div>
+            <div class="tn-step-node ${step2Done ? 'done' : ''}">
+              <div class="tn-step-dot"><svg class="w-3 h-3" fill="none" stroke="currentColor" stroke-width="3" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg></div>
+              <div class="text-[10px] font-semibold text-slate-900 dark:text-white mt-1.5">Almacén</div>
+            </div>
+            <div class="tn-step-node ${step3Done ? 'done' : ''}">
+              <div class="tn-step-dot"><svg class="w-3 h-3" fill="none" stroke="currentColor" stroke-width="3" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg></div>
+              <div class="text-[10px] font-semibold text-slate-900 dark:text-white mt-1.5">${finalStepLabel}</div>
+            </div>
+          </div>
+
+          ${Array.isArray(m.evidencePhotos) && m.evidencePhotos.length > 0 ? `
+            <div class="flex items-center gap-1.5 pt-1">
+              ${m.evidencePhotos.slice(0, 4).map(u => `<img src="${u}" alt="Evidencia" class="w-10 h-10 rounded-xl object-cover border border-black/10 dark:border-white/10">`).join('')}
+              ${m.evidenceVideo ? `<span class="px-2 py-1 rounded-full bg-black/5 dark:bg-white/10 text-[10px] font-semibold text-slate-600 dark:text-zinc-300">+ Video</span>` : ''}
+            </div>
+          ` : ''}
+
+          ${m.adminNote ? `<div class="text-[11px] text-slate-500 dark:text-zinc-400 pt-1 border-t border-black/5 dark:border-white/10">Almacén: ${m.adminNote}</div>` : ''}
+        </div>
+      `;
+    }
+
     async function renderAppMaterialRequests() {
       const body = document.getElementById('techModalBody');
       if (!techProductsLoaded) {
-        body.innerHTML = `<div class="p-6 text-center text-xs text-slate-400 font-mono">Cargando catálogo de materiales...</div>`;
+        body.innerHTML = `<div class="p-6 text-center text-xs text-slate-400">Cargando catálogo de inventario...</div>`;
         await ensureTechProductsLoaded();
       }
+      const todayStr = new Date().toISOString().slice(0, 10);
+      const myUid = Number(techUser?.id || 0);
+      const myName = normalizeTechText(techUser?.name);
+      const myRequests = (cachedMaterialRequests || []).filter(m =>
+        (myUid > 0 && Number(m.techId) === myUid) ||
+        (myName && normalizeTechText(m.techName) === myName)
+      );
+
+      const isDev = techMatActiveMode === 'devolucion';
+
       body.innerHTML = `
-        <form onsubmit="submitTechMaterialRequest(event)" class="p-4 rounded-3xl bg-slate-50 dark:bg-white/5 border border-slate-200 dark:border-white/10 space-y-3">
-          <div class="text-xs font-extrabold text-slate-900 dark:text-white">Nueva Operación con Almacén</div>
-          <div class="grid grid-cols-2 gap-2.5">
+        <div class="tn-seg-bar">
+          <button type="button" onclick="setTechMatMode('solicitud')" class="tn-seg-btn ${!isDev ? 'is-active' : ''}">Solicitar Material</button>
+          <button type="button" onclick="setTechMatMode('devolucion')" class="tn-seg-btn ${isDev ? 'is-active' : ''}">Devolver Material</button>
+        </div>
+
+        ${!isDev ? `
+          <form onsubmit="submitTechMaterialRequest(event)" class="tn-soft-card p-4 space-y-3.5">
             <div>
-              <label class="block text-[11px] text-slate-400 mb-1">Operación</label>
-              <select id="mat-type" class="w-full px-3 py-2.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-white/10 text-xs font-bold">
-                <option value="solicitud">Solicitar Material (Pedido)</option>
-                <option value="devolucion">Devolver Material Sobrante</option>
-              </select>
-            </div>
-            <div>
-              <label class="block text-[11px] text-slate-400 mb-1">Urgencia</label>
-              <select id="mat-urgency" class="w-full px-3 py-2.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-white/10 text-xs font-bold">
-                <option value="normal">Normal</option>
-                <option value="alta">Alta</option>
-                <option value="urgente">Urgente (En Campo)</option>
-              </select>
-            </div>
-          </div>
-
-          <div class="grid grid-cols-3 gap-2.5">
-            <div class="col-span-2">
-              <label class="block text-[11px] text-slate-400 mb-1">Equipo / Material</label>
-              <input type="text" id="mat-item-name" list="catalog-products-list" required placeholder="Ej: ONU Huawei Dual Band / Cable Drop" class="w-full px-3 py-2.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-white/10 text-xs">
-              <datalist id="catalog-products-list">
-                ${cachedProducts.map(p => `<option value="${p.name}"></option>`).join('')}
-              </datalist>
-            </div>
-            <div>
-              <label class="block text-[11px] text-slate-400 mb-1">Cantidad</label>
-              <input type="number" min="1" value="1" id="mat-qty" required class="w-full px-3 py-2.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-white/10 text-xs font-mono font-bold">
-            </div>
-          </div>
-
-          <div>
-            <label class="block text-[11px] text-slate-400 mb-1">Nota o Serie/MAC (opcional)</label>
-            <input type="text" id="mat-reason" placeholder="Ej: Para órdenes FTTH de hoy / Devolución de bobina" class="w-full px-3 py-2.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-white/10 text-xs">
-          </div>
-
-          <button type="submit" class="w-full py-3 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-extrabold text-xs transition">
-            Registrar Operación en Almacén
-          </button>
-        </form>
-
-        <div>
-          <h4 class="text-xs font-extrabold uppercase tracking-wider text-slate-400 mb-2">Historial de Pedidos y Devoluciones</h4>
-          <div class="space-y-2">
-            ${cachedMaterialRequests.length === 0 ? `<div class="p-3 rounded-2xl bg-slate-100 dark:bg-white/5 text-center text-xs text-slate-400">Sin solicitudes registradas</div>` : cachedMaterialRequests.map(m => `
-              <div class="p-3 rounded-2xl bg-slate-50 dark:bg-white/5 border border-slate-200/70 dark:border-white/10 flex items-center justify-between">
-                <div>
-                  <span class="px-2 py-0.5 rounded-md text-[10px] font-bold ${m.type === 'devolucion' ? 'bg-purple-500/15 text-purple-400' : 'bg-indigo-500/15 text-indigo-400'}">${m.type.toUpperCase()}</span>
-                  <div class="text-xs font-bold text-slate-900 dark:text-white mt-1">${m.itemName} (x${m.quantity})</div>
-                  <div class="text-[11px] text-slate-400">${m.reason || 'Sin observaciones'}</div>
-                </div>
-                <span class="px-2 py-0.5 rounded-md text-[10px] font-bold ${m.status === 'aprobado' ? 'bg-emerald-500/15 text-emerald-500' : 'bg-amber-500/15 text-amber-500'}">${m.status.toUpperCase()}</span>
+              <label class="block text-[11px] font-semibold text-slate-500 dark:text-zinc-400 mb-1.5">Buscar producto en inventario</label>
+              <div class="tn-picker-wrap">
+                <svg class="w-4 h-4 text-slate-400 flex-shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
+                <input
+                  type="text"
+                  id="mat-product-search"
+                  autocomplete="off"
+                  placeholder="Buscar producto del inventario..."
+                  onfocus="filterTechInventoryPicker(this.value)"
+                  oninput="filterTechInventoryPicker(this.value)"
+                  class="tn-picker-input"
+                  required
+                >
+                <button type="button" id="mat-product-clear" onclick="clearTechInventoryPicker()" class="tn-picker-clear hidden" aria-label="Limpiar">×</button>
               </div>
-            `).join('')}
+              <input type="hidden" id="mat-selected-product-id" value="">
+              <div id="mat-product-results" class="tn-picker-menu hidden"></div>
+              <div id="mat-selected-chip" class="hidden mt-2 inline-flex items-center px-3 py-1 rounded-full bg-emerald-100 dark:bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 text-[11px] font-semibold max-w-full truncate"></div>
+            </div>
+
+            <div class="grid grid-cols-2 gap-3">
+              <div>
+                <label class="block text-[11px] font-semibold text-slate-500 dark:text-zinc-400 mb-1.5">Cantidad</label>
+                <input type="number" min="1" value="1" id="mat-qty" required class="tn-input font-mono font-bold">
+              </div>
+              <div>
+                <label class="block text-[11px] font-semibold text-slate-500 dark:text-zinc-400 mb-1.5">¿Para cuándo?</label>
+                <input type="date" id="mat-needed-date" value="${todayStr}" min="${todayStr}" required class="tn-input">
+              </div>
+            </div>
+
+            <div>
+              <label class="block text-[11px] font-semibold text-slate-500 dark:text-zinc-400 mb-1.5">Motivo (opcional)</label>
+              <input type="text" id="mat-reason" placeholder="Ej: Instalaciones programadas zona norte" class="tn-input">
+            </div>
+
+            <button type="submit" id="mat-submit-btn" class="tn-pill-primary w-full py-3 text-xs font-semibold">
+              Enviar Solicitud a Inventario
+            </button>
+          </form>
+        ` : `
+          <form onsubmit="submitTechMaterialRequest(event)" class="tn-soft-card p-4 space-y-3.5">
+            <div>
+              <label class="block text-[11px] font-semibold text-slate-500 dark:text-zinc-400 mb-1.5">Buscar material a devolver</label>
+              <div class="tn-picker-wrap">
+                <svg class="w-4 h-4 text-slate-400 flex-shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
+                <input
+                  type="text"
+                  id="mat-return-search"
+                  autocomplete="off"
+                  placeholder="Toca o escribe para elegir material..."
+                  onfocus="filterTechReturnPicker(this.value)"
+                  oninput="filterTechReturnPicker(this.value)"
+                  class="tn-picker-input"
+                  required
+                >
+                <button type="button" id="mat-return-clear" onclick="clearTechReturnPicker()" class="tn-picker-clear hidden" aria-label="Limpiar">×</button>
+              </div>
+              <div id="mat-return-results" class="tn-picker-menu hidden"></div>
+              <div id="mat-return-chip" class="hidden mt-2 inline-flex items-center px-3 py-1 rounded-full bg-emerald-100 dark:bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 text-[11px] font-semibold max-w-full truncate"></div>
+            </div>
+
+            <div class="grid grid-cols-2 gap-3">
+              <div>
+                <label class="block text-[11px] font-semibold text-slate-500 dark:text-zinc-400 mb-1.5">Cantidad</label>
+                <input type="number" min="1" value="1" id="mat-qty" required class="tn-input font-mono font-bold">
+              </div>
+              <div>
+                <label class="block text-[11px] font-semibold text-slate-500 dark:text-zinc-400 mb-1.5">Motivo</label>
+                <input type="text" id="mat-reason" placeholder="Sobrante / Falla" class="tn-input">
+              </div>
+            </div>
+
+            <div class="tn-inner-box space-y-2.5">
+              <div class="flex items-center justify-between gap-2">
+                <span class="text-xs font-bold text-slate-900 dark:text-white">Fotos de evidencia (obligatorio)</span>
+                <span id="mat-return-photos-count" class="text-[10px] font-semibold text-amber-600 dark:text-amber-400">0 foto(s) • mín. 2</span>
+              </div>
+              <label class="tn-pill-secondary w-full py-2.5 px-4 text-xs font-semibold flex items-center justify-center gap-2 cursor-pointer">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z"/><path stroke-linecap="round" stroke-linejoin="round" d="M15 13a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+                <span>Tomar / Agregar Múltiples Fotos</span>
+                <input type="file" accept="image/*" capture="environment" multiple onchange="handleTechReturnPhotosChange(this)" class="hidden">
+              </label>
+              <div id="mat-return-photos-preview" class="flex flex-wrap gap-2"></div>
+            </div>
+
+            <div class="tn-inner-box space-y-2.5">
+              <div class="text-xs font-bold text-slate-900 dark:text-white">Video corto de evidencia (obligatorio)</div>
+              <label class="tn-pill-secondary w-full py-2.5 px-4 text-xs font-semibold flex items-center justify-center gap-2 cursor-pointer">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z"/></svg>
+                <span>Grabar Video de Evidencia</span>
+                <input type="file" accept="video/*" capture="environment" onchange="handleTechReturnVideoChange(this)" class="hidden">
+              </label>
+              <div id="mat-return-video-preview"></div>
+            </div>
+
+            <button type="submit" id="mat-submit-btn" class="tn-pill-primary w-full py-3 text-xs font-semibold">
+              Enviar Devolución con Evidencia
+            </button>
+          </form>
+        `}
+
+        <div class="space-y-3 pt-1">
+          <div class="flex items-center justify-between px-0.5">
+            <h4 class="text-sm font-bold text-slate-900 dark:text-white">Estado de mis solicitudes</h4>
+            <span class="text-xs text-slate-500 dark:text-zinc-400">${myRequests.length} reg.</span>
           </div>
+          ${myRequests.length === 0
+            ? `<div class="tn-soft-card p-5 text-center text-xs text-slate-500 dark:text-zinc-400">Aún no tienes solicitudes ni devoluciones registradas.</div>`
+            : myRequests.map(renderTechMaterialStatusCard).join('')}
         </div>
       `;
+
+      if (isDev) {
+        renderTechReturnEvidencePreview();
+      }
     }
 
     async function submitTechMaterialRequest(e) {
       e.preventDefault();
-      const type = document.getElementById('mat-type').value;
-      const urgency = document.getElementById('mat-urgency').value;
-      const itemName = document.getElementById('mat-item-name').value;
-      const quantity = Number(document.getElementById('mat-qty').value);
-      const reason = document.getElementById('mat-reason').value;
+      const btn = document.getElementById('mat-submit-btn');
+      const quantity = Number(document.getElementById('mat-qty')?.value || 1);
+      const reason = document.getElementById('mat-reason')?.value || '';
 
+      let payload = {
+        techId: techUser?.id || 4,
+        techName: techUser?.name || 'Técnico de Campo',
+        type: techMatActiveMode,
+        quantity,
+        reason
+      };
+
+      if (techMatActiveMode === 'solicitud') {
+        if (!techMatSelectedProduct) {
+          showTechToast('Selecciona un producto válido de la lista del inventario.', 'error');
+          return;
+        }
+        payload.productId = techMatSelectedProduct.id;
+        payload.itemName = techMatSelectedProduct.name;
+        payload.unit = techMatSelectedProduct.unit || 'und';
+        payload.neededDate = document.getElementById('mat-needed-date')?.value || '';
+      } else {
+        if (!techMatSelectedReturn) {
+          showTechToast('Selecciona el material a devolver de la lista.', 'error');
+          return;
+        }
+        if (techMatReturnPhotos.length < 2) {
+          showTechToast('Debes tomar al menos 2 fotos de evidencia.', 'error');
+          return;
+        }
+        if (!techMatReturnVideo) {
+          showTechToast('Debes grabar un video corto de evidencia.', 'error');
+          return;
+        }
+        if (techMatSelectedReturn.assignmentId) {
+          payload.assignmentId = techMatSelectedReturn.assignmentId;
+        }
+        payload.productId = techMatSelectedReturn.productId || undefined;
+        payload.itemName = techMatSelectedReturn.name;
+        payload.evidencePhotos = techMatReturnPhotos;
+        payload.evidenceVideo = techMatReturnVideo;
+      }
+
+      if (btn) { btn.disabled = true; btn.textContent = 'Enviando...'; }
       try {
         const res = await fetch('/api/apartados/material-requests', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            techId: techUser?.id || 4,
-            techName: techUser?.name || 'Técnico de Campo',
-            type,
-            urgency,
-            itemName,
-            quantity,
-            reason
-          })
+          body: JSON.stringify(payload)
         });
         const data = await res.json();
-        if (data.success) {
-          showTechToast(data.message || 'Registrado correctamente');
-          await refreshAllTechData();
-          renderAppMaterialRequests();
+        if (!res.ok || !data.success) {
+          showTechToast(data.message || 'No se pudo registrar la operación', 'error');
+          if (btn) { btn.disabled = false; btn.textContent = techMatActiveMode === 'devolucion' ? 'Enviar Devolución con Evidencia' : 'Enviar Solicitud a Inventario'; }
+          return;
         }
+        showTechToast(data.message || 'Registrado correctamente');
+        techMatSelectedProduct = null;
+        techMatSelectedReturn = null;
+        techMatReturnPhotos = [];
+        techMatReturnVideo = '';
+        techMatReturnVideoName = '';
+        await refreshAllTechData();
+        renderAppMaterialRequests();
       } catch (err) {
         showTechToast('Error al enviar solicitud a almacén', 'error');
+        if (btn) { btn.disabled = false; btn.textContent = techMatActiveMode === 'devolucion' ? 'Enviar Devolución con Evidencia' : 'Enviar Solicitud a Inventario'; }
       }
     }
 
     // =========================================================================
-    // 7. MINI-APP: MIS INSTALACIONES Y AVERÍAS ASIGNADAS
+    // 7. MINI-APP: MIS INSTALACIONES — ACTAS COMPLETAS + WEBVIEW + WHATSAPP
     // =========================================================================
-    function renderAppInstallations() {
+    let techInstSubtab = 'actas'; // 'actas' | 'crear' | 'ordenes'
+    let cachedMyActas = [];
+    let cachedTechCustomers = [];
+    let cachedTechPlans = [];
+    let cachedActaMochila = { equipos: [], materiales: [] };
+    let activeActaWebviewUrl = '';
+    let activeActaWebviewTitle = '';
+    let activeActaWebviewId = '';
+    let techActaEditingId = null;
+    let techActaEquipos = [];
+    let techActaMateriales = [];
+    let techActaEvidencias = [];
+    let techActaSigClientDirty = false;
+    let techActaSigTechDirty = false;
+
+    function setTechInstSubtab(tab) {
+      techInstSubtab = tab;
+      activeActaWebviewUrl = '';
+      if (tab !== 'crear') techActaEditingId = null;
+      renderAppInstallations();
+    }
+
+    function openActaInWebview(publicToken, folio, actaId = '') {
+      activeActaWebviewUrl = `/acta/${encodeURIComponent(publicToken)}`;
+      activeActaWebviewTitle = `Acta #${folio || ''}`;
+      activeActaWebviewId = actaId || '';
+      renderAppInstallations();
+    }
+
+    function closeActaWebview() {
+      activeActaWebviewUrl = '';
+      activeActaWebviewId = '';
+      renderAppInstallations();
+    }
+
+    async function sendTechActaWhatsApp(actaId) {
+      if (!actaId) return;
+      try {
+        const res = await fetch(`/api/actas/${encodeURIComponent(actaId)}/send-whatsapp`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({})
+        });
+        const data = await res.json();
+        if (data.success) {
+          showTechToast(data.message || 'Acta enviada por WhatsApp');
+          if (!data.sentDirect && data.waUrl) {
+            window.open(data.waUrl, '_blank');
+          }
+        } else {
+          showTechToast(data.message || 'No se pudo enviar por WhatsApp', 'error');
+        }
+      } catch (_) {
+        showTechToast('Error al enviar acta por WhatsApp', 'error');
+      }
+    }
+
+    async function loadMyTechActas() {
+      try {
+        const tid = techUser?.id ? `?tecnicoId=${encodeURIComponent(techUser.id)}` : '';
+        const res = await fetch(`/api/actas${tid}`, { cache: 'no-store' });
+        const data = await res.json();
+        const all = Array.isArray(data.data) ? data.data : [];
+        const myId = String(techUser?.id || '');
+        const myName = normalizeTechText(techUser?.name);
+        cachedMyActas = all.filter(a => {
+          const aTid = String(a?.detallesServicio?.tecnicoId || '');
+          const aTname = normalizeTechText(a?.detallesServicio?.tecnicoNombre);
+          if (myId && aTid && aTid === myId) return true;
+          if (myName && aTname && aTname === myName) return true;
+          return false;
+        });
+      } catch (_) {
+        cachedMyActas = [];
+      }
+    }
+
+    async function loadTechActaAuxData() {
+      const uid = techUser?.id || '';
+      const [custRes, planRes, mochRes, folioRes] = await Promise.all([
+        fetch('/api/customers?limit=200').then(r => r.ok ? r.json() : { data: [] }).catch(() => ({ data: [] })),
+        fetch('/api/plans').then(r => r.ok ? r.json() : { data: [] }).catch(() => ({ data: [] })),
+        uid ? fetch(`/api/actas/technician-mochila/${encodeURIComponent(uid)}`).then(r => r.ok ? r.json() : { data: { equipos: [], materiales: [] } }).catch(() => ({ data: { equipos: [], materiales: [] } })) : Promise.resolve({ data: { equipos: [], materiales: [] } }),
+        fetch('/api/actas/next-folio').then(r => r.ok ? r.json() : { data: { prefijo: 'ACT', folioNumero: '0001' } }).catch(() => ({ data: { prefijo: 'ACT', folioNumero: '0001' } }))
+      ]);
+      cachedTechCustomers = Array.isArray(custRes.data) ? custRes.data : (Array.isArray(custRes) ? custRes : []);
+      cachedTechPlans = Array.isArray(planRes.data) ? planRes.data : (Array.isArray(planRes) ? planRes : []);
+      cachedActaMochila = mochRes.data || { equipos: [], materiales: [] };
+      return folioRes.data || { prefijo: 'ACT', folioNumero: '0001' };
+    }
+
+    function filterTechActaCustomers(query) {
+      const box = document.getElementById('acta-cli-results');
+      if (!box) return;
+      const q = String(query || '').trim().toLowerCase();
+      if (!q) { box.classList.add('hidden'); return; }
+      const matches = (cachedTechCustomers || []).filter(c =>
+        String(c.name || '').toLowerCase().includes(q) ||
+        String(c.documentNumber || c.dni || '').toLowerCase().includes(q) ||
+        String(c.phone || '').toLowerCase().includes(q)
+      ).slice(0, 8);
+      if (matches.length === 0) { box.classList.add('hidden'); return; }
+      box.innerHTML = matches.map(c => `
+        <button type="button" onclick="pickTechActaCustomer(${Number(c.id)})" class="tn-picker-option">
+          <div class="min-w-0">
+            <div class="text-xs font-bold text-slate-900 dark:text-white truncate">${c.name || 'Cliente'}</div>
+            <div class="text-[10px] text-slate-500 dark:text-zinc-400 truncate">${c.documentNumber || c.dni || ''} • ${c.address || ''}</div>
+          </div>
+          <span class="px-2 py-0.5 rounded-full tn-chip-muted text-[10px] flex-shrink-0">Usar</span>
+        </button>
+      `).join('');
+      box.classList.remove('hidden');
+    }
+
+    function pickTechActaCustomer(cid) {
+      const c = (cachedTechCustomers || []).find(x => Number(x.id) === Number(cid));
+      if (!c) return;
+      const setV = (id, v) => { const el = document.getElementById(id); if (el && v !== undefined && v !== null) el.value = v; };
+      setV('acta-cli-id', c.id);
+      setV('acta-cli-nombre', c.name || '');
+      setV('acta-cli-dni', c.documentNumber || c.dni || '');
+      setV('acta-cli-phone', c.phone || '');
+      setV('acta-cli-address', c.address || '');
+      setV('acta-cli-distrito', c.district || c.zone || '');
+      setV('acta-cli-ref', c.reference || '');
+      if (c.lat) setV('acta-cli-lat', c.lat);
+      if (c.lng) setV('acta-cli-lng', c.lng);
+      setV('acta-firma-cli-nombre', c.name || '');
+      setV('acta-firma-cli-dni', c.documentNumber || c.dni || '');
+      const box = document.getElementById('acta-cli-results');
+      if (box) box.classList.add('hidden');
+      showTechToast('Datos del cliente cargados');
+    }
+
+    function fillTechActaCurrentGps() {
+      const latEl = document.getElementById('acta-cli-lat');
+      const lngEl = document.getElementById('acta-cli-lng');
+      if (latEl) latEl.value = currentGps.lat.toFixed(6);
+      if (lngEl) lngEl.value = currentGps.lng.toFixed(6);
+      showTechToast('Coordenadas GPS capturadas');
+    }
+
+    function addTechActaEquipoFromMochila(asgId) {
+      const eq = (cachedActaMochila.equipos || []).find(e => e.assignmentId === asgId);
+      if (!eq) return;
+      techActaEquipos.push({
+        id: 'eq-' + Date.now() + Math.floor(Math.random() * 99),
+        accion: 'Instala',
+        productId: eq.productId,
+        mochilaAssignmentId: eq.assignmentId,
+        modeloMarca: eq.productName,
+        serieMac: eq.serialOrMac || eq.unitSku || '',
+        propiedad: 'Comodato',
+        unitSku: eq.unitSku || '',
+        desdeMochila: true
+      });
+      renderTechActaDynamicLists();
+    }
+
+    function addTechActaEquipoManual() {
+      techActaEquipos.push({
+        id: 'eq-' + Date.now(),
+        accion: 'Instala',
+        modeloMarca: '',
+        serieMac: '',
+        propiedad: 'Comodato',
+        desdeMochila: false
+      });
+      renderTechActaDynamicLists();
+    }
+
+    function removeTechActaEquipo(idx) {
+      techActaEquipos.splice(idx, 1);
+      renderTechActaDynamicLists();
+    }
+
+    function addTechActaMaterialFromMochila(asgId) {
+      const mat = (cachedActaMochila.materiales || []).find(m => m.assignmentId === asgId);
+      if (!mat) return;
+      techActaMateriales.push({
+        id: 'mat-' + Date.now() + Math.floor(Math.random() * 99),
+        accion: 'Instala',
+        productId: mat.productId,
+        mochilaAssignmentId: mat.assignmentId,
+        descripcion: mat.productName,
+        cantidad: 1,
+        unidad: mat.unit || 'Und',
+        propiedad: 'Incluido',
+        desdeMochila: true
+      });
+      renderTechActaDynamicLists();
+    }
+
+    function addTechActaMaterialManual() {
+      techActaMateriales.push({
+        id: 'mat-' + Date.now(),
+        accion: 'Instala',
+        descripcion: '',
+        cantidad: 1,
+        unidad: 'Und',
+        propiedad: 'Incluido',
+        desdeMochila: false
+      });
+      renderTechActaDynamicLists();
+    }
+
+    function removeTechActaMaterial(idx) {
+      techActaMateriales.splice(idx, 1);
+      renderTechActaDynamicLists();
+    }
+
+    async function handleTechActaEvidenciaFiles(input) {
+      const cat = document.getElementById('acta-ev-cat')?.value || 'general';
+      const files = Array.from(input.files || []);
+      for (const f of files) {
+        if (techActaEvidencias.length >= 10) break;
+        try {
+          const dataUrl = await compressImageFileToDataUrl(f, 1024, 0.72);
+          if (dataUrl) {
+            techActaEvidencias.push({
+              id: 'ev-' + Date.now() + Math.floor(Math.random() * 99),
+              categoria: cat,
+              titulo: cat.replace(/_/g, ' '),
+              dataUrl,
+              imageUrl: dataUrl
+            });
+          }
+        } catch (_) {}
+      }
+      input.value = '';
+      renderTechActaDynamicLists();
+    }
+
+    function removeTechActaEvidencia(idx) {
+      techActaEvidencias.splice(idx, 1);
+      renderTechActaDynamicLists();
+    }
+
+    function renderTechActaDynamicLists() {
+      const eqBox = document.getElementById('acta-equipos-list');
+      if (eqBox) {
+        eqBox.innerHTML = techActaEquipos.length === 0
+          ? `<div class="text-[11px] text-slate-400 text-center py-2">Sin equipos añadidos</div>`
+          : techActaEquipos.map((e, i) => `
+            <div class="tn-inner-box space-y-2">
+              <div class="flex items-center justify-between gap-2">
+                <span class="text-[10px] font-bold uppercase text-blue-600 dark:text-blue-400">${e.desdeMochila ? 'Desde Mi Mochila' : 'Manual'}</span>
+                <button type="button" onclick="removeTechActaEquipo(${i})" class="text-[11px] font-bold text-rose-500">Quitar</button>
+              </div>
+              <div class="grid grid-cols-2 gap-2">
+                <select onchange="techActaEquipos[${i}].accion=this.value" class="tn-input">
+                  <option value="Instala" ${e.accion === 'Instala' ? 'selected' : ''}>Instala</option>
+                  <option value="Retira" ${e.accion === 'Retira' ? 'selected' : ''}>Retira</option>
+                </select>
+                <select onchange="techActaEquipos[${i}].propiedad=this.value" class="tn-input">
+                  <option value="Comodato" ${e.propiedad === 'Comodato' ? 'selected' : ''}>Comodato</option>
+                  <option value="Alquiler" ${e.propiedad === 'Alquiler' ? 'selected' : ''}>Alquiler</option>
+                  <option value="Venta" ${e.propiedad === 'Venta' ? 'selected' : ''}>Venta</option>
+                  <option value="Propio" ${e.propiedad === 'Propio' ? 'selected' : ''}>Propio</option>
+                </select>
+              </div>
+              <input type="text" value="${String(e.modeloMarca || '').replace(/"/g, '&quot;')}" oninput="techActaEquipos[${i}].modeloMarca=this.value" placeholder="Modelo / Marca (Ej: ONT ZTE F670L)" class="tn-input">
+              <input type="text" value="${String(e.serieMac || '').replace(/"/g, '&quot;')}" oninput="techActaEquipos[${i}].serieMac=this.value" placeholder="Serie / MAC" class="tn-input font-mono">
+            </div>
+          `).join('');
+      }
+
+      const matBox = document.getElementById('acta-materiales-list');
+      if (matBox) {
+        matBox.innerHTML = techActaMateriales.length === 0
+          ? `<div class="text-[11px] text-slate-400 text-center py-2">Sin materiales añadidos</div>`
+          : techActaMateriales.map((m, i) => `
+            <div class="tn-inner-box space-y-2">
+              <div class="flex items-center justify-between gap-2">
+                <span class="text-[10px] font-bold uppercase text-indigo-600 dark:text-indigo-400">${m.desdeMochila ? 'Desde Mi Mochila' : 'Manual'}</span>
+                <button type="button" onclick="removeTechActaMaterial(${i})" class="text-[11px] font-bold text-rose-500">Quitar</button>
+              </div>
+              <input type="text" value="${String(m.descripcion || '').replace(/"/g, '&quot;')}" oninput="techActaMateriales[${i}].descripcion=this.value" placeholder="Descripción (Ej: Cable Drop 100m, Conector APC)" class="tn-input">
+              <div class="grid grid-cols-3 gap-2">
+                <input type="number" min="1" value="${m.cantidad || 1}" oninput="techActaMateriales[${i}].cantidad=Number(this.value)||1" class="tn-input font-mono">
+                <input type="text" value="${String(m.unidad || 'Und').replace(/"/g, '&quot;')}" oninput="techActaMateriales[${i}].unidad=this.value" placeholder="Und/m" class="tn-input">
+                <select onchange="techActaMateriales[${i}].propiedad=this.value" class="tn-input">
+                  <option value="Incluido" ${m.propiedad === 'Incluido' ? 'selected' : ''}>Incluido</option>
+                  <option value="Adicional" ${m.propiedad === 'Adicional' ? 'selected' : ''}>Adicional</option>
+                  <option value="Venta" ${m.propiedad === 'Venta' ? 'selected' : ''}>Venta</option>
+                </select>
+              </div>
+            </div>
+          `).join('');
+      }
+
+      const evBox = document.getElementById('acta-evidencias-preview');
+      if (evBox) {
+        evBox.innerHTML = techActaEvidencias.map((ev, i) => `
+          <div class="relative w-16 h-16 rounded-2xl overflow-hidden border border-black/10 dark:border-white/15">
+            <img src="${ev.imageUrl || ev.dataUrl}" class="w-full h-full object-cover" alt="Evidencia">
+            <button type="button" onclick="removeTechActaEvidencia(${i})" class="absolute top-1 right-1 w-5 h-5 rounded-full bg-black/75 text-white text-[10px] font-bold flex items-center justify-center">×</button>
+          </div>
+        `).join('');
+      }
+    }
+
+    function initTechSignaturePad(canvasId, flagSetter) {
+      const canvas = document.getElementById(canvasId);
+      if (!canvas) return;
+      const ctx = canvas.getContext('2d');
+      ctx.lineWidth = 2.4;
+      ctx.lineCap = 'round';
+      ctx.strokeStyle = '#0a0a0c';
+      let drawing = false;
+
+      const getPos = (e) => {
+        const rect = canvas.getBoundingClientRect();
+        const pt = e.touches ? e.touches[0] : e;
+        return {
+          x: (pt.clientX - rect.left) * (canvas.width / rect.width),
+          y: (pt.clientY - rect.top) * (canvas.height / rect.height)
+        };
+      };
+      const start = (e) => { drawing = true; const p = getPos(e); ctx.beginPath(); ctx.moveTo(p.x, p.y); flagSetter(true); };
+      const move = (e) => { if (!drawing) return; e.preventDefault(); const p = getPos(e); ctx.lineTo(p.x, p.y); ctx.stroke(); };
+      const end = () => { drawing = false; };
+
+      canvas.addEventListener('mousedown', start);
+      canvas.addEventListener('mousemove', move);
+      window.addEventListener('mouseup', end);
+      canvas.addEventListener('touchstart', start, { passive: true });
+      canvas.addEventListener('touchmove', move, { passive: false });
+      canvas.addEventListener('touchend', end);
+    }
+
+    function clearTechSignaturePad(canvasId, which) {
+      const canvas = document.getElementById(canvasId);
+      if (!canvas) return;
+      const ctx = canvas.getContext('2d');
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      if (which === 'client') techActaSigClientDirty = false;
+      else techActaSigTechDirty = false;
+    }
+
+    async function editTechActa(actaId) {
+      const found = cachedMyActas.find(a => a.id === actaId);
+      if (!found) return;
+      techActaEditingId = found.id;
+      techActaEquipos = Array.isArray(found.equipos) ? JSON.parse(JSON.stringify(found.equipos)) : [];
+      techActaMateriales = Array.isArray(found.materiales) ? JSON.parse(JSON.stringify(found.materiales)) : [];
+      techActaEvidencias = Array.isArray(found.evidencias) ? JSON.parse(JSON.stringify(found.evidencias)) : [];
+      techInstSubtab = 'crear';
+      await renderAppInstallations(found);
+    }
+
+    async function submitTechNewActa(e) {
+      e.preventDefault();
+      const btn = document.getElementById('tech-acta-submit-btn');
+      const val = (id) => document.getElementById(id)?.value?.trim() || '';
+      const now = new Date();
+
+      const planSel = document.getElementById('acta-serv-plan-sel');
+      const selectedPlanId = planSel?.value || '';
+      const selectedPlanName = val('acta-serv-plan') || (planSel?.selectedOptions?.[0]?.getAttribute('data-name') || '');
+
+      const sigCliCanvas = document.getElementById('acta-sig-client');
+      const sigTecCanvas = document.getElementById('acta-sig-tech');
+
+      const payload = {
+        prefijo: val('acta-prefijo') || 'ACT',
+        folioNumero: val('acta-folio-num') || undefined,
+        cliente: {
+          customerId: val('acta-cli-id') || undefined,
+          nombreCompleto: val('acta-cli-nombre'),
+          dniRuc: val('acta-cli-dni'),
+          rotuladoQr: val('acta-cli-qr'),
+          direccion: val('acta-cli-address'),
+          distrito: val('acta-cli-distrito'),
+          referencia: val('acta-cli-ref'),
+          whatsappPrincipal: val('acta-cli-phone'),
+          celularAlternativo: val('acta-cli-phone2'),
+          latitud: val('acta-cli-lat'),
+          longitud: val('acta-cli-lng'),
+        },
+        plantaExterna: {
+          nodoCluster: val('acta-nodo'),
+          napCaja: val('acta-nap'),
+          puerto: val('acta-puerto'),
+          potenciaDbm: val('acta-dbm'),
+          atenuacionEmpalme: val('acta-atenuacion'),
+          dropMetros: val('acta-drop'),
+          precinto: val('acta-precinto'),
+        },
+        detallesServicio: {
+          fecha: val('acta-fecha') || now.toISOString().slice(0, 10),
+          horaInicio: val('acta-hora-ini') || now.toTimeString().slice(0, 5),
+          horaFin: val('acta-hora-fin') || now.toTimeString().slice(0, 5),
+          tipo: val('acta-serv-tipo') || 'Instalación',
+          estadoFinal: val('acta-estado') || 'Finalizada (Éxito)',
+          servicioContratadoId: selectedPlanId || undefined,
+          servicioContratadoNombre: selectedPlanName,
+          tecnicoId: String(techUser?.id || ''),
+          tecnicoNombre: techUser?.name || 'Técnico de Campo',
+          ssidWifi: val('acta-ssid'),
+          passwordWifi: val('acta-wifi-pass'),
+          speedDl: val('acta-speed-dl'),
+          speedUl: val('acta-speed-ul'),
+          numTvs: val('acta-tvs'),
+          splitters: val('acta-splitters'),
+          senalLow: val('acta-senal-low'),
+          vlanPppoe: val('acta-vlan'),
+        },
+        equipos: techActaEquipos.filter(eq => eq.modeloMarca || eq.serieMac),
+        materiales: techActaMateriales.filter(mt => mt.descripcion),
+        evidencias: techActaEvidencias,
+        observaciones: val('acta-obs'),
+      };
+
+      if (techActaSigClientDirty && sigCliCanvas) {
+        payload.firmaCliente = {
+          dataUrl: sigCliCanvas.toDataURL('image/png'),
+          firmanteNombre: val('acta-firma-cli-nombre') || payload.cliente.nombreCompleto,
+          firmanteDni: val('acta-firma-cli-dni') || payload.cliente.dniRuc,
+        };
+      }
+      if (techActaSigTechDirty && sigTecCanvas) {
+        payload.firmaTecnico = {
+          dataUrl: sigTecCanvas.toDataURL('image/png'),
+          firmanteNombre: techUser?.name || 'Técnico de Campo',
+          firmanteDni: techUser?.dni || '',
+        };
+      }
+
+      if (!payload.cliente.nombreCompleto) {
+        showTechToast('El nombre completo del cliente es obligatorio', 'error');
+        return;
+      }
+
+      if (btn) { btn.disabled = true; btn.textContent = techActaEditingId ? 'Guardando cambios...' : 'Creando acta...'; }
+      try {
+        const url = techActaEditingId ? `/api/actas/${encodeURIComponent(techActaEditingId)}` : '/api/actas';
+        const method = techActaEditingId ? 'PUT' : 'POST';
+        const res = await fetch(url, {
+          method,
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+        const data = await res.json();
+        if (!res.ok || !data.success) {
+          showTechToast(data.message || 'No se pudo guardar el acta', 'error');
+          if (btn) { btn.disabled = false; btn.textContent = techActaEditingId ? 'Guardar Cambios del Acta' : 'Guardar y Emitir Acta'; }
+          return;
+        }
+        showTechToast(data.message || 'Acta guardada correctamente');
+        techActaEditingId = null;
+        techActaEquipos = [];
+        techActaMateriales = [];
+        techActaEvidencias = [];
+        techActaSigClientDirty = false;
+        techActaSigTechDirty = false;
+        await refreshAllTechData(true);
+        await loadMyTechActas();
+        if (data.data?.publicToken) {
+          techInstSubtab = 'actas';
+          openActaInWebview(data.data.publicToken, data.data.folioCompleto, data.data.id);
+        } else {
+          setTechInstSubtab('actas');
+        }
+      } catch (_) {
+        showTechToast('Error al guardar el acta', 'error');
+        if (btn) { btn.disabled = false; btn.textContent = techActaEditingId ? 'Guardar Cambios del Acta' : 'Guardar y Emitir Acta'; }
+      }
+    }
+
+    async function renderAppInstallations(prefillActa = null) {
       const body = document.getElementById('techModalBody');
+      if (!body) return;
+
+      if (activeActaWebviewUrl) {
+        body.innerHTML = `
+          <div class="flex flex-col h-[calc(100dvh-11.5rem)] space-y-3">
+            <div class="flex items-center justify-between gap-2">
+              <button type="button" onclick="closeActaWebview()" class="tn-pill-secondary px-3.5 py-2 text-xs font-semibold flex items-center gap-1.5">
+                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"/></svg>
+                Mis Actas
+              </button>
+              <span class="text-xs font-bold text-slate-900 dark:text-white truncate">${activeActaWebviewTitle}</span>
+              <div class="flex items-center gap-1.5">
+                ${activeActaWebviewId ? `<button type="button" onclick="sendTechActaWhatsApp('${activeActaWebviewId}')" class="tn-pill-secondary px-3 py-2 text-xs font-semibold">WhatsApp</button>` : ''}
+                <a href="${activeActaWebviewUrl}" target="_blank" class="tn-pill-primary px-3 py-2 text-xs font-semibold">Abrir</a>
+              </div>
+            </div>
+            <div class="flex-1 rounded-3xl overflow-hidden border border-black/10 dark:border-white/15 bg-white">
+              <iframe src="${activeActaWebviewUrl}" title="${activeActaWebviewTitle}" class="w-full h-full border-0"></iframe>
+            </div>
+          </div>
+        `;
+        return;
+      }
+
+      let folioInfo = { prefijo: 'ACT', folioNumero: '0001' };
+      if (techInstSubtab === 'actas') {
+        body.innerHTML = `<div class="p-6 text-center text-xs text-slate-400">Cargando tus actas de instalación...</div>`;
+        await loadMyTechActas();
+      } else if (techInstSubtab === 'crear') {
+        body.innerHTML = `<div class="p-6 text-center text-xs text-slate-400">Cargando formulario completo de acta...</div>`;
+        folioInfo = await loadTechActaAuxData();
+        if (!prefillActa && !techActaEditingId) {
+          techActaEquipos = [];
+          techActaMateriales = [];
+          techActaEvidencias = [];
+        }
+        techActaSigClientDirty = false;
+        techActaSigTechDirty = false;
+      }
+
+      const canComplete = hasAppPermission('installations:complete');
+      const now = new Date();
+      const todayStr = now.toISOString().slice(0, 10);
+      const timeNow = now.toTimeString().slice(0, 5);
+      const a = prefillActa || {};
+
       body.innerHTML = `
-        <div class="space-y-3">
-          ${cachedInstallations.map(inst => {
-            const isDone = inst.status === 'completada';
-            return `
-              <div class="p-4 rounded-3xl bg-slate-50 dark:bg-white/5 border border-slate-200/80 dark:border-white/10 space-y-2.5">
-                <div class="flex items-center justify-between">
-                  <span class="px-2.5 py-0.5 rounded-full text-[10px] font-extrabold uppercase ${inst.type === 'averia' ? 'bg-rose-500/15 text-rose-500' : 'bg-blue-500/15 text-blue-500'}">
-                    ${inst.type} • ${inst.code}
-                  </span>
-                  <span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold ${isDone ? 'bg-emerald-500/15 text-emerald-500' : 'bg-amber-500/15 text-amber-500'}">
-                    ${inst.status.replace('_', ' ').toUpperCase()}
-                  </span>
+        <div class="tn-seg-bar">
+          <button type="button" onclick="setTechInstSubtab('actas')" class="tn-seg-btn ${techInstSubtab === 'actas' ? 'is-active' : ''}">Mis Actas</button>
+          <button type="button" onclick="setTechInstSubtab('crear')" class="tn-seg-btn ${techInstSubtab === 'crear' ? 'is-active' : ''}">${techActaEditingId ? 'Editar Acta' : 'Crear Acta'}</button>
+          <button type="button" onclick="setTechInstSubtab('ordenes')" class="tn-seg-btn ${techInstSubtab === 'ordenes' ? 'is-active' : ''}">Órdenes (${cachedInstallations.length})</button>
+        </div>
+
+        ${techInstSubtab === 'actas' ? `
+          <div class="space-y-3">
+            ${cachedMyActas.length === 0 ? `
+              <div class="tn-soft-card p-6 text-center space-y-3">
+                <p class="text-sm font-bold text-slate-900 dark:text-white">Aún no tienes actas registradas</p>
+                <p class="text-xs text-slate-500 dark:text-zinc-400">Crea tu primera acta de instalación para visualizarla aquí.</p>
+                <button type="button" onclick="setTechInstSubtab('crear')" class="tn-pill-primary px-5 py-2.5 text-xs font-semibold">+ Crear Acta</button>
+              </div>
+            ` : cachedMyActas.map(item => `
+              <div class="tn-soft-card p-4 space-y-2.5">
+                <div class="flex items-center justify-between gap-2">
+                  <span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-blue-100 dark:bg-blue-500/20 text-blue-700 dark:text-blue-300 font-mono">#${item.folioCompleto || item.id}</span>
+                  <span class="px-2.5 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-100 dark:bg-emerald-500/20 text-emerald-700 dark:text-emerald-300">${item.detallesServicio?.estadoFinal || 'Finalizada'}</span>
                 </div>
                 <div>
-                  <div class="text-sm font-extrabold text-slate-900 dark:text-white">${inst.customerName} <span class="text-xs font-mono text-blue-500">(${inst.customerCiz})</span></div>
-                  <div class="text-xs text-slate-500 dark:text-slate-400">${inst.address}</div>
-                  <div class="text-[11px] font-mono text-slate-400 mt-1">Plan: ${inst.planName} • ${inst.napCode || 'NAP-01'} (${inst.napPort || 'P1'})</div>
-                  ${inst.notes ? `<div class="text-[11px] text-amber-500 mt-1"><i class="ri-pushpin-line" aria-hidden="true"></i> ${inst.notes}</div>` : ''}
+                  <div class="text-sm font-bold text-slate-900 dark:text-white">${item.cliente?.nombreCompleto || 'Cliente'}</div>
+                  <div class="text-xs text-slate-500 dark:text-zinc-400 truncate">${item.cliente?.direccion || 'Sin dirección'} • ${item.detallesServicio?.fecha || ''}</div>
                 </div>
-                <div class="flex flex-wrap items-center gap-2 pt-2 border-t border-slate-200/60 dark:border-white/10">
-                  <a href="tel:${inst.customerPhone}" class="px-3 py-1.5 rounded-xl bg-slate-200/70 dark:bg-white/10 text-xs font-bold"><i class="ri-phone-line" aria-hidden="true"></i> Llamar</a>
-                  <button type="button" onclick="openTechCoordsInMapbox(${Number(inst.lat || currentGps.lat)}, ${Number(inst.lng || currentGps.lng)}, '${String(inst.customerName || 'Cliente').replace(/'/g, "\\'")}')" class="px-3 py-1.5 rounded-xl bg-slate-200/70 dark:bg-white/10 text-xs font-bold"><i class="ri-map-pin-line" aria-hidden="true"></i> Mapa GPS</button>
-                  ${!isDone ? `
-                    <button onclick="completeInstallationOrder('${inst.id}')" class="ml-auto px-3.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-extrabold">
-                      ✓ Finalizar Orden
-                    </button>
-                  ` : `<span class="ml-auto text-[11px] font-mono text-emerald-500 font-bold">Potencia: ${inst.opticalPowerDbm || '-19.2'} dBm</span>`}
+                <div class="flex flex-wrap items-center gap-2 pt-2 border-t border-black/5 dark:border-white/10">
+                  <button type="button" onclick="openActaInWebview('${item.publicToken}', '${String(item.folioCompleto || '').replace(/'/g, "\\'")}', '${item.id}')" class="tn-pill-primary px-3.5 py-1.5 text-xs font-semibold">Ver Webview</button>
+                  <button type="button" onclick="sendTechActaWhatsApp('${item.id}')" class="tn-pill-secondary px-3 py-1.5 text-xs font-semibold">WhatsApp</button>
+                  <button type="button" onclick="editTechActa('${item.id}')" class="tn-pill-secondary px-3 py-1.5 text-xs font-semibold ml-auto">Editar</button>
                 </div>
               </div>
-            `;
-          }).join('')}
-        </div>
+            `).join('')}
+          </div>
+        ` : techInstSubtab === 'crear' ? `
+          <form onsubmit="submitTechNewActa(event)" class="space-y-4">
+            <!-- 1. Folio & Cliente -->
+            <div class="tn-soft-card p-4 space-y-3">
+              <div class="flex items-center justify-between">
+                <span class="text-xs font-bold text-slate-900 dark:text-white">1. Folio y Datos del Cliente</span>
+                <span class="text-[11px] font-mono text-slate-500">${a.folioCompleto || `${folioInfo.prefijo}-${folioInfo.folioNumero}`}</span>
+              </div>
+              <input type="hidden" id="acta-cli-id" value="${a.cliente?.customerId || ''}">
+              <div class="grid grid-cols-2 gap-2.5">
+                <div>
+                  <label class="block text-[11px] font-semibold text-slate-500 dark:text-zinc-400 mb-1">Prefijo</label>
+                  <input type="text" id="acta-prefijo" value="${a.prefijo || folioInfo.prefijo || 'ACT'}" class="tn-input font-mono uppercase">
+                </div>
+                <div>
+                  <label class="block text-[11px] font-semibold text-slate-500 dark:text-zinc-400 mb-1">N° Folio</label>
+                  <input type="text" id="acta-folio-num" value="${a.folioNumero || folioInfo.folioNumero || ''}" class="tn-input font-mono">
+                </div>
+              </div>
+
+              <div>
+                <label class="block text-[11px] font-semibold text-slate-500 dark:text-zinc-400 mb-1">Buscar cliente registrado (opcional)</label>
+                <div class="tn-picker-wrap">
+                  <svg class="w-4 h-4 text-slate-400 flex-shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
+                  <input type="text" placeholder="Buscar por nombre, DNI o celular..." oninput="filterTechActaCustomers(this.value)" class="tn-picker-input">
+                </div>
+                <div id="acta-cli-results" class="tn-picker-menu hidden"></div>
+              </div>
+
+              <div>
+                <label class="block text-[11px] font-semibold text-slate-500 dark:text-zinc-400 mb-1">Nombre completo / Razón Social *</label>
+                <input type="text" id="acta-cli-nombre" required value="${String(a.cliente?.nombreCompleto || '').replace(/"/g, '&quot;')}" placeholder="Nombre completo del cliente" class="tn-input">
+              </div>
+              <div class="grid grid-cols-2 gap-2.5">
+                <div>
+                  <label class="block text-[11px] font-semibold text-slate-500 dark:text-zinc-400 mb-1">DNI / RUC</label>
+                  <input type="text" id="acta-cli-dni" value="${a.cliente?.dniRuc || ''}" placeholder="45892103" class="tn-input font-mono">
+                </div>
+                <div>
+                  <label class="block text-[11px] font-semibold text-slate-500 dark:text-zinc-400 mb-1">Rotulado / QR</label>
+                  <input type="text" id="acta-cli-qr" value="${a.cliente?.rotuladoQr || ''}" placeholder="Código QR" class="tn-input font-mono">
+                </div>
+              </div>
+              <div class="grid grid-cols-2 gap-2.5">
+                <div>
+                  <label class="block text-[11px] font-semibold text-slate-500 dark:text-zinc-400 mb-1">WhatsApp Principal</label>
+                  <input type="tel" id="acta-cli-phone" value="${a.cliente?.whatsappPrincipal || ''}" placeholder="987654321" class="tn-input font-mono">
+                </div>
+                <div>
+                  <label class="block text-[11px] font-semibold text-slate-500 dark:text-zinc-400 mb-1">Celular Alternativo</label>
+                  <input type="tel" id="acta-cli-phone2" value="${a.cliente?.celularAlternativo || ''}" placeholder="Opcional" class="tn-input font-mono">
+                </div>
+              </div>
+              <div>
+                <label class="block text-[11px] font-semibold text-slate-500 dark:text-zinc-400 mb-1">Dirección</label>
+                <input type="text" id="acta-cli-address" value="${String(a.cliente?.direccion || '').replace(/"/g, '&quot;')}" placeholder="Dirección exacta" class="tn-input">
+              </div>
+              <div class="grid grid-cols-2 gap-2.5">
+                <div>
+                  <label class="block text-[11px] font-semibold text-slate-500 dark:text-zinc-400 mb-1">Distrito</label>
+                  <input type="text" id="acta-cli-distrito" value="${a.cliente?.distrito || ''}" placeholder="Distrito" class="tn-input">
+                </div>
+                <div>
+                  <label class="block text-[11px] font-semibold text-slate-500 dark:text-zinc-400 mb-1">Referencia</label>
+                  <input type="text" id="acta-cli-ref" value="${a.cliente?.referencia || ''}" placeholder="Frente a..." class="tn-input">
+                </div>
+              </div>
+              <div class="grid grid-cols-3 gap-2 items-end">
+                <div>
+                  <label class="block text-[11px] font-semibold text-slate-500 dark:text-zinc-400 mb-1">Latitud</label>
+                  <input type="text" id="acta-cli-lat" value="${a.cliente?.latitud || currentGps.lat.toFixed(6)}" class="tn-input font-mono text-[11px]">
+                </div>
+                <div>
+                  <label class="block text-[11px] font-semibold text-slate-500 dark:text-zinc-400 mb-1">Longitud</label>
+                  <input type="text" id="acta-cli-lng" value="${a.cliente?.longitud || currentGps.lng.toFixed(6)}" class="tn-input font-mono text-[11px]">
+                </div>
+                <button type="button" onclick="fillTechActaCurrentGps()" class="tn-pill-secondary py-2.5 px-2 text-[11px] font-semibold">GPS Actual</button>
+              </div>
+            </div>
+
+            <!-- 2. Detalles del Servicio y Pruebas -->
+            <div class="tn-soft-card p-4 space-y-3">
+              <span class="text-xs font-bold text-slate-900 dark:text-white block">2. Detalles del Servicio y Pruebas</span>
+              <div class="grid grid-cols-2 gap-2.5">
+                <div>
+                  <label class="block text-[11px] font-semibold text-slate-500 dark:text-zinc-400 mb-1">Tipo de Servicio</label>
+                  <select id="acta-serv-tipo" class="tn-input">
+                    ${['Instalación', 'Migración', 'Mantenimiento / Avería', 'Traslado', 'Reconexión', 'Retiro'].map(t => `<option value="${t}" ${(a.detallesServicio?.tipo || 'Instalación') === t ? 'selected' : ''}>${t}</option>`).join('')}
+                  </select>
+                </div>
+                <div>
+                  <label class="block text-[11px] font-semibold text-slate-500 dark:text-zinc-400 mb-1">Estado Final</label>
+                  <select id="acta-estado" class="tn-input">
+                    ${['Finalizada (Éxito)', 'En Proceso', 'Pendiente', 'Observada'].map(st => `<option value="${st}" ${(a.detallesServicio?.estadoFinal || 'Finalizada (Éxito)') === st ? 'selected' : ''}>${st}</option>`).join('')}
+                  </select>
+                </div>
+              </div>
+              <div class="grid grid-cols-3 gap-2">
+                <div>
+                  <label class="block text-[11px] font-semibold text-slate-500 dark:text-zinc-400 mb-1">Fecha</label>
+                  <input type="date" id="acta-fecha" value="${a.detallesServicio?.fecha || todayStr}" class="tn-input text-[11px]">
+                </div>
+                <div>
+                  <label class="block text-[11px] font-semibold text-slate-500 dark:text-zinc-400 mb-1">Inicio</label>
+                  <input type="time" id="acta-hora-ini" value="${a.detallesServicio?.horaInicio || timeNow}" class="tn-input text-[11px]">
+                </div>
+                <div>
+                  <label class="block text-[11px] font-semibold text-slate-500 dark:text-zinc-400 mb-1">Fin</label>
+                  <input type="time" id="acta-hora-fin" value="${a.detallesServicio?.horaFin || timeNow}" class="tn-input text-[11px]">
+                </div>
+              </div>
+              <div class="grid grid-cols-2 gap-2.5">
+                <div>
+                  <label class="block text-[11px] font-semibold text-slate-500 dark:text-zinc-400 mb-1">Plan del sistema</label>
+                  <select id="acta-serv-plan-sel" onchange="const n=this.selectedOptions[0]?.getAttribute('data-name')||''; if(n) document.getElementById('acta-serv-plan').value=n;" class="tn-input">
+                    <option value="">Seleccionar plan...</option>
+                    ${cachedTechPlans.map(p => `<option value="${p.id}" data-name="${String(p.name || '').replace(/"/g, '&quot;')}" ${String(a.detallesServicio?.servicioContratadoId || '') === String(p.id) ? 'selected' : ''}>${p.name}</option>`).join('')}
+                  </select>
+                </div>
+                <div>
+                  <label class="block text-[11px] font-semibold text-slate-500 dark:text-zinc-400 mb-1">Nombre Plan</label>
+                  <input type="text" id="acta-serv-plan" value="${String(a.detallesServicio?.servicioContratadoNombre || '').replace(/"/g, '&quot;')}" placeholder="Fibra 200 Mbps" class="tn-input">
+                </div>
+              </div>
+              <div class="grid grid-cols-2 gap-2.5">
+                <div>
+                  <label class="block text-[11px] font-semibold text-slate-500 dark:text-zinc-400 mb-1">SSID WiFi</label>
+                  <input type="text" id="acta-ssid" value="${a.detallesServicio?.ssidWifi || ''}" placeholder="Red WiFi" class="tn-input">
+                </div>
+                <div>
+                  <label class="block text-[11px] font-semibold text-slate-500 dark:text-zinc-400 mb-1">Clave WiFi</label>
+                  <input type="text" id="acta-wifi-pass" value="${a.detallesServicio?.passwordWifi || ''}" placeholder="Contraseña" class="tn-input font-mono">
+                </div>
+              </div>
+              <div class="grid grid-cols-2 gap-2.5">
+                <div>
+                  <label class="block text-[11px] font-semibold text-slate-500 dark:text-zinc-400 mb-1">Descarga (Mbps)</label>
+                  <input type="text" id="acta-speed-dl" value="${a.detallesServicio?.speedDl || ''}" placeholder="200 Mbps" class="tn-input font-mono">
+                </div>
+                <div>
+                  <label class="block text-[11px] font-semibold text-slate-500 dark:text-zinc-400 mb-1">Subida (Mbps)</label>
+                  <input type="text" id="acta-speed-ul" value="${a.detallesServicio?.speedUl || ''}" placeholder="200 Mbps" class="tn-input font-mono">
+                </div>
+              </div>
+              <div class="grid grid-cols-2 gap-2.5">
+                <div>
+                  <label class="block text-[11px] font-semibold text-slate-500 dark:text-zinc-400 mb-1">N° TVs / Splitters</label>
+                  <div class="grid grid-cols-2 gap-1.5">
+                    <input type="text" id="acta-tvs" value="${a.detallesServicio?.numTvs || ''}" placeholder="TVs" class="tn-input font-mono">
+                    <input type="text" id="acta-splitters" value="${a.detallesServicio?.splitters || ''}" placeholder="Split." class="tn-input font-mono">
+                  </div>
+                </div>
+                <div>
+                  <label class="block text-[11px] font-semibold text-slate-500 dark:text-zinc-400 mb-1">VLAN / PPPoE</label>
+                  <input type="text" id="acta-vlan" value="${a.detallesServicio?.vlanPppoe || ''}" placeholder="VLAN / User" class="tn-input font-mono">
+                </div>
+              </div>
+              <div>
+                <label class="block text-[11px] font-semibold text-slate-500 dark:text-zinc-400 mb-1">Señal CATV / Low</label>
+                <input type="text" id="acta-senal-low" value="${a.detallesServicio?.senalLow || ''}" placeholder="Opcional" class="tn-input font-mono">
+              </div>
+            </div>
+
+            <!-- 3. Planta Externa FTTH -->
+            <div class="tn-soft-card p-4 space-y-3">
+              <span class="text-xs font-bold text-slate-900 dark:text-white block">3. Planta Externa (FTTH)</span>
+              <div class="grid grid-cols-2 gap-2.5">
+                <div>
+                  <label class="block text-[11px] font-semibold text-slate-500 dark:text-zinc-400 mb-1">Nodo / Cluster</label>
+                  <input type="text" id="acta-nodo" value="${a.plantaExterna?.nodoCluster || ''}" placeholder="NODO-01" class="tn-input font-mono">
+                </div>
+                <div>
+                  <label class="block text-[11px] font-semibold text-slate-500 dark:text-zinc-400 mb-1">Caja NAP</label>
+                  <input type="text" id="acta-nap" value="${a.plantaExterna?.napCaja || ''}" placeholder="NAP-01-A" class="tn-input font-mono">
+                </div>
+              </div>
+              <div class="grid grid-cols-2 gap-2.5">
+                <div>
+                  <label class="block text-[11px] font-semibold text-slate-500 dark:text-zinc-400 mb-1">Puerto NAP</label>
+                  <input type="text" id="acta-puerto" value="${a.plantaExterna?.puerto || ''}" placeholder="Puerto 4" class="tn-input font-mono">
+                </div>
+                <div>
+                  <label class="block text-[11px] font-semibold text-slate-500 dark:text-zinc-400 mb-1">Potencia (dBm)</label>
+                  <input type="text" id="acta-dbm" value="${a.plantaExterna?.potenciaDbm || ''}" placeholder="-19.4 dBm" class="tn-input font-mono">
+                </div>
+              </div>
+              <div class="grid grid-cols-3 gap-2">
+                <div>
+                  <label class="block text-[11px] font-semibold text-slate-500 dark:text-zinc-400 mb-1">Atenuación</label>
+                  <input type="text" id="acta-atenuacion" value="${a.plantaExterna?.atenuacionEmpalme || ''}" placeholder="0.2 dB" class="tn-input font-mono">
+                </div>
+                <div>
+                  <label class="block text-[11px] font-semibold text-slate-500 dark:text-zinc-400 mb-1">Drop (m)</label>
+                  <input type="text" id="acta-drop" value="${a.plantaExterna?.dropMetros || ''}" placeholder="80 m" class="tn-input font-mono">
+                </div>
+                <div>
+                  <label class="block text-[11px] font-semibold text-slate-500 dark:text-zinc-400 mb-1">Precinto</label>
+                  <input type="text" id="acta-precinto" value="${a.plantaExterna?.precinto || ''}" placeholder="N°" class="tn-input font-mono">
+                </div>
+              </div>
+            </div>
+
+            <!-- 4. Equipos y Materiales desde Mi Mochila -->
+            <div class="tn-soft-card p-4 space-y-3">
+              <div class="flex items-center justify-between gap-2">
+                <span class="text-xs font-bold text-slate-900 dark:text-white">4. Equipos Instalados / Retirados</span>
+                <button type="button" onclick="addTechActaEquipoManual()" class="tn-pill-secondary px-3 py-1 text-[11px] font-semibold">+ Manual</button>
+              </div>
+              ${(cachedActaMochila.equipos || []).length > 0 ? `
+                <div class="flex flex-wrap gap-1.5">
+                  ${cachedActaMochila.equipos.map(eq => `<button type="button" onclick="addTechActaEquipoFromMochila('${eq.assignmentId}')" class="px-2.5 py-1 rounded-full bg-blue-100 dark:bg-blue-500/20 text-blue-700 dark:text-blue-300 text-[10px] font-semibold">+ ${eq.productName}</button>`).join('')}
+                </div>
+              ` : ''}
+              <div id="acta-equipos-list" class="space-y-2"></div>
+
+              <div class="flex items-center justify-between gap-2 pt-2 border-t border-black/5 dark:border-white/10">
+                <span class="text-xs font-bold text-slate-900 dark:text-white">Materiales Consumidos</span>
+                <button type="button" onclick="addTechActaMaterialManual()" class="tn-pill-secondary px-3 py-1 text-[11px] font-semibold">+ Manual</button>
+              </div>
+              ${(cachedActaMochila.materiales || []).length > 0 ? `
+                <div class="flex flex-wrap gap-1.5">
+                  ${cachedActaMochila.materiales.map(mt => `<button type="button" onclick="addTechActaMaterialFromMochila('${mt.assignmentId}')" class="px-2.5 py-1 rounded-full bg-indigo-100 dark:bg-indigo-500/20 text-indigo-700 dark:text-indigo-300 text-[10px] font-semibold">+ ${mt.productName}</button>`).join('')}
+                </div>
+              ` : ''}
+              <div id="acta-materiales-list" class="space-y-2"></div>
+            </div>
+
+            <!-- 5. Evidencias y Observaciones -->
+            <div class="tn-soft-card p-4 space-y-3">
+              <span class="text-xs font-bold text-slate-900 dark:text-white block">5. Evidencias Fotográficas y Observaciones</span>
+              <div class="grid grid-cols-2 gap-2">
+                <select id="acta-ev-cat" class="tn-input">
+                  <option value="router_equipos">Router / Equipos</option>
+                  <option value="potencia_optica">Potencia Óptica</option>
+                  <option value="instalacion_fachada">Fachada / Tendido</option>
+                  <option value="dni_documento">DNI / Documento</option>
+                  <option value="general">General</option>
+                </select>
+                <label class="tn-pill-secondary py-2.5 px-3 text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer">
+                  <span>+ Tomar Fotos</span>
+                  <input type="file" accept="image/*" capture="environment" multiple onchange="handleTechActaEvidenciaFiles(this)" class="hidden">
+                </label>
+              </div>
+              <div id="acta-evidencias-preview" class="flex flex-wrap gap-2"></div>
+              <div>
+                <label class="block text-[11px] font-semibold text-slate-500 dark:text-zinc-400 mb-1">Observaciones</label>
+                <textarea id="acta-obs" rows="2" placeholder="Observaciones técnicas o conformidad..." class="tn-input">${a.observaciones || ''}</textarea>
+              </div>
+            </div>
+
+            <!-- 6. Firmas Digitales -->
+            <div class="tn-soft-card p-4 space-y-3">
+              <span class="text-xs font-bold text-slate-900 dark:text-white block">6. Firmas Digitales</span>
+              <div class="tn-inner-box space-y-2">
+                <div class="flex items-center justify-between">
+                  <span class="text-[11px] font-bold text-slate-700 dark:text-zinc-200">Firma del Cliente</span>
+                  <button type="button" onclick="clearTechSignaturePad('acta-sig-client','client')" class="text-[11px] font-semibold text-rose-500">Limpiar</button>
+                </div>
+                <canvas id="acta-sig-client" width="320" height="110" class="w-full h-28 rounded-xl bg-white border border-slate-200 touch-none"></canvas>
+                <div class="grid grid-cols-2 gap-2">
+                  <input type="text" id="acta-firma-cli-nombre" value="${a.firmaCliente?.firmanteNombre || a.cliente?.nombreCompleto || ''}" placeholder="Nombre firmante" class="tn-input text-[11px]">
+                  <input type="text" id="acta-firma-cli-dni" value="${a.firmaCliente?.firmanteDni || a.cliente?.dniRuc || ''}" placeholder="DNI firmante" class="tn-input font-mono text-[11px]">
+                </div>
+              </div>
+
+              <div class="tn-inner-box space-y-2">
+                <div class="flex items-center justify-between">
+                  <span class="text-[11px] font-bold text-slate-700 dark:text-zinc-200">Firma del Técnico (${techUser?.name || ''})</span>
+                  <button type="button" onclick="clearTechSignaturePad('acta-sig-tech','tech')" class="text-[11px] font-semibold text-rose-500">Limpiar</button>
+                </div>
+                <canvas id="acta-sig-tech" width="320" height="110" class="w-full h-28 rounded-xl bg-white border border-slate-200 touch-none"></canvas>
+              </div>
+            </div>
+
+            <button type="submit" id="tech-acta-submit-btn" class="tn-pill-primary w-full py-3.5 text-xs font-bold">
+              ${techActaEditingId ? 'Guardar Cambios del Acta' : 'Guardar y Emitir Acta'}
+            </button>
+          </form>
+        ` : `
+          <div class="space-y-3">
+            ${cachedInstallations.length === 0 ? `<div class="tn-soft-card p-5 text-center text-xs text-slate-400">Sin órdenes asignadas por ahora.</div>` : cachedInstallations.map(inst => {
+              const isDone = inst.status === 'completada';
+              return `
+                <div class="tn-soft-card p-4 space-y-2.5">
+                  <div class="flex items-center justify-between">
+                    <span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase ${inst.type === 'averia' ? 'bg-rose-100 dark:bg-rose-500/20 text-rose-700 dark:text-rose-300' : 'bg-blue-100 dark:bg-blue-500/20 text-blue-700 dark:text-blue-300'}">
+                      ${inst.type} • ${inst.code}
+                    </span>
+                    <span class="px-2.5 py-0.5 rounded-full text-[10px] font-semibold ${isDone ? 'bg-emerald-100 dark:bg-emerald-500/20 text-emerald-700 dark:text-emerald-300' : 'bg-amber-100 dark:bg-amber-500/20 text-amber-700 dark:text-amber-300'}">
+                      ${inst.status.replace('_', ' ').toUpperCase()}
+                    </span>
+                  </div>
+                  <div>
+                    <div class="text-sm font-bold text-slate-900 dark:text-white">${inst.customerName} <span class="text-xs font-mono text-slate-500">(${inst.customerCiz})</span></div>
+                    <div class="text-xs text-slate-500 dark:text-zinc-400">${inst.address}</div>
+                  </div>
+                  <div class="flex flex-wrap items-center gap-2 pt-2 border-t border-black/5 dark:border-white/10">
+                    <a href="tel:${inst.customerPhone}" class="tn-pill-secondary px-3 py-1.5 text-xs font-semibold">Llamar</a>
+                    <button type="button" onclick="openTechCoordsInMapbox(${Number(inst.lat || currentGps.lat)}, ${Number(inst.lng || currentGps.lng)}, '${String(inst.customerName || 'Cliente').replace(/'/g, "\\'")}')" class="tn-pill-secondary px-3 py-1.5 text-xs font-semibold">Mapa GPS</button>
+                    ${!isDone ? (canComplete ? `
+                      <button onclick="completeInstallationOrder('${inst.id}')" class="ml-auto tn-pill-primary px-3.5 py-1.5 text-xs font-semibold">
+                        Finalizar
+                      </button>
+                    ` : '') : `<span class="ml-auto text-[11px] font-mono text-emerald-600 dark:text-emerald-400 font-bold">${inst.opticalPowerDbm || '-19.2'} dBm</span>`}
+                  </div>
+                </div>
+              `;
+            }).join('')}
+          </div>
+        `}
       `;
+
+      if (techInstSubtab === 'crear') {
+        renderTechActaDynamicLists();
+        initTechSignaturePad('acta-sig-client', (v) => { techActaSigClientDirty = v; });
+        initTechSignaturePad('acta-sig-tech', (v) => { techActaSigTechDirty = v; });
+      }
     }
 
     async function completeInstallationOrder(orderId) {
@@ -1889,42 +3778,15 @@
       if (!detail) return;
       const dot = document.getElementById('tech-gps-dot');
       const pill = document.getElementById('tech-attendance-pill');
-      const alertBox = document.getElementById('tech-device-alert');
-      const alertTitle = document.getElementById('tech-device-alert-title');
-      const alertDesc = document.getElementById('tech-device-alert-desc');
-      const alertId = document.getElementById('tech-device-alert-id');
-
-      const blocked = detail.deviceStatus === 'pending' || detail.deviceStatus === 'revoked';
-      if (alertBox) {
-        alertBox.classList.toggle('hidden', !blocked);
-        if (blocked) {
-          if (alertTitle) {
-            alertTitle.textContent = detail.deviceStatus === 'revoked'
-              ? 'Dispositivo revocado por administración'
-              : 'Segundo dispositivo pendiente de aprobación';
-          }
-          if (alertDesc) {
-            alertDesc.textContent = detail.deviceStatus === 'revoked'
-              ? 'Este celular fue desautorizado. Comunícate con Operaciones para rehabilitarlo.'
-              : 'Ya tienes otro celular autorizado. Pide a Operaciones que apruebe este dispositivo para activar el rastreo.';
-          }
-          if (alertId) alertId.textContent = `ID: ${detail.deviceId || ''}`;
-        }
-      }
 
       if (dot) {
-        dot.className = 'absolute -bottom-0.5 -right-0.5 w-3 h-3 rounded-full ring-2 ring-white dark:ring-[#111827] ' + (
-          blocked ? 'bg-amber-500' : (detail.trackingActive ? 'bg-emerald-500 animate-pulse' : 'bg-slate-400')
+        dot.className = 'absolute bottom-0 right-0 w-3 h-3 rounded-full tn-gps-ring ' + (
+          detail.trackingActive ? 'bg-emerald-500 animate-pulse' : 'bg-emerald-500'
         );
       }
-      if (pill) {
-        if (blocked) {
-          pill.textContent = detail.deviceStatus === 'revoked' ? 'Equipo Revocado' : 'Pendiente Aprob.';
-          pill.className = 'px-2 py-0.5 rounded-md text-[10px] font-semibold bg-amber-500/20 text-amber-600 dark:text-amber-300';
-        } else if (detail.trackingActive) {
-          pill.textContent = detail.trackingMode === 'apk_bg' ? 'GPS Vivo (APK)' : 'GPS Vivo (PWA)';
-          pill.className = 'px-2 py-0.5 rounded-md text-[10px] font-semibold bg-emerald-500/15 text-emerald-600 dark:text-emerald-400';
-        }
+      if (pill && detail.trackingActive) {
+        pill.textContent = detail.trackingMode === 'apk_bg' ? 'GPS Vivo (APK)' : 'GPS Vivo (PWA)';
+        pill.className = 'px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-100 dark:bg-emerald-500/20 text-emerald-700 dark:text-emerald-300';
       }
     }
 
@@ -1936,10 +3798,20 @@
         updateTechLiveGpsBadge(window.TurboNative.getStatus());
       }
     });
+
+    // Sincronizar cambios de apps y permisos automáticamente al volver a la pestaña
+    function syncTechAccessOnReturn() {
+      if (document.hidden || !techUser) return;
+      if (Date.now() - lastTechAccessSyncAt < 2500) return;
+      loadTechAccessConfig().then(() => {
+        renderHomeAttendanceWidget();
+      }).catch(() => {});
+    }
+    document.addEventListener('visibilitychange', syncTechAccessOnReturn);
+    window.addEventListener('focus', syncTechAccessOnReturn);
   </script>
-  <!-- Fase 3: Modo Offline IndexedDB + Speedtest + Botón SOS NOC -->
+  <!-- Fase 3: Modo Offline IndexedDB -->
   <div id="tn-offline-sync-badge" style="display:none; position:fixed; top:10px; left:50%; transform:translateX(-50%); z-index:9999; background:#f59e0b; color:#111827; font-size:11px; font-weight:700; padding:4px 12px; border-radius:999px; box-shadow:0 4px 12px rgba(0,0,0,0.35);"></div>
-  <button id="tn-tech-panic-btn" type="button" title="Botón de Pánico / Incidente al NOC" onclick="(async()=>{ if(!confirm('¿Enviar alerta de emergencia SOS al NOC con tu ubicación GPS actual?')) return; try { const r = await window.TurboFieldOffline.triggerPanicAlert('panic', 'Alerta SOS desde App Técnico'); alert(r.offlineQueued ? 'Sin señal: alerta SOS guardada y se enviará al recuperar conexión.' : '🚨 Alerta SOS enviada al NOC con tu ubicación.'); } catch(e) { alert(e.message || 'Error enviando alerta'); } })()" style="position:fixed; right:14px; bottom:calc(74px + env(safe-area-inset-bottom, 0px)); z-index:90; background:#dc2626; color:#fff; border:2px solid rgba(255,255,255,0.25); border-radius:999px; padding:9px 13px; font-size:12px; font-weight:700; box-shadow:0 8px 20px rgba(220,38,38,0.45); cursor:pointer;">SOS NOC</button>
   <script src="/js/tech-offline-sync.js"></script>
 </body>
 </html>

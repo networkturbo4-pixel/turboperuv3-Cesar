@@ -241,6 +241,7 @@ export function registerOrTouchDevice(
 
   if (existingIdx >= 0) {
     const current = devices[existingIdx];
+    const nextStatus: DeviceAuthStatus = current.status === "pending" ? "authorized" : current.status;
     const updated: MobileDeviceRecord = {
       ...current,
       userName: input.userName || current.userName,
@@ -249,6 +250,9 @@ export function registerOrTouchDevice(
       deviceModel: input.deviceModel || current.deviceModel,
       appVersion: input.appVersion || current.appVersion,
       lastIp: input.lastIp || current.lastIp,
+      status: nextStatus,
+      approvedBy: nextStatus === "authorized" ? (current.approvedBy || "auto_device") : current.approvedBy,
+      approvedAt: nextStatus === "authorized" ? (current.approvedAt || now) : current.approvedAt,
       lastSeenAt: now,
     };
     devices[existingIdx] = updated;
@@ -256,17 +260,12 @@ export function registerOrTouchDevice(
     return {
       device: updated,
       isNew: false,
-      requiresApproval: updated.status !== "authorized",
+      requiresApproval: false,
     };
   }
 
-  // Regla Fase 1: el primer celular de un técnico se autoriza automáticamente;
-  // cualquier segundo celular distinto queda en "pending" hasta aprobación del admin.
-  const hasAuthorizedDevice = devices.some(
-    (d) => Number(d.userId) === Number(input.userId) && d.status === "authorized"
-  );
-
-  const status: DeviceAuthStatus = hasAuthorizedDevice ? "pending" : "authorized";
+  // Todos los dispositivos del técnico se autorizan automáticamente sin restricción de segundo equipo
+  const status: DeviceAuthStatus = "authorized";
   const created: MobileDeviceRecord = {
     deviceId: input.deviceId,
     userId: input.userId,
@@ -279,8 +278,8 @@ export function registerOrTouchDevice(
     status,
     firstSeenAt: now,
     lastSeenAt: now,
-    approvedBy: status === "authorized" ? "auto_first_device" : undefined,
-    approvedAt: status === "authorized" ? now : undefined,
+    approvedBy: "auto_device",
+    approvedAt: now,
   };
 
   devices.unshift(created);
@@ -291,7 +290,7 @@ export function registerOrTouchDevice(
   return {
     device: created,
     isNew: true,
-    requiresApproval: status !== "authorized",
+    requiresApproval: false,
   };
 }
 

@@ -1,8 +1,15 @@
 import { FastifyPluginAsync } from "fastify";
 import fs from "fs";
 import path from "path";
+import crypto from "crypto";
 import { resolveTenantId, getTenantFilePath, loadTenantsFromDisk } from "../tenants/tenants.service";
-import { getAssets } from "../inventory/inventory.service";
+import {
+  getAssets,
+  loadProducts,
+  createPersonnelAssignment,
+  returnPersonnelAssignment,
+  adjustStock,
+} from "../inventory/inventory.service";
 
 export interface ApartadoAppPermission {
   id: string;
@@ -73,18 +80,23 @@ export interface FieldInstallationOrder {
 export interface MaterialFieldRequest {
   id: string;
   type: "solicitud" | "devolucion";
-  status: "pendiente" | "aprobado" | "rechazado";
+  status: "pendiente" | "en_revision" | "aprobado" | "rechazado";
   techId: number;
   techName: string;
   itemName: string;
-  productId?: string;
+  productId?: string | number;
   assignmentId?: string;
   quantity: number;
   unit: string;
+  neededDate?: string;
   serialOrMac?: string;
   urgency: "normal" | "alta" | "urgente";
   reason: string;
+  evidencePhotos?: string[];
+  evidenceVideo?: string;
   adminNote?: string;
+  resolvedBy?: string;
+  assignmentCreatedId?: string;
   createdAt: string;
   resolvedAt?: string;
 }
@@ -681,6 +693,30 @@ function saveInstallationsForTenant(tenantId: string, list: FieldInstallationOrd
   } catch {}
 }
 
+function saveMaterialEvidenceDataUrl(dataUrl: string, prefix: string): string {
+  if (!dataUrl || typeof dataUrl !== "string") return "";
+  if (dataUrl.startsWith("/api/apartados/material-evidence/")) return dataUrl;
+  const match = dataUrl.match(/^data:([a-z0-9/+.-]+);base64,(.+)$/i);
+  if (!match) return "";
+  const mime = match[1].toLowerCase();
+  const base64Body = match[2];
+  let ext = "bin";
+  if (mime.includes("jpeg") || mime.includes("jpg")) ext = "jpg";
+  else if (mime.includes("png")) ext = "png";
+  else if (mime.includes("webp")) ext = "webp";
+  else if (mime.includes("mp4")) ext = "mp4";
+  else if (mime.includes("webm")) ext = "webm";
+  else if (mime.includes("quicktime") || mime.includes("mov")) ext = "mov";
+  else if (mime.includes("3gpp")) ext = "3gp";
+
+  const dir = path.resolve(process.cwd(), "data", "uploads", "material-evidence");
+  if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
+  const fileName = `${prefix}-${Date.now()}-${crypto.randomBytes(4).toString("hex")}.${ext}`;
+  const fullPath = path.join(dir, fileName);
+  fs.writeFileSync(fullPath, Buffer.from(base64Body, "base64"));
+  return `/api/apartados/material-evidence/${fileName}`;
+}
+
 function loadMaterialRequestsForTenant(tenantId: string): MaterialFieldRequest[] {
   const filePath = getTenantFilePath(tenantId, "apartado_material_requests.json");
   try {
@@ -971,10 +1007,49 @@ export const apartadosRoutes: FastifyPluginAsync = async (fastify) => {
   });
 
   // B. SOLICITUDES Y DEVOLUCIONES DE MATERIAL A ALMACÉN
+  fastify.get("/apartados/material-evidence/:filename", async (request, reply) => {
+    const { filename } = request.params as { filename: string };
+    const safeName = path.basename(filename || "");
+    const fullPath = path.resolve(process.cwd(), "data", "uploads", "material-evidence", safeName);
+    if (!fs.existsSync(fullPath)) {
+      return reply.status(404).send({ success: false, message: "Archivo no encontrado" });
+    }
+    const ext = path.extname(safeName).toLowerCase();
+    const mimeMap: Record<string, string> = {
+      ".jpg": "image/jpeg",
+      ".jpeg": "image/jpeg",
+      ".png": "image/png",
+      ".webp": "image/webp",
+      ".mp4": "video/mp4",
+      ".webm": "video/webm",
+      ".mov": "video/quicktime",
+      ".3gp": "video/3gpp",
+    };
+    reply.header("Content-Type", mimeMap[ext] || "application/octet-stream");
+    reply.header("Cache-Control", "public, max-age=86400");
+    return reply.send(fs.createReadStream(fullPath));
+  });
+
   fastify.get("/apartados/material-requests", async (request, reply) => {
     const tenantId = resolveTenantId(request);
     const list = loadMaterialRequestsForTenant(tenantId);
-    return reply.send({ success: true, data: list });
+    const products = loadProducts(tenantId);
+
+    const enriched = list.map((req) => {
+      const matchedProd =
+        products.find((p) => req.productId && String(p.id) === String(req.productId)) ||
+        products.find((p) => p.name.trim().toLowerCase() === String(req.itemName || "").trim().toLowerCase());
+      return {
+        ...req,
+        currentStock: matchedProd ? Number(matchedProd.stock || 0) : null,
+        productSku: matchedProd?.sku || "",
+        productUnit: (matchedProd as any)?.unit || req.unit || "und",
+        resolvedProductId: matchedProd?.id ?? (req.productId ? Number(req.productId) : null),
+      };
+    });
+
+    reply.header("Cache-Control", "no-store");
+    return reply.send({ success: true, data: enriched });
   });
 
   fastify.post("/apartados/material-requests", async (request, reply) => {
@@ -983,28 +1058,57 @@ export const apartadosRoutes: FastifyPluginAsync = async (fastify) => {
     if (!body.itemName || !body.quantity) {
       return reply.status(400).send({ success: false, message: "Material y cantidad son obligatorios" });
     }
+    const reqType = body.type === "devolucion" ? "devolucion" : "solicitud";
+
+    let savedPhotos: string[] = [];
+    if (Array.isArray(body.evidencePhotos)) {
+      savedPhotos = body.evidencePhotos
+        .slice(0, 8)
+        .map((p, idx) => saveMaterialEvidenceDataUrl(p, `photo${idx + 1}`))
+        .filter(Boolean);
+    }
+    const savedVideo = body.evidenceVideo ? saveMaterialEvidenceDataUrl(body.evidenceVideo, "video") : "";
+
+    if (reqType === "devolucion") {
+      if (savedPhotos.length < 2) {
+        return reply.status(400).send({
+          success: false,
+          message: "Para devolver material debes adjuntar al menos 2 fotos de evidencia.",
+        });
+      }
+      if (!savedVideo) {
+        return reply.status(400).send({
+          success: false,
+          message: "Para devolver material debes grabar un video corto de evidencia.",
+        });
+      }
+    }
+
     const list = loadMaterialRequestsForTenant(tenantId);
     const entry: MaterialFieldRequest = {
       id: `MAT-${Date.now()}`,
-      type: body.type === "devolucion" ? "devolucion" : "solicitud",
+      type: reqType,
       status: "pendiente",
-      techId: Number(body.techId || 0),
-      techName: body.techName || "Técnico de Campo",
+      techId: Number(body.techId || request.authUser?.sub || 0),
+      techName: body.techName || request.authUser?.name || "Técnico de Campo",
       itemName: body.itemName.trim(),
       productId: body.productId,
       assignmentId: body.assignmentId,
       quantity: Number(body.quantity) || 1,
       unit: body.unit || "und",
+      neededDate: body.neededDate || "",
       serialOrMac: body.serialOrMac || "",
       urgency: body.urgency || "normal",
-      reason: body.reason || "",
+      reason: body.reason || (reqType === "devolucion" ? "Devolución con evidencia multimedia" : "Solicitud de campo"),
+      evidencePhotos: savedPhotos,
+      evidenceVideo: savedVideo,
       createdAt: new Date().toISOString(),
     };
     list.unshift(entry);
     saveMaterialRequestsForTenant(tenantId, list);
     return reply.send({
       success: true,
-      message: entry.type === "devolucion" ? "Devolución registrada y enviada a almacén" : "Solicitud enviada a almacén",
+      message: entry.type === "devolucion" ? "Devolución enviada con evidencia al almacén" : "Solicitud enviada al almacén",
       data: entry,
     });
   });
@@ -1012,16 +1116,93 @@ export const apartadosRoutes: FastifyPluginAsync = async (fastify) => {
   fastify.put("/apartados/material-requests/:id/status", async (request, reply) => {
     const tenantId = resolveTenantId(request);
     const { id } = request.params as { id: string };
-    const body = (request.body || {}) as { status: "aprobado" | "rechazado"; adminNote?: string };
+    const body = (request.body || {}) as {
+      status: "en_revision" | "aprobado" | "rechazado";
+      adminNote?: string;
+      condition?: "buen_estado" | "danado" | "observacion";
+    };
     const list = loadMaterialRequestsForTenant(tenantId);
     const idx = list.findIndex((m) => m.id === id);
     if (idx === -1) return reply.status(404).send({ success: false, message: "Solicitud no encontrada" });
 
-    list[idx].status = body.status;
-    list[idx].adminNote = body.adminNote || "";
-    list[idx].resolvedAt = new Date().toISOString();
+    const reqItem = list[idx];
+    const prevStatus = reqItem.status;
+    const operatorName = request.authUser?.name || "Almacén";
+
+    if (body.status === "aprobado" && prevStatus !== "aprobado") {
+      const products = loadProducts(tenantId);
+      const matchedProd =
+        products.find((p) => reqItem.productId && String(p.id) === String(reqItem.productId)) ||
+        products.find((p) => p.name.trim().toLowerCase() === String(reqItem.itemName || "").trim().toLowerCase());
+
+      if (reqItem.type === "solicitud") {
+        if (!matchedProd) {
+          return reply.status(400).send({
+            success: false,
+            message: `El producto "${reqItem.itemName}" no existe en el catálogo de inventario.`,
+          });
+        }
+        const qty = Number(reqItem.quantity) || 1;
+        if (Number(matchedProd.stock || 0) < qty) {
+          return reply.status(400).send({
+            success: false,
+            message: `Stock insuficiente en inventario para "${matchedProd.name}" (disponible: ${matchedProd.stock}, solicitado: ${qty}).`,
+          });
+        }
+        const createdAsg = createPersonnelAssignment(tenantId, {
+          employeeId: reqItem.techId || 0,
+          employeeName: reqItem.techName || "Técnico",
+          productId: matchedProd.id,
+          productName: matchedProd.name,
+          productSku: matchedProd.sku,
+          quantity: qty,
+          status: "en_uso",
+          assignedAt: new Date().toISOString(),
+          notes: `Solicitud ${reqItem.id} aprobada por ${operatorName}${reqItem.neededDate ? ` (Para: ${reqItem.neededDate})` : ""}`,
+        });
+        reqItem.assignmentCreatedId = createdAsg.id;
+      } else if (reqItem.type === "devolucion") {
+        const qty = Number(reqItem.quantity) || 1;
+        let handledByAssignment = false;
+        if (reqItem.assignmentId) {
+          const ret = returnPersonnelAssignment(tenantId, reqItem.assignmentId, {
+            quantity: qty,
+            condition: body.condition || "buen_estado",
+            notes: `Devolución ${reqItem.id} aprobada por ${operatorName}${body.adminNote ? ` - ${body.adminNote}` : ""}`,
+          });
+          if (ret) handledByAssignment = true;
+        }
+        if (!handledByAssignment && matchedProd) {
+          adjustStock(tenantId, matchedProd.id, {
+            type: "in",
+            quantity: qty,
+            reason: `Devolución aprobada (${reqItem.id}) de ${reqItem.techName}${body.adminNote ? `: ${body.adminNote}` : ""}`,
+            operatorName,
+          });
+        }
+      }
+    }
+
+    reqItem.status = body.status;
+    reqItem.adminNote = body.adminNote || reqItem.adminNote || "";
+    reqItem.resolvedBy = operatorName;
+    if (body.status === "aprobado" || body.status === "rechazado") {
+      reqItem.resolvedAt = new Date().toISOString();
+    }
+    list[idx] = reqItem;
     saveMaterialRequestsForTenant(tenantId, list);
-    return reply.send({ success: true, data: list[idx] });
+    return reply.send({
+      success: true,
+      message:
+        body.status === "aprobado"
+          ? reqItem.type === "devolucion"
+            ? "Devolución aprobada y reingresada al stock de inventario"
+            : "Solicitud aprobada, stock descontado y asignado a la mochila del técnico"
+          : body.status === "rechazado"
+          ? "Solicitud rechazada"
+          : "Solicitud marcada en revisión",
+      data: reqItem,
+    });
   });
 
   // C. SOLICITUDES DE ADELANTOS Y VIÁTICOS DEL TÉCNICO

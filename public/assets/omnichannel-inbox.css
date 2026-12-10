@@ -10757,3 +10757,178 @@ html.dark .wa-sync-banner {
   color: var(--ed-ink-1) !important;
   border-color: var(--ed-border-strong) !important;
 }
+
+/* ============================================================================
+   FIX CONTRASTE MODO OSCURO + PESTAÑAS DE CANALES MODERNAS (APPLE / BRAND)
+   ============================================================================ */
+#omnichannel-inbox-root .channel-tabs-bar,
+#omnichannel-inbox-root .inbox-channel-tabs {
+  display: grid !important;
+  grid-template-columns: repeat(auto-fit, minmax(44px, 1fr)) !important;
+  gap: 4px !important;
+  padding: 6px 8px !important;
+  margin: 0 !important;
+  border-radius: 0 !important;
+  border-left: 0 !important;
+  border-right: 0 !important;
+  border-top: 0 !important;
+}
+
+#omnichannel-inbox-root .channel-tab,
+#omnichannel-inbox-root .channel-tab-btn {
+  height: 36px !important;
+  border-radius: 10px !important;
+  border: 1px solid transparent !important;
+  border-bottom: 1px solid transparent !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 5px !important;
+  padding: 0 8px !important;
+  position: relative !important;
+  transition: background-color 140ms ease, color 140ms ease, border-color 140ms ease !important;
+}
+
+#omnichannel-inbox-root .channel-tab::after,
+#omnichannel-inbox-root .channel-tab-btn::after {
+  display: none !important;
+}
+
+html:not(.dark) #omnichannel-inbox-root .channel-tab,
+html:not(.dark) #omnichannel-inbox-root .channel-tab-btn {
+  color: #64748b !important;
+  background: transparent !important;
+}
+html:not(.dark) #omnichannel-inbox-root .channel-tab:hover,
+html:not(.dark) #omnichannel-inbox-root .channel-tab-btn:hover {
+  background: rgba(15, 23, 42, 0.05) !important;
+  color: #0f172a !important;
+}
+html:not(.dark) #omnichannel-inbox-root .channel-tab.active,
+html:not(.dark) #omnichannel-inbox-root .channel-tab-btn.active {
+  background: rgba(var(--brand-primary-rgb, 37, 99, 235), 0.12) !important;
+  color: var(--brand-primary, #2563eb) !important;
+  border-color: rgba(var(--brand-primary-rgb, 37, 99, 235), 0.22) !important;
+}
+
+/* Modo oscuro: contraste nítido WCAG AA+ */
+html.dark #omnichannel-inbox-root {
+  --ed-surface: var(--surface-dark, #12151e);
+  --ed-surface-alt: #181c27;
+  --ed-hover: #212635;
+  --ed-border: rgba(255, 255, 255, 0.1);
+  --ed-border-strong: rgba(255, 255, 255, 0.18);
+  --ed-ink-1: #f8fafc;
+  --ed-ink-2: #cbd5e1;
+  --ed-ink-3: #94a3b8;
+  --ui-text-1: #f8fafc;
+  --ui-text-2: #cbd5e1;
+  --ui-text-3: #94a3b8;
+  --ed-cta-bg: var(--brand-primary, #2563eb);
+  --ed-cta-ink: #ffffff;
+}
+
+html.dark #omnichannel-inbox-root .channel-tabs-bar,
+html.dark #omnichannel-inbox-root .inbox-channel-tabs {
+  background: #141822 !important;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1) !important;
+}
+
+html.dark #omnichannel-inbox-root .channel-tab,
+html.dark #omnichannel-inbox-root .channel-tab-btn {
+  color: #94a3b8 !important;
+  background: transparent !important;
+}
+html.dark #omnichannel-inbox-root .channel-tab:hover,
+html.dark #omnichannel-inbox-root .channel-tab-btn:hover {
+  background: rgba(255, 255, 255, 0.07) !important;
+  color: #f8fafc !important;
+}
+html.dark #omnichannel-inbox-root .channel-tab.active,
+html.dark #omnichannel-inbox-root .channel-tab-btn.active {
+  background: rgba(var(--brand-primary-rgb, 37, 99, 235), 0.22) !important;
+  color: #ffffff !important;
+  border-color: rgba(var(--brand-primary-rgb, 37, 99, 235), 0.45) !important;
+}
+
+html.dark #omnichannel-inbox-root .inbox-empty-channel-box strong,
+html.dark #omnichannel-inbox-root .inbox-welcome-v2 h2,
+html.dark #omnichannel-inbox-root .inbox-welcome-v2 h3 {
+  color: #f8fafc !important;
+}
+
+html.dark #omnichannel-inbox-root .inbox-empty-channel-box p,
+html.dark #omnichannel-inbox-root .inbox-welcome-v2 p,
+html.dark #omnichannel-inbox-root .inbox-empty-sidebar,
+html.dark #omnichannel-inbox-root .welcome-v2-foot,
+html.dark #omnichannel-inbox-root .welcome-v2-subtitle {
+  color: #cbd5e1 !important;
+}
+
+html.dark #omnichannel-inbox-root .inbox-empty-channel-box .btn-primary,
+html.dark #omnichannel-inbox-root .inbox-welcome-v2 .btn-primary {
+  background: var(--brand-primary, #2563eb) !important;
+  color: #ffffff !important;
+  border-color: transparent !important;
+  border-radius: 9999px !important;
+}
+
+html.dark #omnichannel-inbox-root .inbox-empty-channel-box .btn-secondary,
+html.dark #omnichannel-inbox-root .inbox-welcome-v2 .btn-secondary {
+  background: rgba(255, 255, 255, 0.08) !important;
+  color: #f1f5f9 !important;
+  border-color: rgba(255, 255, 255, 0.16) !important;
+  border-radius: 9999px !important;
+}
+
+html.dark #omnichannel-inbox-root .filter-pill,
+html.dark #omnichannel-inbox-root .inbox-filter-pill {
+  color: #e2e8f0 !important;
+  background: rgba(255, 255, 255, 0.07) !important;
+  border-color: rgba(255, 255, 255, 0.12) !important;
+}
+html.dark #omnichannel-inbox-root .filter-pill.active,
+html.dark #omnichannel-inbox-root .inbox-filter-pill.active {
+  background: var(--brand-primary, #2563eb) !important;
+  color: #ffffff !important;
+  border-color: transparent !important;
+}
+
+/* ============================================================================
+   LAYOUT CONEXIONES: TODOS LOS CARDS EN 2 COLUMNAS (OCTUVIA + VPS ARRIBA, CANALES ABAJO)
+   ============================================================================ */
+#omnichannel-connections-root {
+  display: block !important;
+  width: 100% !important;
+}
+#omnichannel-connections-root > div {
+  display: grid !important;
+  grid-template-columns: 1fr !important;
+  gap: 1.25rem !important;
+  width: 100% !important;
+  align-items: stretch !important;
+}
+#omnichannel-connections-root > div > .config-grid-3 {
+  display: contents !important;
+}
+#omnichannel-connections-root > div > #vps-media-storage-card,
+#omnichannel-connections-root > div > #octuvia-connections-card {
+  margin-top: 0 !important;
+  margin-bottom: 0 !important;
+}
+#omnichannel-connections-root > div > div:last-child {
+  grid-column: 1 / -1 !important;
+}
+@media (min-width: 1024px) {
+  #omnichannel-connections-root > div {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  }
+  #omnichannel-connections-root > div > #octuvia-connections-card {
+    grid-column: 1 / 2 !important;
+    grid-row: 1 !important;
+  }
+  #omnichannel-connections-root > div > #vps-media-storage-card {
+    grid-column: 2 / 3 !important;
+    grid-row: 1 !important;
+  }
+}

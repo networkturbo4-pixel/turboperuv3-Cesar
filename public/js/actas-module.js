@@ -222,77 +222,85 @@
       const clientName = a.cliente?.nombreCompleto || "Sin nombre";
 
       return `
-        <div class="glass-panel rounded-2xl p-5 border border-slate-200/70 dark:border-white/10 flex flex-col justify-between gap-4 hover:border-blue-500/30 transition shadow-sm">
-          <div class="space-y-3">
+        <div class="tn-bento-card p-4 flex flex-col justify-between gap-3.5 transition-all hover:shadow-md">
+          <!-- Cabecera: Folio + Estado + Cliente -->
+          <div class="space-y-2.5">
             <div class="flex items-start justify-between gap-2">
               <div class="min-w-0">
-                <div class="text-[11px] font-mono font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                  FOLIO #${safeEsc(a.folioCompleto)}
-                </div>
-                <h3 class="text-base font-extrabold text-slate-900 dark:text-white truncate mt-0.5" title="${safeEsc(clientName)}">
+                <span class="text-[11px] font-mono font-semibold text-slate-400 dark:text-slate-500 block leading-none">
+                  #${safeEsc(a.folioCompleto)}
+                </span>
+                <h3 class="text-[15px] font-bold text-slate-900 dark:text-white truncate mt-1 tracking-tight" title="${safeEsc(clientName)}">
                   ${safeEsc(clientName)}
                 </h3>
               </div>
-              <span class="shrink-0 px-2.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-wide text-center leading-tight ${badgeCls}">
+              <span class="shrink-0 px-2.5 py-1 rounded-full text-[10px] font-bold tracking-wide whitespace-nowrap ${badgeCls}">
                 ${safeEsc(estado)}
               </span>
             </div>
 
-            <div class="rounded-xl bg-slate-100/80 dark:bg-white/[0.04] border border-slate-200/70 dark:border-white/10 p-3 flex items-center gap-3">
-              <div class="w-9 h-9 rounded-xl bg-orange-500/15 text-orange-500 flex items-center justify-center shrink-0">
-                <i class="ri-group-line text-lg"></i>
+            <!-- Bloque Bento de Técnico + Ubicación/Fecha -->
+            <div class="rounded-2xl bg-slate-50 dark:bg-white/[0.04] border border-slate-900/[0.04] dark:border-white/[0.06] p-3 space-y-2.5">
+              <div class="flex items-center gap-2.5 min-w-0">
+                <span class="tn-bento-orb w-8 h-8 dynamic-primary-subtle shrink-0">
+                  <i class="ri-user-settings-line text-sm"></i>
+                </span>
+                <div class="min-w-0 flex-1">
+                  <div class="text-[10px] font-medium text-slate-400 dark:text-slate-500 leading-none">Técnico asignado</div>
+                  <div class="text-xs font-bold text-slate-800 dark:text-slate-100 truncate mt-0.5">${safeEsc(techName)}</div>
+                </div>
               </div>
-              <div class="min-w-0">
-                <div class="text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">TÉCNICO</div>
-                <div class="text-xs font-extrabold text-slate-900 dark:text-white uppercase truncate">${safeEsc(techName)}</div>
+              <div class="pt-2 border-t border-slate-900/[0.05] dark:border-white/[0.06] flex items-center justify-between gap-2 text-[11px] text-slate-500 dark:text-slate-400">
+                <span class="inline-flex items-center gap-1 truncate min-w-0">
+                  <i class="ri-map-pin-line text-slate-400 shrink-0"></i>
+                  <span class="truncate">${safeEsc(distrito)}</span>
+                </span>
+                <span class="inline-flex items-center gap-1 font-mono shrink-0">
+                  <i class="ri-calendar-line text-slate-400"></i>
+                  <span>${safeEsc(fecha)}</span>
+                </span>
               </div>
-            </div>
-
-            <div class="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400 px-0.5">
-              <span class="inline-flex items-center gap-1.5 truncate">
-                <i class="ri-map-pin-line text-slate-400"></i> ${safeEsc(distrito)}
-              </span>
-              <span class="inline-flex items-center gap-1.5 font-mono shrink-0">
-                <i class="ri-calendar-line text-slate-400"></i> ${safeEsc(fecha)}
-              </span>
             </div>
           </div>
 
-          <div class="space-y-2 pt-1">
+          <!-- Acciones Limpias y Jerárquicas -->
+          <div class="space-y-2 pt-0.5">
             <div class="grid grid-cols-2 gap-2">
-              <button type="button" onclick="downloadActaPdf('${safeEsc(a.publicToken)}')"
-                class="flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl text-xs font-bold bg-rose-500/10 hover:bg-rose-500/20 text-rose-500 border border-rose-500/25 transition">
-                <i class="ri-file-pdf-2-line text-sm"></i> PDF
-              </button>
               <button type="button" onclick="viewPublicActa('${safeEsc(a.publicToken)}')"
-                class="flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl text-xs font-bold bg-blue-500/10 hover:bg-blue-500/20 text-blue-500 border border-blue-500/25 transition">
-                <i class="ri-fullscreen-line text-sm"></i> VER
+                class="h-9 px-3 rounded-full btn-brand-primary text-xs font-semibold flex items-center justify-center gap-1.5 shadow-xs active:scale-[0.98] transition">
+                <i class="ri-eye-line text-sm"></i>
+                <span>Ver Acta</span>
               </button>
               <button type="button" onclick="editActaById('${safeEsc(a.id)}')"
-                class="flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl text-xs font-bold bg-amber-500/10 hover:bg-amber-500/20 text-amber-500 border border-amber-500/25 transition">
-                <i class="ri-pencil-line text-sm"></i> EDITAR
-              </button>
-              <button type="button" onclick="sendActaWhatsApp('${safeEsc(a.id)}')"
-                class="flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl text-xs font-bold bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-500 border border-emerald-500/25 transition">
-                <i class="ri-whatsapp-line text-sm"></i> WHATSAPP
+                class="h-9 px-3 rounded-full bg-slate-100 hover:bg-slate-200/80 dark:bg-white/[0.06] dark:hover:bg-white/[0.1] text-slate-800 dark:text-slate-100 text-xs font-semibold flex items-center justify-center gap-1.5 active:scale-[0.98] transition">
+                <i class="ri-pencil-line text-sm"></i>
+                <span>Editar</span>
               </button>
             </div>
 
-            <div class="grid grid-cols-2 gap-2">
-              <button type="button" onclick="copyActaPublicLink('${safeEsc(a.publicToken)}')"
-                class="flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl text-xs font-bold bg-slate-200/70 hover:bg-slate-200 dark:bg-white/5 dark:hover:bg-white/10 text-slate-700 dark:text-slate-200 border border-slate-300/70 dark:border-white/10 transition">
-                <i class="ri-link text-sm"></i> COPIAR ENLACE
+            <div class="flex items-center justify-between gap-1 pt-1.5 border-t border-slate-900/[0.05] dark:border-white/[0.06]">
+              <button type="button" onclick="downloadActaPdf('${safeEsc(a.publicToken)}')" title="Descargar PDF"
+                class="flex-1 h-8 rounded-xl hover:bg-slate-100 dark:hover:bg-white/[0.06] text-slate-500 hover:text-rose-500 dark:text-slate-400 dark:hover:text-rose-400 flex items-center justify-center gap-1 text-[11px] font-semibold transition">
+                <i class="ri-file-pdf-2-line text-sm"></i>
+                <span class="hidden sm:inline">PDF</span>
               </button>
-              <button type="button" onclick="cloneActaById('${safeEsc(a.id)}')"
-                class="flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl text-xs font-bold bg-purple-500/10 hover:bg-purple-500/20 text-purple-400 border border-purple-500/25 transition">
-                <i class="ri-file-copy-line text-sm"></i> DUPLICAR
+              <button type="button" onclick="sendActaWhatsApp('${safeEsc(a.id)}')" title="Enviar por WhatsApp"
+                class="flex-1 h-8 rounded-xl hover:bg-slate-100 dark:hover:bg-white/[0.06] text-slate-500 hover:text-emerald-600 dark:text-slate-400 dark:hover:text-emerald-400 flex items-center justify-center transition">
+                <i class="ri-whatsapp-line text-base"></i>
+              </button>
+              <button type="button" onclick="copyActaPublicLink('${safeEsc(a.publicToken)}')" title="Copiar enlace público"
+                class="flex-1 h-8 rounded-xl hover:bg-slate-100 dark:hover:bg-white/[0.06] text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white flex items-center justify-center transition">
+                <i class="ri-link text-base"></i>
+              </button>
+              <button type="button" onclick="cloneActaById('${safeEsc(a.id)}')" title="Duplicar acta"
+                class="flex-1 h-8 rounded-xl hover:bg-slate-100 dark:hover:bg-white/[0.06] text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white flex items-center justify-center transition">
+                <i class="ri-file-copy-line text-base"></i>
+              </button>
+              <button type="button" onclick="deleteActaById('${safeEsc(a.id)}', '${safeEsc(a.folioCompleto)}')" title="Eliminar acta"
+                class="flex-1 h-8 rounded-xl hover:bg-rose-500/10 text-slate-400 hover:text-rose-500 flex items-center justify-center transition">
+                <i class="ri-delete-bin-line text-base"></i>
               </button>
             </div>
-
-            <button type="button" onclick="deleteActaById('${safeEsc(a.id)}', '${safeEsc(a.folioCompleto)}')"
-              class="w-full flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl text-xs font-bold border border-dashed border-slate-300 dark:border-white/15 text-slate-500 hover:text-rose-500 hover:border-rose-500/40 transition">
-              <i class="ri-delete-bin-line text-sm"></i> ELIMINAR ACTA
-            </button>
           </div>
         </div>
       `;
