@@ -175,7 +175,7 @@ export interface OmnichannelSubState {
   notes: ConversationNoteItem[];
   users: UserItem[];
   selectedConversationId: number | null;
-  channelFilter: 'all' | 'whatsapp' | 'facebook' | 'instagram' | 'tiktok';
+  channelFilter: 'all' | 'whatsapp' | 'whatsapp2' | 'facebook' | 'instagram' | 'tiktok';
   accountFilter?: string;
   tagFilter: string;
   messageLimit?: number;
@@ -650,6 +650,10 @@ export function renderOmnichannelInboxModuleHtml(
     ? conn.octuvia_accounts_json
     : [];
   const waAccounts = allOctAccounts.filter((a) => a && a.platform === 'whatsapp');
+  const waAcc1 = waAccounts[0] || null;
+  const waAcc2 = waAccounts[1] || null;
+  const activeChannelTab: 'whatsapp' | 'whatsapp2' | 'facebook' | 'instagram' | 'tiktok' =
+    sub.channelFilter === 'all' ? 'whatsapp' : sub.channelFilter;
   const getAccountShortLabel = (accId?: string | null): string => {
     if (!accId) return '';
     const found = allOctAccounts.find((a) => a.id === accId);
@@ -662,8 +666,17 @@ export function renderOmnichannelInboxModuleHtml(
   };
 
   const filteredConvs = sub.conversations.filter((c) => {
-    if (sub.channelFilter !== 'all' && c.channel !== sub.channelFilter) return false;
-    if (sub.accountFilter && (c.octuvia_account_id || '') !== sub.accountFilter) return false;
+    if (activeChannelTab === 'whatsapp') {
+      if (c.channel !== 'whatsapp') return false;
+      if (waAcc2 && (c.octuvia_account_id || '') === waAcc2.id) return false;
+      if (sub.accountFilter && (c.octuvia_account_id || '') !== sub.accountFilter) return false;
+    } else if (activeChannelTab === 'whatsapp2') {
+      if (c.channel !== 'whatsapp') return false;
+      if (!waAcc2) return false;
+      if ((c.octuvia_account_id || '') !== waAcc2.id) return false;
+    } else {
+      if (c.channel !== activeChannelTab) return false;
+    }
     if (sub.tagFilter && sub.tagFilter !== 'all') {
       const convTags = parseTagsJson(c.tags_json);
       const legacyMatch = c.tag && c.tag.toLowerCase() === sub.tagFilter.toLowerCase();
@@ -1063,7 +1076,7 @@ export function renderOmnichannelInboxModuleHtml(
       if (resolvedLoc && Number.isFinite(resolvedLoc.lat) && Number.isFinite(resolvedLoc.lng)) {
         const latStr = resolvedLoc.lat.toFixed(5);
         const lngStr = resolvedLoc.lng.toFixed(5);
-        // Tile directo de OpenStreetMap (z=16) sin banner de donaciones ni recortes
+        // Tile limpio de CartoDB Voyager (@2x) sin bloqueo de política OSM
         const zoom = 16;
         const n = Math.pow(2, zoom);
         const xTile = Math.floor(((resolvedLoc.lng + 180) / 360) * n);
@@ -1071,7 +1084,7 @@ export function renderOmnichannelInboxModuleHtml(
         const yTile = Math.floor(
           ((1 - Math.log(Math.tan(latRad) + 1 / Math.cos(latRad)) / Math.PI) / 2) * n
         );
-        const tileUrl = `https://tile.openstreetmap.org/${zoom}/${xTile}/${yTile}.png`;
+        const tileUrl = `https://basemaps.cartocdn.com/rastertiles/voyager/${zoom}/${xTile}/${yTile}@2x.png`;
         const gmapsUrl = `https://www.google.com/maps?q=${latStr},${lngStr}`;
         const justSentCls = m.id === sub.lastSentMessageId ? 'is-just-sent' : '';
 
@@ -1079,7 +1092,7 @@ export function renderOmnichannelInboxModuleHtml(
           <div class="chat-msg-row ${isIncoming ? 'incoming' : 'outgoing'} ${justSentCls} ${highlightClass}" data-id="${m.id}" data-sender="${escapeHtml(m.sender_name)}" data-body="${escapeHtml(`📍 ${resolvedLoc.name}: ${latStr}, ${lngStr}`)}" data-media-type="none" data-media-url="" data-is-incoming="${isIncoming}" data-is-deleted="${Boolean(m.is_deleted)}" data-is-edited="${Boolean(m.is_edited)}">
             <div class="ios-location-card">
               <a href="${gmapsUrl}" target="_blank" rel="noopener noreferrer" class="ios-loc-map-wrap" title="Abrir ubicación en Google Maps">
-                <img class="ios-loc-tile-img" src="${tileUrl}" alt="Mapa de ubicación" loading="lazy" />
+                <img class="ios-loc-tile-img" src="${tileUrl}" alt="Mapa de ubicación" loading="lazy" referrerpolicy="no-referrer" />
                 <span class="ios-loc-glass-badge"><i class="ri-map-pin-2-fill"></i> Mapa</span>
                 <span class="ios-loc-center-pin" aria-hidden="true"><i class="ri-map-pin-2-fill"></i></span>
               </a>
@@ -1270,23 +1283,34 @@ export function renderOmnichannelInboxModuleHtml(
             <div class="channel-pills-row" role="tablist" aria-label="Filtrar por canal de mensajería">
               ${(
                 [
-                  { id: 'all', label: 'Todos los canales' },
-                  { id: 'whatsapp', label: 'WhatsApp' },
-                  { id: 'facebook', label: 'Facebook Messenger' },
-                  { id: 'instagram', label: 'Instagram DM' },
-                  { id: 'tiktok', label: 'TikTok Direct' },
+                  {
+                    id: 'whatsapp',
+                    label: waAcc1 ? `WhatsApp 1 · ${getAccountShortLabel(waAcc1.id)}` : 'WhatsApp 1',
+                    badge: '1',
+                  },
+                  {
+                    id: 'whatsapp2',
+                    label: waAcc2 ? `WhatsApp 2 · ${getAccountShortLabel(waAcc2.id)}` : 'WhatsApp 2 (Sin vincular)',
+                    badge: '2',
+                  },
+                  { id: 'facebook', label: 'Messenger', badge: '' },
+                  { id: 'instagram', label: 'Instagram', badge: '' },
+                  { id: 'tiktok', label: 'TikTok', badge: '' },
                 ] as const
               )
                 .map(
                   (tab) => `
                   <button
                     type="button"
-                    class="channel-filter-pill ${sub.channelFilter === tab.id ? 'active' : ''} js-filter-channel"
+                    class="channel-filter-pill ${activeChannelTab === tab.id ? 'active' : ''} js-filter-channel"
                     data-channel="${tab.id}"
-                    title="${tab.label}"
-                    aria-label="${tab.label}"
+                    title="${escapeHtml(tab.label)}"
+                    aria-label="${escapeHtml(tab.label)}"
                   >
-                    ${filledBrandIcon(tab.id, 18)}
+                    <span class="channel-icon-wrap">
+                      ${filledBrandIcon(tab.id, 17)}
+                      ${tab.badge ? `<span class="channel-slot-badge">${tab.badge}</span>` : ''}
+                    </span>
                   </button>
                 `
                 )
@@ -1294,7 +1318,7 @@ export function renderOmnichannelInboxModuleHtml(
             </div>
 
             ${
-              waAccounts.length > 1 && (sub.channelFilter === 'whatsapp' || sub.channelFilter === 'all')
+              waAccounts.length > 2 && activeChannelTab === 'whatsapp'
                 ? `<div class="wa-lines-subfilter-row" role="tablist" aria-label="Filtrar por línea de WhatsApp">
                     <button type="button" class="wa-line-chip ${!sub.accountFilter ? 'active' : ''} js-filter-account" data-account-id="">
                       Todas (${waAccounts.length})
@@ -1368,11 +1392,11 @@ export function renderOmnichannelInboxModuleHtml(
             ${
               convListHtml ||
               (() => {
-                if (sub.channelFilter === 'facebook') {
+                if (activeChannelTab === 'facebook') {
                   if (!conn.fb_connected) {
                     return `
                       <div class="inbox-empty-channel-box">
-                        <span class="empty-icon-circle fb">${svgIcon('facebook', 30)}</span>
+                        <span class="empty-icon-circle fb">${filledBrandIcon('facebook', 22)}</span>
                         <strong>Facebook no conectado</strong>
                         <p>Para recibir y responder mensajes de tu Fan Page comercial, conéctala en la pestaña de Conexiones.</p>
                         <button type="button" class="btn btn-primary btn-sm js-goto-connections" style="margin-top:0.35rem;">
@@ -1383,7 +1407,7 @@ export function renderOmnichannelInboxModuleHtml(
                   }
                   return `
                     <div class="inbox-empty-channel-box">
-                      <span class="empty-icon-circle fb">${svgIcon('facebook', 30)}</span>
+                      <span class="empty-icon-circle fb">${filledBrandIcon('facebook', 22)}</span>
                       <strong>Sin chats descargados</strong>
                       <p>Página "${conn.fb_page_name || 'Facebook'}" vinculada. Haz clic en sincronizar para descargar las conversaciones activas.</p>
                       <button type="button" class="btn btn-primary btn-sm js-opt-sync-fb" style="margin-top:0.35rem;">
@@ -1393,10 +1417,10 @@ export function renderOmnichannelInboxModuleHtml(
                   `;
                 }
 
-                if (sub.channelFilter === 'instagram') {
+                if (activeChannelTab === 'instagram') {
                   return `
                     <div class="inbox-empty-channel-box">
-                      <span class="empty-icon-circle ig">${svgIcon('instagram', 30)}</span>
+                      <span class="empty-icon-circle ig">${filledBrandIcon('instagram', 22)}</span>
                       <strong>${conn.ig_connected ? 'Sin mensajes de Instagram' : 'Instagram sin activar'}</strong>
                       <p>${conn.ig_connected ? 'No hay mensajes directos nuevos registrados aún.' : 'Conecta tu cuenta profesional de Instagram en Configuración para atender DMs e historias.'}</p>
                       ${
@@ -1412,10 +1436,10 @@ export function renderOmnichannelInboxModuleHtml(
                   `;
                 }
 
-                if (sub.channelFilter === 'tiktok') {
+                if (activeChannelTab === 'tiktok') {
                   return `
                     <div class="inbox-empty-channel-box">
-                      <span class="empty-icon-circle tt">${svgIcon('tiktok', 30)}</span>
+                      <span class="empty-icon-circle tt">${filledBrandIcon('tiktok', 22)}</span>
                       <strong>${conn.tt_connected ? 'Sin mensajes de TikTok' : 'TikTok Business sin activar'}</strong>
                       <p>${conn.tt_connected ? 'No hay mensajes o leads nuevos registrados aún.' : 'Conecta tu perfil comercial de TikTok en Configuración para atender mensajes y leads.'}</p>
                       ${
@@ -1429,13 +1453,43 @@ export function renderOmnichannelInboxModuleHtml(
                   `;
                 }
 
-                if (sub.channelFilter === 'whatsapp') {
-                  if (conn.wa_qr_status !== 'connected') {
+                if (activeChannelTab === 'whatsapp2') {
+                  if (!waAcc2) {
                     return `
                       <div class="inbox-empty-channel-box">
-                        <span class="empty-icon-circle wa">${svgIcon('whatsapp', 30)}</span>
-                        <strong>WhatsApp no vinculado</strong>
-                        <p>Escanea el código QR en Conexiones para vincular tu WhatsApp Normal o Business.</p>
+                        <span class="empty-icon-circle wa">${filledBrandIcon('whatsapp2', 22)}</span>
+                        <strong>WhatsApp 2 sin vincular</strong>
+                        <p>Agrega una segunda cuenta o línea de WhatsApp en Conexiones para gestionar dos números independientes.</p>
+                        <button type="button" class="btn btn-primary btn-sm js-goto-connections" style="margin-top:0.35rem;">
+                          ${svgIcon('settings', 14)} <span>Configurar WhatsApp 2</span>
+                        </button>
+                      </div>
+                    `;
+                  }
+                  return `
+                    <div class="inbox-empty-channel-box">
+                      <span class="empty-icon-circle wa">${filledBrandIcon('whatsapp2', 22)}</span>
+                      <strong>WhatsApp 2 activo</strong>
+                      <p>Cuenta vinculada: ${escapeHtml(getAccountShortLabel(waAcc2.id) || waAcc2.phone_number || 'Línea 2')}. Los mensajes se mostrarán aquí en vivo.</p>
+                      <div style="display:flex;gap:0.4rem;flex-wrap:wrap;justify-content:center;margin-top:0.35rem;">
+                        <button type="button" class="btn btn-secondary btn-sm js-opt-sync-wa">
+                          ${svgIcon('refresh', 14)} <span>Sincronizar</span>
+                        </button>
+                        <button type="button" class="btn btn-primary btn-sm js-opt-new-contact">
+                          ${svgIcon('plus', 14)} <span>Iniciar Chat</span>
+                        </button>
+                      </div>
+                    </div>
+                  `;
+                }
+
+                if (activeChannelTab === 'whatsapp') {
+                  if (conn.wa_qr_status !== 'connected' && !waAcc1) {
+                    return `
+                      <div class="inbox-empty-channel-box">
+                        <span class="empty-icon-circle wa">${filledBrandIcon('whatsapp', 22)}</span>
+                        <strong>WhatsApp 1 no vinculado</strong>
+                        <p>Escanea el código QR o vincula tu línea en Conexiones para activar WhatsApp.</p>
                         <button type="button" class="btn btn-primary btn-sm js-goto-connections" style="margin-top:0.35rem;">
                           ${svgIcon('settings', 14)} <span>Vincular WhatsApp</span>
                         </button>
@@ -1444,9 +1498,9 @@ export function renderOmnichannelInboxModuleHtml(
                   }
                   return `
                     <div class="inbox-empty-channel-box">
-                      <span class="empty-icon-circle wa">${svgIcon('whatsapp', 30)}</span>
-                      <strong>WhatsApp Vinculado y Activo</strong>
-                      <p>Número vinculado: ${conn.wa_qr_phone || 'WhatsApp'}. Los mensajes entrantes o salientes se mostrarán aquí en vivo.</p>
+                      <span class="empty-icon-circle wa">${filledBrandIcon('whatsapp', 22)}</span>
+                      <strong>WhatsApp 1 activo</strong>
+                      <p>Número vinculado: ${escapeHtml(conn.wa_qr_phone || (waAcc1 ? getAccountShortLabel(waAcc1.id) : 'WhatsApp'))}. Los mensajes entrantes o salientes se mostrarán aquí en vivo.</p>
                       <div style="display:flex;gap:0.4rem;flex-wrap:wrap;justify-content:center;margin-top:0.35rem;">
                         <button type="button" class="btn btn-secondary btn-sm js-opt-sync-wa">
                           ${svgIcon('refresh', 14)} <span>Sincronizar</span>
@@ -1771,7 +1825,7 @@ export function renderOmnichannelInboxModuleHtml(
                     const ariaDisabledAttr = !canCreate || isBotLocked ? 'aria-disabled="true"' : 'aria-disabled="false"';
                     const composerPlaceholder = isBotLocked
                       ? 'Bot activo — cambia a Humano para escribir...'
-                      : 'Mensaje...';
+                      : 'Escribe tu mensaje aquí...';
                     return `
                   <!-- Aviso de bloqueo cuando el Bot IA está activo -->
                   <div id="chat-bot-lock-banner" class="chat-bot-lock-banner" style="display:${isBotLocked ? 'flex' : 'none'};" role="status">
@@ -1794,21 +1848,8 @@ export function renderOmnichannelInboxModuleHtml(
                     <input type="file" id="chat-camera-file-input" accept="image/*" capture="environment" style="display:none;" />
                     <input type="file" id="chat-document-file-input" accept=".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.csv,.txt,.zip,.rar,application/pdf" style="display:none;" />
 
-                    <!-- Pill principal (~90% ancho en móvil): Emoji + Campo de mensaje + Icono Submenú a la derecha -->
-                    <div class="chat-composer-pill">
-                      <button
-                        type="button"
-                        class="chat-pill-icon-btn"
-                        id="btn-toggle-emoji-picker"
-                        title="Emojis y stickers"
-                        aria-label="Emojis y stickers"
-                        aria-expanded="false"
-                        aria-controls="chat-emoji-picker-popover"
-                        ${ariaDisabledAttr}
-                      >
-                        <i class="ri-emotion-happy-line"></i>
-                      </button>
-
+                    <!-- Compositor estructurado tipo tarjeta editorial (textarea arriba + barra de herramientas abajo) -->
+                    <div class="chat-composer-pill chat-composer-card">
                       <label for="chat-composer-input" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0);">
                         Escribir mensaje para ${activeConv.contact_name}
                       </label>
@@ -1821,46 +1862,67 @@ export function renderOmnichannelInboxModuleHtml(
                         ${composerDisabledAttr}
                       ></textarea>
 
-                      <button
-                        type="button"
-                        class="chat-pill-icon-btn chat-pill-qr-desktop"
-                        id="btn-open-quick-replies-inline"
-                        title="Respuestas rápidas"
-                        aria-label="Respuestas rápidas"
-                        ${ariaDisabledAttr}
-                      >
-                        <i class="ri-flashlight-line"></i>
-                      </button>
+                      <div class="chat-composer-toolbar">
+                        <div class="chat-composer-tools-left">
+                          <button
+                            type="button"
+                            class="chat-pill-icon-btn chat-pill-attach-trigger"
+                            id="btn-attach-media-file"
+                            title="Galería, Cámara, Ubicación, Documentos y Respuestas rápidas"
+                            aria-label="Abrir menú de adjuntos"
+                            aria-expanded="false"
+                            aria-controls="chat-attach-submenu"
+                            ${ariaDisabledAttr}
+                          >
+                            <i class="ri-add-line"></i>
+                          </button>
 
-                      <button
-                        type="button"
-                        class="chat-pill-icon-btn chat-pill-attach-trigger"
-                        id="btn-attach-media-file"
-                        title="Galería, Cámara, Ubicación, Documentos y Respuestas rápidas"
-                        aria-label="Abrir menú de adjuntos"
-                        aria-expanded="false"
-                        aria-controls="chat-attach-submenu"
-                        ${ariaDisabledAttr}
-                      >
-                        <i class="ri-add-circle-line"></i>
-                      </button>
+                          <button
+                            type="button"
+                            class="chat-pill-icon-btn"
+                            id="btn-toggle-emoji-picker"
+                            title="Emojis y stickers"
+                            aria-label="Emojis y stickers"
+                            aria-expanded="false"
+                            aria-controls="chat-emoji-picker-popover"
+                            ${ariaDisabledAttr}
+                          >
+                            <i class="ri-emotion-happy-line"></i>
+                          </button>
+
+                          <button
+                            type="button"
+                            class="chat-composer-qr-pill chat-pill-qr-desktop"
+                            id="btn-open-quick-replies-inline"
+                            title="Respuestas rápidas (/)"
+                            aria-label="Respuestas rápidas"
+                            ${ariaDisabledAttr}
+                          >
+                            <i class="ri-flashlight-fill"></i>
+                            <span>Respuestas</span>
+                          </button>
+                        </div>
+
+                        <div class="chat-composer-tools-right">
+                          <span class="chat-composer-hint" aria-hidden="true">Enter para enviar</span>
+                          <button
+                            type="submit"
+                            class="chat-action-btn ${sub.pendingAttachment ? 'is-send' : 'is-mic'}"
+                            id="btn-chat-action"
+                            title="${sub.pendingAttachment ? 'Enviar mensaje' : 'Grabar nota de voz'}"
+                            ${composerDisabledAttr}
+                          >
+                            <span class="chat-action-icon-send" style="display:${sub.pendingAttachment ? 'inline-flex' : 'none'};">
+                              <span class="chat-send-label">Enviar</span>
+                              <i class="ri-arrow-up-line"></i>
+                            </span>
+                            <span class="chat-action-icon-mic" style="display:${sub.pendingAttachment ? 'none' : 'inline-flex'};">
+                              ${svgIcon('mic', 17)}
+                            </span>
+                          </button>
+                        </div>
+                      </div>
                     </div>
-
-                    <!-- Botón de Acción (~10% restante): Micrófono / Enviar -->
-                    <button
-                      type="submit"
-                      class="chat-action-btn ${sub.pendingAttachment ? 'is-send' : 'is-mic'}"
-                      id="btn-chat-action"
-                      title="${sub.pendingAttachment ? 'Enviar mensaje' : 'Grabar nota de voz'}"
-                      ${composerDisabledAttr}
-                    >
-                      <span class="chat-action-icon-send" style="display:${sub.pendingAttachment ? 'inline-flex' : 'none'};">
-                        ${svgIcon('send', 18)}
-                      </span>
-                      <span class="chat-action-icon-mic" style="display:${sub.pendingAttachment ? 'none' : 'inline-flex'};">
-                        ${svgIcon('mic', 19)}
-                      </span>
-                    </button>
                   </form>`;
                   })()}
                 </div>
@@ -1890,42 +1952,40 @@ export function renderOmnichannelInboxModuleHtml(
               : `
               <div class="inbox-welcome-screen inbox-welcome-v2">
                 <div class="welcome-v2-emblem">
-                  ${
-                    sub.channelFilter === 'facebook'
-                      ? svgIcon('facebook', 26)
-                      : sub.channelFilter === 'instagram'
-                      ? svgIcon('instagram', 26)
-                      : sub.channelFilter === 'tiktok'
-                      ? svgIcon('tiktok', 26)
-                      : sub.channelFilter === 'whatsapp'
-                      ? svgIcon('whatsapp', 26)
-                      : svgIcon('messageSquare', 26)
-                  }
+                  ${filledBrandIcon(activeChannelTab, 24)}
                   <span class="welcome-v2-live-dot" aria-hidden="true"></span>
                 </div>
 
                 <h2 class="welcome-v2-title">
                   ${
-                    sub.channelFilter === 'facebook'
+                    activeChannelTab === 'facebook'
                       ? 'Facebook Messenger'
-                      : sub.channelFilter === 'instagram'
+                      : activeChannelTab === 'instagram'
                       ? 'Instagram Direct'
-                      : sub.channelFilter === 'tiktok'
+                      : activeChannelTab === 'tiktok'
                       ? 'TikTok Business'
-                      : sub.channelFilter === 'whatsapp'
-                      ? 'WhatsApp'
-                      : 'Selecciona una conversación'
+                      : activeChannelTab === 'whatsapp2'
+                      ? waAcc2
+                        ? `WhatsApp 2 · ${escapeHtml(getAccountShortLabel(waAcc2.id))}`
+                        : 'WhatsApp · Cuenta 2'
+                      : waAcc1
+                      ? `WhatsApp 1 · ${escapeHtml(getAccountShortLabel(waAcc1.id))}`
+                      : 'WhatsApp 1'
                   }
                 </h2>
                 <p class="welcome-v2-subtitle">
                   ${
-                    sub.channelFilter === 'facebook'
+                    activeChannelTab === 'facebook'
                       ? `Atiende mensajes directos y comentarios de ${conn.fb_page_name || 'tu página'} desde un solo lugar.`
-                      : sub.channelFilter === 'instagram'
+                      : activeChannelTab === 'instagram'
                       ? 'Responde DMs, menciones en historias y comentarios en tiempo real.'
-                      : sub.channelFilter === 'tiktok'
+                      : activeChannelTab === 'tiktok'
                       ? 'Gestiona mensajes directos y leads comerciales de TikTok.'
-                      : 'Elige un chat de la izquierda o inicia uno nuevo para responder en WhatsApp, Messenger e Instagram.'
+                      : activeChannelTab === 'whatsapp2'
+                      ? waAcc2
+                        ? 'Elige una conversación de la izquierda o inicia un chat desde tu segunda línea de WhatsApp.'
+                        : 'Vincula una segunda cuenta de WhatsApp en Conexiones para atender dos números en paralelo.'
+                      : 'Elige un chat de la izquierda o inicia uno nuevo para responder en tiempo real.'
                   }
                 </p>
 
@@ -1935,13 +1995,11 @@ export function renderOmnichannelInboxModuleHtml(
                     <span>Nuevo mensaje</span>
                   </button>
                   ${
-                    sub.channelFilter === 'instagram'
+                    activeChannelTab === 'instagram'
                       ? `<button type="button" class="btn btn-secondary js-opt-sync-ig">${svgIcon('refresh', 14)}<span>Sincronizar</span></button>`
-                      : sub.channelFilter === 'facebook'
+                      : activeChannelTab === 'facebook'
                       ? `<button type="button" class="btn btn-secondary js-opt-sync-fb">${svgIcon('refresh', 14)}<span>Sincronizar</span></button>`
-                      : sub.channelFilter === 'whatsapp'
-                      ? `<button type="button" class="btn btn-secondary js-opt-sync-wa">${svgIcon('refresh', 14)}<span>Sincronizar</span></button>`
-                      : `<button type="button" class="btn btn-secondary js-opt-sync-all">${svgIcon('refresh', 14)}<span>Sincronizar canales</span></button>`
+                      : `<button type="button" class="btn btn-secondary js-opt-sync-wa">${svgIcon('refresh', 14)}<span>Sincronizar</span></button>`
                   }
                 </div>
 
@@ -3159,7 +3217,10 @@ export function openNewContactModal(callbacks: {
   const waAccountsModal: any[] = Array.isArray(sub.connections?.octuvia_accounts_json)
     ? sub.connections!.octuvia_accounts_json.filter((a: any) => a && a.platform === 'whatsapp')
     : [];
-  const defaultWaAcc = sub.accountFilter || sub.connections?.octuvia_whatsapp_account_id || waAccountsModal[0]?.id || '';
+  const defaultWaAcc =
+    sub.channelFilter === 'whatsapp2' && waAccountsModal[1]?.id
+      ? waAccountsModal[1].id
+      : sub.accountFilter || sub.connections?.octuvia_whatsapp_account_id || waAccountsModal[0]?.id || '';
 
   const modal = document.createElement('div');
   modal.id = 'inbox-new-contact-modal';
@@ -4703,9 +4764,9 @@ export function bindOmnichannelInboxEvents(callbacks: {
   // Filtro por canal
   document.querySelectorAll('.js-filter-channel').forEach((btn) => {
     btn.addEventListener('click', () => {
-      const nextCh = (btn.getAttribute('data-channel') as any) || 'all';
+      const nextCh = (btn.getAttribute('data-channel') as any) || 'whatsapp';
       sub.channelFilter = nextCh;
-      if (nextCh !== 'whatsapp' && nextCh !== 'all') {
+      if (nextCh !== 'whatsapp') {
         sub.accountFilter = '';
       }
       rerender();

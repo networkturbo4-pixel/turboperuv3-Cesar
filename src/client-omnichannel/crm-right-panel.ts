@@ -71,13 +71,14 @@ export function renderCrmRightPanelHtml(input: CrmPanelRenderInput): string {
 
   const profileTabHtml = `
     <div class="crm-rp-section">
-      <div class="crm-rp-identity-card">
-        <div class="crm-rp-identity-top">
+      <div class="crm-rp-hero-card">
+        <div class="crm-rp-hero-cover" aria-hidden="true"></div>
+        <div class="crm-rp-hero-body">
           <input type="file" id="crm-rp-avatar-input" accept="image/*" style="display:none;" />
           <button
             type="button"
             id="btn-crm-rp-upload-avatar"
-            class="crm-rp-avatar crm-rp-avatar-btn"
+            class="crm-rp-avatar crm-rp-avatar-btn crm-rp-hero-avatar"
             style="background:${esc(conv.avatar_color || '#2563eb')};"
             title="Cambiar foto del contacto"
             aria-label="Cambiar foto del contacto"
@@ -89,73 +90,78 @@ export function renderCrmRightPanelHtml(input: CrmPanelRenderInput): string {
             }
             <span class="crm-rp-avatar-cam" aria-hidden="true"><i class="ri-camera-line"></i></span>
           </button>
-          <div style="min-width:0;flex:1;">
-            <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;">
-              <strong class="crm-rp-name">${esc(customer?.fullName || conv.contact_name)}</strong>
-              ${statusBadge}
-            </div>
-            <div class="crm-rp-sub">
-              <i class="ri-phone-line"></i> ${esc(customer?.phone || conv.contact_handle || '--')}
-            </div>
+          <strong class="crm-rp-name">${esc(customer?.fullName || conv.contact_name)}</strong>
+          <div class="crm-rp-sub">
+            <span>${esc(customer?.phone || conv.contact_handle || '--')}</span>
           </div>
-        </div>
-
-        <div class="crm-rp-meta-list">
-          <div class="crm-rp-meta-row">
+          <div class="crm-rp-hero-badges">
+            ${statusBadge}
+            ${
+              customer?.customerCode
+                ? `<span class="crm-rp-code-pill">${esc(customer.customerCode)}</span>`
+                : ''
+            }
+          </div>
+          <div class="crm-rp-hero-loc">
             <i class="ri-map-pin-2-line"></i>
             <span>${esc(customer?.address || 'Sin dirección registrada')}</span>
           </div>
+          <div class="crm-rp-hero-cta">
+            ${
+              customer
+                ? `<button type="button" class="btn btn-secondary btn-sm crm-rp-primary-cta" id="btn-drawer-open-customer-360" data-customer-id="${customer.id}">
+                     <i class="ri-external-link-line"></i> Abrir Ficha 360°
+                   </button>`
+                : `<button type="button" class="btn btn-primary btn-sm crm-rp-primary-cta" id="btn-chat-register-customer">
+                     <i class="ri-user-add-line"></i> Registrar como cliente
+                   </button>`
+            }
+          </div>
+        </div>
+      </div>
+
+      <!-- Información general (formato limpio clave-valor estilo editorial) -->
+      <div class="crm-rp-block">
+        <div class="crm-rp-block-head">
+          <span>Información</span>
+        </div>
+        <div class="crm-rp-kv-list">
+          <div class="crm-rp-kv-row">
+            <span class="crm-rp-kv-label">Servicio</span>
+            <strong class="crm-rp-kv-val" id="crm-rp-kpi-months">${customer ? `${monthsActive} ${monthsActive === 1 ? 'mes' : 'meses'}` : '—'}</strong>
+          </div>
+          <div class="crm-rp-kv-row">
+            <span class="crm-rp-kv-label">Tickets</span>
+            <strong class="crm-rp-kv-val" id="crm-rp-kpi-tickets">…</strong>
+          </div>
+          <div class="crm-rp-kv-row">
+            <span class="crm-rp-kv-label">Plan asignado</span>
+            <strong class="crm-rp-kv-val crm-rp-kv-truncate" title="${esc(customer?.serviceName || customer?.planName || 'Sin plan')}">
+              ${esc(customer?.serviceName || customer?.planName || 'Sin plan')}${customer?.servicePrice ? ` · ${fmtMoney(customer.servicePrice)}` : ''}
+            </strong>
+          </div>
+          ${
+            conv.assigned_to_name
+              ? `<div class="crm-rp-kv-row">
+                   <span class="crm-rp-kv-label">Agente</span>
+                   <strong class="crm-rp-kv-val">${esc(conv.assigned_to_name)}</strong>
+                 </div>`
+              : ''
+          }
           ${
             customer?.identification
-              ? `<div class="crm-rp-meta-row"><i class="ri-id-card-line"></i><span>DNI/RUC: <strong>${esc(customer.identification)}</strong> · ${esc(customer.customerCode || '')}</span></div>`
+              ? `<div class="crm-rp-kv-row">
+                   <span class="crm-rp-kv-label">DNI / RUC</span>
+                   <strong class="crm-rp-kv-val">${esc(customer.identification)}</strong>
+                 </div>`
               : ''
           }
           ${
             customer?.email
-              ? `<div class="crm-rp-meta-row"><i class="ri-mail-line"></i><span>${esc(customer.email)}</span></div>`
-              : ''
-          }
-          ${
-            conv.assigned_to_name
-              ? `<div class="crm-rp-meta-row"><i class="ri-user-star-line"></i><span>Agente: <strong>${esc(conv.assigned_to_name)}</strong></span></div>`
-              : ''
-          }
-        </div>
-
-        ${
-          customer
-            ? `<button type="button" class="btn btn-secondary btn-sm" id="btn-drawer-open-customer-360" data-customer-id="${customer.id}" style="width:100%;justify-content:center;margin-top:4px;">
-                 <i class="ri-external-link-line"></i> Abrir Ficha 360°
-               </button>`
-            : `<button type="button" class="btn btn-primary btn-sm" id="btn-chat-register-customer" style="width:100%;justify-content:center;margin-top:4px;">
-                 <i class="ri-user-add-line"></i> Registrar como cliente
-               </button>`
-        }
-      </div>
-
-      <!-- 3 Cards KPI: Meses de servicio, Tickets de soporte, Plan asignado -->
-      <div class="crm-rp-kpi-grid">
-        <div class="crm-rp-kpi-card">
-          <span class="crm-rp-kpi-ico is-months"><i class="ri-calendar-check-line"></i></span>
-          <span class="crm-rp-kpi-label">Servicio</span>
-          <strong class="crm-rp-kpi-val" id="crm-rp-kpi-months">${customer ? `${monthsActive} ${monthsActive === 1 ? 'mes' : 'meses'}` : '—'}</strong>
-        </div>
-        <div class="crm-rp-kpi-card">
-          <span class="crm-rp-kpi-ico is-tickets"><i class="ri-customer-service-2-line"></i></span>
-          <span class="crm-rp-kpi-label">Tickets</span>
-          <strong class="crm-rp-kpi-val" id="crm-rp-kpi-tickets">…</strong>
-        </div>
-        <div class="crm-rp-kpi-card is-wide">
-          <span class="crm-rp-kpi-ico is-plan"><i class="ri-wifi-line"></i></span>
-          <div style="min-width:0;flex:1;">
-            <span class="crm-rp-kpi-label">Plan asignado</span>
-            <strong class="crm-rp-kpi-val" style="display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">
-              ${esc(customer?.serviceName || customer?.planName || 'Sin plan')}
-            </strong>
-          </div>
-          ${
-            customer?.servicePrice
-              ? `<span class="crm-rp-plan-price">${fmtMoney(customer.servicePrice)}/mes</span>`
+              ? `<div class="crm-rp-kv-row">
+                   <span class="crm-rp-kv-label">Correo</span>
+                   <strong class="crm-rp-kv-val crm-rp-kv-truncate" title="${esc(customer.email)}">${esc(customer.email)}</strong>
+                 </div>`
               : ''
           }
         </div>
@@ -164,12 +170,12 @@ export function renderCrmRightPanelHtml(input: CrmPanelRenderInput): string {
       <!-- Diagnóstico FTTH en vivo (SmartOLT) — visible automáticamente cuando SmartOLT está activo -->
       <div class="crm-rp-block" id="crm-rp-smartolt-block" style="display:none;">
         <div class="crm-rp-block-head">
-          <span><i class="ri-router-line"></i> Diagnóstico FTTH (SmartOLT)</span>
+          <span>Diagnóstico FTTH</span>
           <button type="button" id="btn-crm-smartolt-refresh" class="crm-rp-note-del" title="Actualizar señal en vivo" style="font-size:0.85rem;">
             <i class="ri-refresh-line"></i>
           </button>
         </div>
-        <div id="crm-rp-smartolt-body" class="crm-rp-identity-card" style="gap:8px;">
+        <div id="crm-rp-smartolt-body" class="crm-rp-smartolt-card">
           <div class="crm-rp-empty">Consultando ONU en SmartOLT…</div>
         </div>
       </div>
@@ -177,7 +183,7 @@ export function renderCrmRightPanelHtml(input: CrmPanelRenderInput): string {
       <!-- Historial de Recibos Mensuales -->
       <div class="crm-rp-block">
         <div class="crm-rp-block-head">
-          <span><i class="ri-receipt-line"></i> Recibos mensuales</span>
+          <span>Recibos mensuales</span>
           <span class="crm-rp-count-pill" id="crm-rp-invoices-count">…</span>
         </div>
         <div id="crm-rp-invoices-list" class="crm-rp-list">
@@ -334,8 +340,7 @@ export function renderCrmRightPanelHtml(input: CrmPanelRenderInput): string {
       <div class="chat-side-drawer-handle"></div>
       <div class="crm-rp-header">
         <div class="crm-rp-title">
-          <i class="ri-user-3-line"></i>
-          <span>Panel CRM</span>
+          <span>Perfil del cliente</span>
         </div>
         <button type="button" class="btn-icon-ghost" id="btn-close-side-drawer" title="Cerrar panel CRM" aria-label="Cerrar panel CRM">
           <i class="ri-close-line"></i>
@@ -344,13 +349,13 @@ export function renderCrmRightPanelHtml(input: CrmPanelRenderInput): string {
 
       <div class="crm-rp-tabs" role="tablist">
         <button type="button" class="crm-rp-tab js-crm-rp-tab ${activeTab === 'profile' ? 'active' : ''}" data-tab="profile" role="tab" aria-selected="${activeTab === 'profile'}">
-          <i class="ri-receipt-line"></i> Perfil
+          Perfil
         </button>
         <button type="button" class="crm-rp-tab js-crm-rp-tab ${activeTab === 'tickets' ? 'active' : ''}" data-tab="tickets" role="tab" aria-selected="${activeTab === 'tickets'}">
-          <i class="ri-ticket-2-line"></i> Tickets
+          Tickets
         </button>
         <button type="button" class="crm-rp-tab js-crm-rp-tab ${activeTab === 'notes' ? 'active' : ''}" data-tab="notes" role="tab" aria-selected="${activeTab === 'notes'}">
-          <i class="ri-price-tag-3-line"></i> Notas
+          Notas
         </button>
       </div>
 
@@ -806,29 +811,49 @@ export function bindCrmRightPanelEvents(cb: CrmPanelBindCallbacks): void {
             : 'is-muted';
         const isDisabled = String(onu.adminStatus || '').toLowerCase() === 'disabled';
 
+        const rxNumeric = parseFloat(String(onu.rxPower || '').replace(/[^\d.-]/g, ''));
+        const signalPct = Number.isFinite(rxNumeric)
+          ? Math.max(8, Math.min(100, Math.round(((rxNumeric + 32) / 16) * 100)))
+          : onu.signalQuality === 'optimal'
+          ? 90
+          : onu.signalQuality === 'warning'
+          ? 55
+          : 25;
+        const totalBars = 20;
+        const filledBars = Math.max(1, Math.round((signalPct / 100) * totalBars));
+        const barTone =
+          onu.signalQuality === 'optimal'
+            ? 'is-ok'
+            : onu.signalQuality === 'warning'
+            ? 'is-warn'
+            : 'is-danger';
+        const signalBarsHtml = Array.from({ length: totalBars }, (_, idx) =>
+          `<span class="crm-signal-bar ${idx < filledBars ? `is-filled ${barTone}` : ''}"></span>`
+        ).join('');
+
         smartBody.innerHTML = `
-          <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;">
-            <strong style="font-size:0.8rem;">${esc(onu.oltName || 'OLT')} · ${esc(onu.board)}/${esc(onu.port)}:${esc(onu.onuId)}</strong>
+          <div class="crm-smartolt-head">
+            <strong class="crm-smartolt-olt">${esc(onu.oltName || 'OLT')} · ${esc(onu.board)}/${esc(onu.port)}:${esc(onu.onuId)}</strong>
             <span class="crm-rp-badge ${stBadgeCls}">${esc(onu.status)}</span>
           </div>
-          <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;font-size:0.74rem;">
-            <div style="padding:6px 8px;border-radius:9px;background:var(--ui-panel);border:1px solid var(--ui-border);">
-              <div style="font-size:0.66rem;color:var(--ui-text-3);">Señal Óptica Rx</div>
-              <div style="display:flex;align-items:center;justify-content:space-between;margin-top:2px;">
-                <strong style="font-variant-numeric:tabular-nums;">${esc(onu.rxPower)}</strong>
-                <span class="crm-rp-badge ${sigCls}">${esc(onu.signalLabel)}</span>
-              </div>
+          <div class="crm-signal-meter-block">
+            <div class="crm-signal-meter-head">
+              <span class="crm-rp-kv-label">Señal Óptica Rx</span>
+              <span class="crm-signal-meter-val ${sigCls}">${esc(onu.rxPower)} · ${esc(onu.signalLabel)}</span>
             </div>
-            <div style="padding:6px 8px;border-radius:9px;background:var(--ui-panel);border:1px solid var(--ui-border);">
-              <div style="font-size:0.66rem;color:var(--ui-text-3);">Serial ONU (SN)</div>
-              <strong style="display:block;margin-top:2px;font-size:0.72rem;font-family:monospace;overflow:hidden;text-overflow:ellipsis;">${esc(onu.sn || onu.externalId)}</strong>
+            <div class="crm-signal-bars" role="img" aria-label="Calidad de señal óptica ${signalPct}%">
+              ${signalBarsHtml}
             </div>
           </div>
-          <div style="display:flex;gap:5px;flex-wrap:wrap;">
-            <button type="button" class="btn btn-secondary btn-sm js-smartolt-act" data-act="reboot" style="flex:1;justify-content:center;font-size:0.72rem;padding:5px 7px;">
+          <div class="crm-rp-kv-row" style="padding:2px 0;">
+            <span class="crm-rp-kv-label">Serial ONU</span>
+            <strong class="crm-rp-kv-val" style="font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:0.74rem;">${esc(onu.sn || onu.externalId)}</strong>
+          </div>
+          <div style="display:flex;gap:6px;margin-top:2px;">
+            <button type="button" class="btn btn-secondary btn-sm js-smartolt-act" data-act="reboot" style="flex:1;justify-content:center;font-size:0.74rem;padding:6px 8px;">
               <i class="ri-restart-line"></i> Reiniciar
             </button>
-            <button type="button" class="btn btn-secondary btn-sm js-smartolt-act" data-act="${isDisabled ? 'enable' : 'disable'}" style="flex:1;justify-content:center;font-size:0.72rem;padding:5px 7px;color:${isDisabled ? '#10b981' : '#ef4444'};">
+            <button type="button" class="btn btn-secondary btn-sm js-smartolt-act" data-act="${isDisabled ? 'enable' : 'disable'}" style="flex:1;justify-content:center;font-size:0.74rem;padding:6px 8px;color:${isDisabled ? '#059669' : '#dc2626'};">
               <i class="${isDisabled ? 'ri-wifi-line' : 'ri-wifi-off-line'}"></i> ${isDisabled ? 'Reconectar' : 'Suspender'}
             </button>
           </div>

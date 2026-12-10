@@ -165,17 +165,18 @@ export function svgIcon(name: IconName, size = 16, extraClass = ''): string {
   return `<svg class="crm-svg-icon ${extraClass}" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">${path}</svg>`;
 }
 
-export type BrandChannelName = 'all' | 'whatsapp' | 'facebook' | 'instagram' | 'tiktok';
+export type BrandChannelName = 'all' | 'whatsapp' | 'whatsapp2' | 'facebook' | 'instagram' | 'tiktok';
 
-const REMIX_BRAND_CLASSES: Record<BrandChannelName, string> = {
-  all: 'ri-chat-3-line',
-  whatsapp: 'ri-whatsapp-line',
-  facebook: 'ri-messenger-line',
-  instagram: 'ri-instagram-line',
-  tiktok: 'ri-tiktok-line',
+const FONTAWESOME_BRAND_CLASSES: Record<BrandChannelName, string> = {
+  all: 'fa-regular fa-comments',
+  whatsapp: 'fa-brands fa-whatsapp',
+  whatsapp2: 'fa-brands fa-whatsapp',
+  facebook: 'fa-brands fa-facebook-messenger',
+  instagram: 'fa-brands fa-instagram',
+  tiktok: 'fa-brands fa-tiktok',
 };
 
 export function filledBrandIcon(channel: BrandChannelName, size = 18, extraClass = ''): string {
-  const iconClass = REMIX_BRAND_CLASSES[channel] || REMIX_BRAND_CLASSES.all;
-  return `<i class="${iconClass} crm-brand-filled-icon ${extraClass}" style="font-size:${size}px;line-height:1;font-weight:400;display:inline-flex;align-items:center;justify-content:center;" aria-hidden="true"></i>`;
+  const iconClass = FONTAWESOME_BRAND_CLASSES[channel] || FONTAWESOME_BRAND_CLASSES.whatsapp;
+  return `<i class="${iconClass} crm-brand-filled-icon ${extraClass}" style="font-size:${size}px;line-height:1;display:inline-flex;align-items:center;justify-content:center;" aria-hidden="true"></i>`;
 }

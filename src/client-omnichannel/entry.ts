@@ -24,7 +24,7 @@ const state: OmnichannelSubState = {
   notes: [],
   users: [],
   selectedConversationId: null,
-  channelFilter: 'all',
+  channelFilter: 'whatsapp',
   tagFilter: '',
   searchQuery: '',
   sideDrawerTab: 'none',
