@@ -1,6 +1,7 @@
 import { FastifyPluginAsync } from "fastify";
 import { resolveTenantId } from "../tenants/tenants.service";
 import {
+  fetchSmartOltGraphBuffer,
   getSmartOltConfig,
   getSmartOltHealth,
   lookupOnuDiagnostics,
@@ -133,6 +134,34 @@ export const smartOltRoutes: FastifyPluginAsync = async (fastify) => {
       return reply.send(res);
     } catch (err) {
       return reply.status(400).send({ error: (err as Error).message });
+    }
+  });
+
+  fastify.post("/smartolt/onu/:externalId/resync", async (request, reply) => {
+    try {
+      const tenantId = resolveTenantId(request);
+      const { externalId } = request.params as { externalId: string };
+      const res = await runSmartOltOnuAction(tenantId, externalId, "resync");
+      return reply.send(res);
+    } catch (err) {
+      return reply.status(400).send({ error: (err as Error).message });
+    }
+  });
+
+  fastify.get("/smartolt/onu/:externalId/graph/:kind", async (request, reply) => {
+    try {
+      const tenantId = resolveTenantId(request);
+      const { externalId, kind } = request.params as { externalId: string; kind: string };
+      const period = String((request.query as any)?.period || "hourly");
+      const graphKind = kind === "signal" ? "signal" : "traffic";
+      const img = await fetchSmartOltGraphBuffer(tenantId, externalId, graphKind, period);
+      if (!img) return reply.status(404).send({ error: "Gráfico no disponible." });
+      return reply
+        .header("Content-Type", img.contentType)
+        .header("Cache-Control", "private, max-age=60")
+        .send(img.buffer);
+    } catch (err) {
+      return reply.status(500).send({ error: (err as Error).message });
     }
   });
 };

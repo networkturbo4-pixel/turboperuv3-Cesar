@@ -24,14 +24,29 @@ export interface SmartOltOnuDiagnostics {
   board: string;
   port: string;
   onuId: string;
-  status: string; // Online | LOS | Power fail | Offline | ...
+  gponChannel: string;
+  onuType: string;
+  status: string;
   adminStatus: string;
   rxPower: string;
   txPower: string;
   signalQuality: "optimal" | "warning" | "critical" | "unknown";
   signalLabel: string;
-  zone?: string;
-  odb?: string;
+  zone: string;
+  odb: string;
+  address: string;
+  authorizationDate: string;
+  mode: string;
+  wanVlan: string;
+  mgmtIp: string;
+  attachedVlans: string;
+  tr069Profile: string;
+  downloadProfile: string;
+  uploadProfile: string;
+  distance: string;
+  uptime: string;
+  servicePorts: any[];
+  ethernetPorts: any[];
 }
 
 const onuCache = new Map<string, { fetchedAt: number; list: any[] }>();
@@ -264,43 +279,106 @@ export async function lookupOnuDiagnostics(
   let rxPower = String(matched.signal_1310 || matched.onu_signal_value || matched.rx_power || "");
   let txPower = String(matched.signal_1490 || matched.tx_power || "");
 
+  let detailObj: any = matched;
   if (extId) {
-    const [stRes, sigRes] = await Promise.all([
+    const [stRes, sigRes, fullRes, spRes] = await Promise.all([
       smartOltRequest<any>(cfg, `/onu/get_onu_status/${encodeURIComponent(extId)}`, "GET").catch(() => null),
       smartOltRequest<any>(cfg, `/onu/get_onu_signal/${encodeURIComponent(extId)}`, "GET").catch(() => null),
+      smartOltRequest<any>(cfg, `/onu/get_onu_details/${encodeURIComponent(extId)}`, "GET").catch(() => null),
+      smartOltRequest<any>(cfg, `/onu/get_onu_speed_profiles/${encodeURIComponent(extId)}`, "GET").catch(() => null),
     ]);
     if (stRes?.onu_status) liveStatus = String(stRes.onu_status);
     if (sigRes) {
       rxPower = String(sigRes.onu_signal_1310 || sigRes.onu_signal_value || rxPower || "");
       txPower = String(sigRes.onu_signal_1490 || txPower || "");
     }
+    if (fullRes?.onu_details) {
+      detailObj = { ...matched, ...fullRes.onu_details };
+    }
+    if (spRes) {
+      if (spRes.upload_speed_profile_name) detailObj.upload_speed_profile_name = spRes.upload_speed_profile_name;
+      if (spRes.download_speed_profile_name) detailObj.download_speed_profile_name = spRes.download_speed_profile_name;
+    }
   }
 
   const sig = classifyOpticalSignal(rxPower);
+  const servicePorts = Array.isArray(detailObj.service_ports) ? detailObj.service_ports : [];
+  const ethernetPorts = Array.isArray(detailObj.ethernet_ports) ? detailObj.ethernet_ports : [];
+
   return {
     found: true,
     externalId: extId,
-    sn: String(matched.sn || ""),
-    name: String(matched.name || ""),
-    oltName: String(matched.olt_name || matched.olt_id || ""),
-    board: String(matched.board || ""),
-    port: String(matched.port || ""),
-    onuId: String(matched.onu || ""),
+    sn: String(detailObj.sn || ""),
+    name: String(detailObj.name || ""),
+    oltName: String(detailObj.olt_name || detailObj.olt_id || ""),
+    board: String(detailObj.board || ""),
+    port: String(detailObj.port || ""),
+    onuId: String(detailObj.onu || ""),
+    gponChannel: String(detailObj.pon_type || detailObj.gpon_channel || "GPON").toUpperCase(),
+    onuType: String(detailObj.onu_type_name || detailObj.onu_type || "—"),
     status: liveStatus,
-    adminStatus: String(matched.administrative_status || "enabled"),
+    adminStatus: String(detailObj.administrative_status || "enabled"),
     rxPower: rxPower || "—",
     txPower: txPower || "—",
     signalQuality: sig.quality,
     signalLabel: sig.label,
-    zone: String(matched.zone_name || ""),
-    odb: String(matched.odb_name || ""),
+    zone: String(detailObj.zone_name || "—"),
+    odb: String(detailObj.odb_name || detailObj.splitter || "—"),
+    address: String(detailObj.address || ""),
+    authorizationDate: String(detailObj.authorization_date || "—"),
+    mode: String(detailObj.mode || "Routing"),
+    wanVlan: String(detailObj.wan_vlan || detailObj.vlan || "—"),
+    mgmtIp: String(detailObj.mgmt_ip || detailObj.ip_address || "—"),
+    attachedVlans: Array.isArray(detailObj.attached_vlans)
+      ? detailObj.attached_vlans.join(", ")
+      : String(detailObj.attached_vlans || detailObj.vlan || "—"),
+    tr069Profile: String(detailObj.tr069_profile || "Inactive"),
+    downloadProfile: String(detailObj.download_speed_profile_name || servicePorts[0]?.download_speed || "—"),
+    uploadProfile: String(detailObj.upload_speed_profile_name || servicePorts[0]?.upload_speed || "—"),
+    distance: String(detailObj.distance || detailObj.onu_distance || ""),
+    uptime: String(detailObj.uptime || detailObj.onu_uptime || ""),
+    servicePorts,
+    ethernetPorts,
   };
+}
+
+export async function fetchSmartOltGraphBuffer(
+  tenantId: string,
+  externalId: string,
+  kind: "traffic" | "signal",
+  period = "hourly"
+): Promise<{ contentType: string; buffer: Buffer } | null> {
+  const cfg = await getSmartOltConfig(tenantId);
+  const base = normalizeSmartOltBaseUrl(cfg.subdomain);
+  if (!cfg.enabled || !base || !cfg.apiKey) return null;
+  const safeId = encodeURIComponent(String(externalId || "").trim());
+  const endpoint =
+    kind === "traffic"
+      ? `/onu/get_onu_traffic_graph/${safeId}/${encodeURIComponent(period)}`
+      : `/onu/get_onu_signal_graph/${safeId}`;
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 12000);
+  try {
+    const res = await fetch(`${base}${endpoint}`, {
+      headers: { "X-Token": cfg.apiKey },
+      signal: controller.signal,
+    });
+    if (!res.ok) return null;
+    const ct = res.headers.get("content-type") || "image/png";
+    if (!ct.startsWith("image/")) return null;
+    const ab = await res.arrayBuffer();
+    return { contentType: ct, buffer: Buffer.from(ab) };
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 export async function runSmartOltOnuAction(
   tenantId: string,
   externalId: string,
-  action: "reboot" | "enable" | "disable"
+  action: "reboot" | "enable" | "disable" | "resync"
 ): Promise<{ success: boolean; message: string }> {
   const cfg = await getSmartOltConfig(tenantId);
   if (!cfg.enabled || !cfg.subdomain || !cfg.apiKey) {
@@ -309,13 +387,16 @@ export async function runSmartOltOnuAction(
   const safeId = encodeURIComponent(String(externalId || "").trim());
   if (!safeId) throw new Error("Falta el identificador de la ONU.");
 
-  await smartOltRequest(cfg, `/onu/${action}/${safeId}`, "POST");
+  const endpoint =
+    action === "resync" ? `/onu/resync_config/${safeId}` : `/onu/${action}/${safeId}`;
+  await smartOltRequest(cfg, endpoint, "POST");
   onuCache.delete(tenantId);
 
   const labels = {
     reboot: "Reinicio remoto enviado a la ONU.",
     enable: "Servicio habilitado en SmartOLT.",
     disable: "Servicio suspendido en SmartOLT.",
+    resync: "Resincronización de configuración enviada a la ONU.",
   };
   return { success: true, message: labels[action] };
 }

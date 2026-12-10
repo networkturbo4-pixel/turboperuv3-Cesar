@@ -25985,11 +25985,12 @@
             <button type="button" onclick="toggleCustomerStatus(${c.id}, '${c.status}').then(()=>openCustomer360Drawer(${c.id}, activeCustomer360Tab))" class="h-7 px-2.5 rounded-lg ${isSuspended ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400' : 'bg-rose-500/15 text-rose-600 dark:text-rose-400'} text-[11px] font-semibold inline-flex items-center gap-1 ml-auto transition"><i class="${isSuspended ? 'ri-play-circle-line' : 'ri-pause-circle-line'} text-sm" aria-hidden="true"></i>${isSuspended ? 'Reactivar' : 'Suspender'}</button>
           </div>
 
-          <!-- Pestañas 360 -->
-          <div class="flex flex-wrap items-center gap-1 pt-1">
-            ${tabBtn('overview', 'Resumen & Red', 'ri-router-line')}
-            ${tabBtn('billing', 'Facturación', 'ri-bill-line')}
-            ${tabBtn('ops', 'Equipos & KYC', 'ri-tools-line')}
+          <!-- Pestañas 360 estilo Apple Segmented -->
+          <div class="grid grid-cols-5 gap-1 p-1 rounded-xl bg-slate-100 dark:bg-white/[0.04] border border-slate-200/80 dark:border-white/10">
+            ${tabBtn('overview', 'Resumen', 'ri-dashboard-3-line')}
+            ${tabBtn('olt', 'OLT / ONU', 'ri-router-line')}
+            ${tabBtn('billing', 'Pagos', 'ri-bill-line')}
+            ${tabBtn('ops', 'Equipos', 'ri-tools-line')}
             ${tabBtn('timeline', 'Timeline', 'ri-history-line')}
           </div>
         </div>
@@ -25998,34 +25999,44 @@
         <div class="flex-1 overflow-y-auto px-5 py-4 space-y-4 text-xs">
           ${activeCustomer360Tab === 'overview' ? `
             <div class="space-y-3">
-              <div class="p-3.5 rounded-xl bg-slate-50 dark:bg-white/[0.03] border border-slate-200 dark:border-white/10 space-y-2">
+              <!-- Resumen rápido SmartOLT en vivo -->
+              <div id="c360-smartolt-mini" class="hidden p-3.5 rounded-2xl bg-slate-50 dark:bg-white/[0.03] border border-slate-200 dark:border-white/10 space-y-2"></div>
+
+              <div class="p-3.5 rounded-2xl bg-slate-50 dark:bg-white/[0.03] border border-slate-200 dark:border-white/10 space-y-2">
                 <div class="flex items-center justify-between">
                   <span class="font-semibold text-slate-700 dark:text-slate-200">Servicio y Red FTTH</span>
-                  <button type="button" onclick="runCustomer360Action('log_diagnostic')" class="text-[11px] font-semibold dynamic-primary-text hover:underline inline-flex items-center gap-1"><i class="ri-pulse-line" aria-hidden="true"></i>Ejecutar diagnóstico</button>
+                  <button type="button" onclick="activeCustomer360Tab='olt'; renderCustomer360Drawer(currentCustomers.find(x=>x.id===${c.id}));" class="text-[11px] font-semibold dynamic-primary-text hover:underline inline-flex items-center gap-1"><i class="ri-router-line" aria-hidden="true"></i>Ver telemetría OLT</button>
                 </div>
                 <div class="grid grid-cols-2 gap-2 text-[11.5px]">
-                  <div><span class="text-slate-500 block">Plan</span><strong class="text-slate-900 dark:text-white">${escapeHtml(c.serviceName || 'Estándar')}</strong></div>
-                  <div><span class="text-slate-500 block">Velocidad</span><strong class="text-slate-900 dark:text-white">${escapeHtml(c.serviceSpeed || '--')}</strong></div>
-                  <div><span class="text-slate-500 block">IP Asignada</span><strong class="tabular-nums text-slate-900 dark:text-white">${escapeHtml(c.assignedIp || 'Dinámica')}</strong></div>
-                  <div><span class="text-slate-500 block">Caja NAP / Puerto</span><strong class="text-slate-900 dark:text-white">${escapeHtml(c.napCode || 'Sin asignar')}</strong></div>
+                  <div class="min-w-0"><span class="text-slate-500 block">Plan</span><strong class="text-slate-900 dark:text-white truncate block">${escapeHtml(c.serviceName || 'Estándar')}</strong></div>
+                  <div class="min-w-0"><span class="text-slate-500 block">Velocidad</span><strong class="text-slate-900 dark:text-white truncate block">${escapeHtml(c.serviceSpeed || '--')}</strong></div>
+                  <div class="min-w-0"><span class="text-slate-500 block">IP Asignada</span><strong class="tabular-nums text-slate-900 dark:text-white truncate block">${escapeHtml(c.assignedIp || 'Dinámica')}</strong></div>
+                  <div class="min-w-0"><span class="text-slate-500 block">Caja NAP / Puerto</span><strong class="text-slate-900 dark:text-white truncate block">${escapeHtml(c.napCode || 'Sin asignar')}</strong></div>
                 </div>
               </div>
 
-              <div class="p-3.5 rounded-xl bg-slate-50 dark:bg-white/[0.03] border border-slate-200 dark:border-white/10 space-y-2">
+              <div class="p-3.5 rounded-2xl bg-slate-50 dark:bg-white/[0.03] border border-slate-200 dark:border-white/10 space-y-2">
                 <div class="flex items-center justify-between">
                   <span class="font-semibold text-slate-700 dark:text-slate-200">Ubicación y Traslado</span>
                   <a href="${mapUrl}" target="_blank" class="text-[11px] font-semibold dynamic-primary-text hover:underline inline-flex items-center gap-1"><i class="ri-map-pin-2-line" aria-hidden="true"></i>Abrir en Google Maps</a>
                 </div>
-                <p class="text-slate-700 dark:text-slate-300">${escapeHtml(c.address || 'Sin dirección')}</p>
+                <p class="text-slate-700 dark:text-slate-300 break-words">${escapeHtml(c.address || 'Sin dirección')}</p>
                 ${c.latitude && c.longitude ? `<div class="text-[11px] tabular-nums text-slate-500">GPS: ${escapeHtml(c.latitude)}, ${escapeHtml(c.longitude)}</div>` : ''}
                 <button type="button" onclick="const addr=prompt('Nueva dirección de traslado:', '${escapeHtml(c.address || '')}'); if(addr){ const nap=prompt('Nueva Caja NAP / Puerto (opcional):', '${escapeHtml(c.napCode || '')}')||''; runCustomer360Action('register_transfer',{address:addr,napCode:nap}); }" class="h-7 px-2.5 rounded-lg bg-white dark:bg-white/5 border border-slate-200 dark:border-white/10 text-[11px] font-medium">Registrar traslado de domicilio</button>
               </div>
 
-              <div class="p-3.5 rounded-xl bg-slate-50 dark:bg-white/[0.03] border border-slate-200 dark:border-white/10 space-y-2">
+              <div class="p-3.5 rounded-2xl bg-slate-50 dark:bg-white/[0.03] border border-slate-200 dark:border-white/10 space-y-2">
                 <span class="font-semibold text-slate-700 dark:text-slate-200 block">Etiquetas de segmentación (Tags)</span>
                 <div class="flex flex-wrap gap-1.5">
                   ${presetTags.map(t => `<button type="button" onclick="toggleCustomer360Tag('${t}')" class="px-2.5 py-1 rounded-full text-[11px] font-medium border transition ${currentTags.includes(t) ? 'btn-brand-primary border-transparent' : 'bg-white dark:bg-white/5 border-slate-200 dark:border-white/10 text-slate-600 dark:text-slate-300'}">${t}</button>`).join('')}
                 </div>
+              </div>
+            </div>
+          ` : activeCustomer360Tab === 'olt' ? `
+            <div id="c360-smartolt-full" class="space-y-3">
+              <div class="p-6 rounded-2xl bg-slate-50 dark:bg-white/[0.03] border border-slate-200 dark:border-white/10 text-center text-slate-500">
+                <i class="ri-loader-4-line animate-spin text-xl inline-block mb-1"></i>
+                <div>Consultando telemetría en vivo desde SmartOLT…</div>
               </div>
             </div>
           ` : activeCustomer360Tab === 'billing' ? `
@@ -26093,7 +26104,243 @@
           `}
         </div>
       `;
+      if (activeCustomer360Tab === 'overview' || activeCustomer360Tab === 'olt') {
+        void loadCustomer360SmartOlt(c, '', false);
+      }
     }
+
+    async function runCustomer360SmartOltAction(externalId, action, customerId) {
+      if (action === 'disable' && !confirm(`¿Suspender la ONU ${externalId} en SmartOLT?`)) return;
+      try {
+        const res = await fetch(`/api/smartolt/onu/${encodeURIComponent(externalId)}/${action}`, { method: 'POST' });
+        const data = await res.json();
+        if (data.success) {
+          showToast(data.message || 'Comando SmartOLT ejecutado', 'success');
+          const c = (currentCustomers || []).find(x => Number(x.id) === Number(customerId));
+          if (c) setTimeout(() => loadCustomer360SmartOlt(c, externalId, true), 1200);
+        } else {
+          showToast(data.error || 'Error ejecutando acción en SmartOLT', 'error');
+        }
+      } catch {
+        showToast('Error de red comunicando con SmartOLT', 'error');
+      }
+    }
+    window.runCustomer360SmartOltAction = runCustomer360SmartOltAction;
+
+    async function loadCustomer360SmartOlt(c, manualSerial = '', force = false) {
+      const miniEl = document.getElementById('c360-smartolt-mini');
+      const fullEl = document.getElementById('c360-smartolt-full');
+      if (!miniEl && !fullEl) return;
+
+      try {
+        const params = new URLSearchParams();
+        if (manualSerial) params.set('serial', manualSerial);
+        else if (c.equipmentSerial) params.set('serial', String(c.equipmentSerial));
+        if (c.customerCode) params.set('customerCode', String(c.customerCode));
+        if (c.fullName) params.set('name', String(c.fullName));
+        if (force) params.set('force', '1');
+
+        const res = await fetch(`/api/smartolt/onu/lookup?${params.toString()}`);
+        const data = await res.json();
+        if (!data?.enabled) {
+          if (fullEl) {
+            fullEl.innerHTML = `<div class="p-6 rounded-2xl bg-slate-50 dark:bg-white/[0.03] border border-slate-200 dark:border-white/10 text-center space-y-2">
+              <i class="ri-router-line text-2xl text-slate-400"></i>
+              <div class="font-semibold text-slate-700 dark:text-slate-200">SmartOLT no está activado</div>
+              <p class="text-[11px] text-slate-500">Configura tu subdominio y API Key en Conexiones → SmartOLT FTTH.</p>
+            </div>`;
+          }
+          return;
+        }
+
+        const onu = data.onu;
+        if (!onu) {
+          if (fullEl) {
+            fullEl.innerHTML = `<div class="p-4 rounded-2xl bg-slate-50 dark:bg-white/[0.03] border border-slate-200 dark:border-white/10 space-y-2.5">
+              <div class="font-semibold text-slate-700 dark:text-slate-200">No se encontró ONU vinculada automáticamente</div>
+              <p class="text-[11px] text-slate-500">Ingresa el Serial (SN) o External ID de SmartOLT (ej. ZTEGDAC278D1):</p>
+              <div class="flex gap-2">
+                <input type="text" id="c360-olt-sn-search" class="flex-1 h-9 px-3 rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-white/5 text-xs" placeholder="Serial SN o External ID…" value="${escapeHtml(manualSerial)}" />
+                <button type="button" onclick="const v=document.getElementById('c360-olt-sn-search')?.value?.trim(); if(v) loadCustomer360SmartOlt(currentCustomers.find(x=>x.id===${c.id}), v, true);" class="h-9 px-4 rounded-xl btn-brand-primary text-xs font-semibold">Consultar OLT</button>
+              </div>
+            </div>`;
+          }
+          return;
+        }
+
+        const stLower = String(onu.status || '').toLowerCase();
+        const stCls = stLower.includes('online')
+          ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400'
+          : stLower.includes('power')
+          ? 'bg-amber-500/15 text-amber-600 dark:text-amber-400'
+          : 'bg-rose-500/15 text-rose-600 dark:text-rose-400';
+
+        const sigPct = (raw) => {
+          const m = String(raw || '').match(/-?\d+(?:\.\d+)?/);
+          if (!m) return 0;
+          const v = Number(m[0]);
+          return Math.max(8, Math.min(100, Math.round(((v + 35) / 25) * 100)));
+        };
+        const isDisabled = String(onu.adminStatus || '').toLowerCase() === 'disabled';
+
+        if (miniEl) {
+          miniEl.classList.remove('hidden');
+          miniEl.innerHTML = `
+            <div class="flex items-center justify-between gap-2">
+              <div class="flex items-center gap-2 min-w-0">
+                <i class="ri-router-line text-base dynamic-primary-text"></i>
+                <strong class="text-slate-800 dark:text-slate-100 truncate">${escapeHtml(onu.oltName || 'OLT')} · ${escapeHtml(onu.board)}/${escapeHtml(onu.port)}:${escapeHtml(onu.onuId)}</strong>
+              </div>
+              <span class="px-2 py-0.5 rounded-full text-[10.5px] font-semibold ${stCls} shrink-0">${escapeHtml(onu.status)}</span>
+            </div>
+            <div class="grid grid-cols-3 gap-2 text-[11px]">
+              <div class="p-2 rounded-xl bg-white dark:bg-white/[0.04] border border-slate-200/80 dark:border-white/10">
+                <span class="text-[10px] text-slate-400 block">ONU Rx 1490nm</span>
+                <strong class="tabular-nums text-emerald-600 dark:text-emerald-400">${escapeHtml(onu.rxPower)}</strong>
+              </div>
+              <div class="p-2 rounded-xl bg-white dark:bg-white/[0.04] border border-slate-200/80 dark:border-white/10">
+                <span class="text-[10px] text-slate-400 block">OLT Rx 1310nm</span>
+                <strong class="tabular-nums text-slate-800 dark:text-slate-100">${escapeHtml(onu.txPower)}</strong>
+              </div>
+              <div class="p-2 rounded-xl bg-white dark:bg-white/[0.04] border border-slate-200/80 dark:border-white/10">
+                <span class="text-[10px] text-slate-400 block">Serial SN</span>
+                <strong class="font-mono text-[10.5px] text-slate-800 dark:text-slate-100 truncate block">${escapeHtml(onu.sn || onu.externalId)}</strong>
+              </div>
+            </div>
+          `;
+        }
+
+        if (fullEl) {
+          const ts = Date.now();
+          const trafficGraphUrl = `/api/smartolt/onu/${encodeURIComponent(onu.externalId)}/graph/traffic?period=hourly&_=${ts}`;
+          const signalGraphUrl = `/api/smartolt/onu/${encodeURIComponent(onu.externalId)}/graph/signal?_=${ts}`;
+
+          const spRows = Array.isArray(onu.servicePorts) && onu.servicePorts.length > 0
+            ? onu.servicePorts.map(sp => `
+                <tr class="border-t border-slate-200/70 dark:border-white/10">
+                  <td class="py-1.5 pr-2 font-medium">${escapeHtml(sp.service || 'Internet')}</td>
+                  <td class="py-1.5 pr-2 tabular-nums">${escapeHtml(sp.vlan || onu.wanVlan)}</td>
+                  <td class="py-1.5 pr-2 truncate">${escapeHtml(sp.download_speed || onu.downloadProfile)}</td>
+                  <td class="py-1.5 truncate">${escapeHtml(sp.upload_speed || onu.uploadProfile)}</td>
+                </tr>`).join('')
+            : `<tr class="border-t border-slate-200/70 dark:border-white/10">
+                <td class="py-1.5 pr-2 font-medium">Internet</td>
+                <td class="py-1.5 pr-2 tabular-nums">${escapeHtml(onu.wanVlan)}</td>
+                <td class="py-1.5 pr-2 truncate">${escapeHtml(onu.downloadProfile)}</td>
+                <td class="py-1.5 truncate">${escapeHtml(onu.uploadProfile)}</td>
+              </tr>`;
+
+          const ethRows = Array.isArray(onu.ethernetPorts) && onu.ethernetPorts.length > 0
+            ? `<div class="p-3.5 rounded-2xl bg-slate-50 dark:bg-white/[0.03] border border-slate-200 dark:border-white/10 space-y-2">
+                <span class="font-semibold text-slate-700 dark:text-slate-200 block">Puertos Ethernet de la ONU</span>
+                <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                  ${onu.ethernetPorts.map(ep => `
+                    <div class="p-2 rounded-xl bg-white dark:bg-white/[0.04] border border-slate-200/80 dark:border-white/10 text-[11px]">
+                      <strong class="block font-mono">${escapeHtml(ep.port || ep.name || 'eth')}</strong>
+                      <span class="text-[10px] ${String(ep.admin_state || '').toLowerCase() === 'enabled' ? 'text-emerald-600 dark:text-emerald-400' : 'text-slate-400'}">${escapeHtml(ep.admin_state || 'Enabled')} · ${escapeHtml(ep.mode || 'LAN')}</span>
+                    </div>
+                  `).join('')}
+                </div>
+              </div>`
+            : '';
+
+          fullEl.innerHTML = `
+            <!-- Cabecera Live Status + Acciones OLT -->
+            <div class="p-4 rounded-2xl bg-slate-900 text-white space-y-3 border border-white/10">
+              <div class="flex items-start justify-between gap-2">
+                <div class="min-w-0">
+                  <div class="text-[10.5px] uppercase tracking-wider text-slate-400 font-semibold">${escapeHtml(onu.gponChannel)} · ${escapeHtml(onu.oltName)}</div>
+                  <div class="text-sm font-bold font-mono truncate mt-0.5">gpon-onu_0/${escapeHtml(onu.board)}/${escapeHtml(onu.port)}:${escapeHtml(onu.onuId)}</div>
+                  <div class="text-[11px] text-slate-400 mt-0.5">SN: <span class="text-white font-mono">${escapeHtml(onu.sn)}</span> · ${escapeHtml(onu.onuType)}</div>
+                </div>
+                <div class="flex flex-col items-end gap-1 shrink-0">
+                  <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold ${stCls}">${escapeHtml(onu.status)}</span>
+                  ${onu.uptime || onu.distance ? `<span class="text-[10.5px] text-slate-400 tabular-nums">${[onu.uptime, onu.distance].filter(Boolean).join(' · ')}</span>` : ''}
+                </div>
+              </div>
+
+              <!-- Medidores duales de Potencia Óptica -->
+              <div class="grid grid-cols-2 gap-2.5">
+                <div class="p-2.5 rounded-xl bg-white/[0.06] border border-white/10">
+                  <div class="flex items-center justify-between text-[10.5px] text-slate-300">
+                    <span>ONU Rx 1490nm</span>
+                    <span class="font-semibold text-emerald-400">${escapeHtml(onu.signalLabel)}</span>
+                  </div>
+                  <div class="text-base font-bold tabular-nums text-white mt-0.5">${escapeHtml(onu.rxPower)}</div>
+                  <div class="h-1.5 rounded-full bg-white/10 mt-1.5 overflow-hidden">
+                    <div class="h-full rounded-full bg-gradient-to-r from-rose-500 via-amber-400 to-emerald-400" style="width:${sigPct(onu.rxPower)}%"></div>
+                  </div>
+                </div>
+                <div class="p-2.5 rounded-xl bg-white/[0.06] border border-white/10">
+                  <div class="flex items-center justify-between text-[10.5px] text-slate-300">
+                    <span>OLT Rx 1310nm</span>
+                    <span class="text-slate-400">Retorno</span>
+                  </div>
+                  <div class="text-base font-bold tabular-nums text-white mt-0.5">${escapeHtml(onu.txPower)}</div>
+                  <div class="h-1.5 rounded-full bg-white/10 mt-1.5 overflow-hidden">
+                    <div class="h-full rounded-full bg-gradient-to-r from-rose-500 via-amber-400 to-emerald-400" style="width:${sigPct(onu.txPower)}%"></div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Botones de control remoto OLT -->
+              <div class="flex flex-wrap gap-1.5 pt-1">
+                <button type="button" onclick="runCustomer360SmartOltAction('${escapeHtml(onu.externalId)}','reboot',${c.id})" class="h-8 px-3 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 text-[11px] font-semibold inline-flex items-center gap-1 transition"><i class="ri-restart-line"></i>Reboot</button>
+                <button type="button" onclick="runCustomer360SmartOltAction('${escapeHtml(onu.externalId)}','resync',${c.id})" class="h-8 px-3 rounded-xl bg-sky-500/20 hover:bg-sky-500/30 text-sky-300 text-[11px] font-semibold inline-flex items-center gap-1 transition"><i class="ri-refresh-line"></i>Resync config</button>
+                <button type="button" onclick="runCustomer360SmartOltAction('${escapeHtml(onu.externalId)}','${isDisabled ? 'enable' : 'disable'}',${c.id})" class="h-8 px-3 rounded-xl ${isDisabled ? 'bg-emerald-500/20 text-emerald-300' : 'bg-rose-500/20 text-rose-300'} text-[11px] font-semibold inline-flex items-center gap-1 transition"><i class="${isDisabled ? 'ri-wifi-line' : 'ri-wifi-off-line'}"></i>${isDisabled ? 'Habilitar ONU' : 'Suspender ONU'}</button>
+                <button type="button" onclick="loadCustomer360SmartOlt(currentCustomers.find(x=>x.id===${c.id}),'${escapeHtml(onu.externalId)}',true)" class="h-8 px-2.5 rounded-xl bg-white/10 hover:bg-white/15 text-slate-200 text-[11px] font-medium inline-flex items-center gap-1 ml-auto transition"><i class="ri-loop-left-line"></i>Actualizar</button>
+              </div>
+            </div>
+
+            <!-- Gráficos en vivo Traffic & Signal -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              <div class="p-2.5 rounded-2xl bg-slate-50 dark:bg-white/[0.03] border border-slate-200 dark:border-white/10 space-y-1.5">
+                <div class="text-[11px] font-semibold text-slate-600 dark:text-slate-300">Historial de Tráfico (1h)</div>
+                <img src="${trafficGraphUrl}" alt="Tráfico ONU" class="w-full rounded-xl bg-slate-950/90 object-contain min-h-[110px]" onerror="this.parentElement.style.display='none'" />
+              </div>
+              <div class="p-2.5 rounded-2xl bg-slate-50 dark:bg-white/[0.03] border border-slate-200 dark:border-white/10 space-y-1.5">
+                <div class="text-[11px] font-semibold text-slate-600 dark:text-slate-300">Historial de Señal Óptica</div>
+                <img src="${signalGraphUrl}" alt="Señal ONU" class="w-full rounded-xl bg-slate-950/90 object-contain min-h-[110px]" onerror="this.parentElement.style.display='none'" />
+              </div>
+            </div>
+
+            <!-- Datos técnicos completos de la OLT -->
+            <div class="p-3.5 rounded-2xl bg-slate-50 dark:bg-white/[0.03] border border-slate-200 dark:border-white/10 space-y-2">
+              <span class="font-semibold text-slate-700 dark:text-slate-200 block">Topología y Configuración PON</span>
+              <div class="grid grid-cols-2 sm:grid-cols-3 gap-2.5 text-[11px]">
+                <div class="min-w-0"><span class="text-slate-400 block">Zona</span><strong class="truncate block">${escapeHtml(onu.zone)}</strong></div>
+                <div class="min-w-0"><span class="text-slate-400 block">Splitter / ODB</span><strong class="truncate block">${escapeHtml(onu.odb)}</strong></div>
+                <div class="min-w-0"><span class="text-slate-400 block">Modo ONU</span><strong class="truncate block">${escapeHtml(onu.mode)}</strong></div>
+                <div class="min-w-0"><span class="text-slate-400 block">WAN VLAN</span><strong class="tabular-nums block">${escapeHtml(onu.wanVlan)}</strong></div>
+                <div class="min-w-0"><span class="text-slate-400 block">Mgmt IP</span><strong class="tabular-nums truncate block">${escapeHtml(onu.mgmtIp)}</strong></div>
+                <div class="min-w-0"><span class="text-slate-400 block">VLANs Adjuntas</span><strong class="tabular-nums truncate block">${escapeHtml(onu.attachedVlans)}</strong></div>
+                <div class="min-w-0"><span class="text-slate-400 block">TR-069</span><strong class="truncate block">${escapeHtml(onu.tr069Profile)}</strong></div>
+                <div class="min-w-0"><span class="text-slate-400 block">Autorizado el</span><strong class="tabular-nums truncate block">${escapeHtml(onu.authorizationDate)}</strong></div>
+                <div class="min-w-0"><span class="text-slate-400 block">External ID</span><strong class="font-mono truncate block">${escapeHtml(onu.externalId)}</strong></div>
+              </div>
+            </div>
+
+            <!-- Perfiles de velocidad -->
+            <div class="p-3.5 rounded-2xl bg-slate-50 dark:bg-white/[0.03] border border-slate-200 dark:border-white/10 space-y-2">
+              <span class="font-semibold text-slate-700 dark:text-slate-200 block">Perfiles de Velocidad (Speed Profiles)</span>
+              <table class="w-full text-left text-[11px]">
+                <thead class="text-slate-400">
+                  <tr><th class="pb-1 pr-2">Servicio</th><th class="pb-1 pr-2">VLAN</th><th class="pb-1 pr-2">Download</th><th class="pb-1">Upload</th></tr>
+                </thead>
+                <tbody>${spRows}</tbody>
+              </table>
+            </div>
+
+            ${ethRows}
+          `;
+        }
+      } catch {
+        if (fullEl) {
+          fullEl.innerHTML = `<div class="p-4 rounded-2xl bg-rose-500/10 border border-rose-500/20 text-rose-500 text-xs">No se pudo consultar SmartOLT en este momento.</div>`;
+        }
+      }
+    }
+    window.loadCustomer360SmartOlt = loadCustomer360SmartOlt;
 
     function handleCustomerSearch(query) {
       const q = query.toLowerCase();
