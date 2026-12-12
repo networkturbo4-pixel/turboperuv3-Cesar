@@ -11,6 +11,7 @@ import {
   getSmartOltCatalogs,
   getSmartOltConfig,
   getSmartOltHealth,
+  getSmartOltLastSync,
   getUnconfiguredOnus,
   listAllOnusSummary,
   lookupOnuDiagnostics,
@@ -139,16 +140,24 @@ export const smartOltRoutes: FastifyPluginAsync = async (fastify) => {
 
   // === OLTs, Tarjetas, Puertos PON & Catálogos ===
   fastify.get("/smartolt/olts", async (request, reply) => {
+    const tenantId = resolveTenantId(request);
     try {
-      const tenantId = resolveTenantId(request);
       const cfg = await getSmartOltConfig(tenantId);
       if (!cfg.enabled || !cfg.subdomain || !cfg.apiKey) {
         return reply.send({ success: true, enabled: false, olts: [] });
       }
-      const olts = await getSmartOltHealth(tenantId);
-      return reply.send({ success: true, enabled: true, olts });
+      const force = String((request.query as any)?.force || "") === "1";
+      const olts = await getSmartOltHealth(tenantId, force);
+      return reply.send({ success: true, enabled: true, olts, lastSyncedAt: getSmartOltLastSync(tenantId) });
     } catch (err) {
-      return reply.status(500).send({ error: (err as Error).message });
+      return reply.send({
+        success: true,
+        enabled: true,
+        degraded: true,
+        warning: (err as Error).message,
+        olts: [],
+        lastSyncedAt: getSmartOltLastSync(tenantId),
+      });
     }
   });
 
@@ -159,7 +168,14 @@ export const smartOltRoutes: FastifyPluginAsync = async (fastify) => {
       const details = await getOltCardsAndPorts(tenantId, oltId);
       return reply.send({ success: true, ...details });
     } catch (err) {
-      return reply.status(500).send({ error: (err as Error).message });
+      return reply.send({
+        success: true,
+        degraded: true,
+        warning: (err as Error).message,
+        cards: [],
+        ponPorts: [],
+        vlans: [],
+      });
     }
   });
 
@@ -170,14 +186,19 @@ export const smartOltRoutes: FastifyPluginAsync = async (fastify) => {
       const catalogs = await getSmartOltCatalogs(tenantId, force);
       return reply.send({ success: true, catalogs });
     } catch (err) {
-      return reply.status(500).send({ error: (err as Error).message });
+      return reply.send({
+        success: true,
+        degraded: true,
+        warning: (err as Error).message,
+        catalogs: { olts: [], zones: [], odbs: [], onuTypes: [], speedProfiles: [], tr069Profiles: [] },
+      });
     }
   });
 
   // === Inventario Global de ONUs ===
   fastify.get("/smartolt/onus", async (request, reply) => {
+    const tenantId = resolveTenantId(request);
     try {
-      const tenantId = resolveTenantId(request);
       const force = String((request.query as any)?.force || "") === "1";
       const { enabled, onus } = await listAllOnusSummary(tenantId, force);
       if (!enabled) {
@@ -222,6 +243,7 @@ export const smartOltRoutes: FastifyPluginAsync = async (fastify) => {
       return reply.send({
         success: true,
         enabled: true,
+        lastSyncedAt: getSmartOltLastSync(tenantId),
         stats: {
           total: enriched.length,
           online,
@@ -235,7 +257,15 @@ export const smartOltRoutes: FastifyPluginAsync = async (fastify) => {
         onus: enriched,
       });
     } catch (err) {
-      return reply.status(500).send({ error: (err as Error).message });
+      return reply.send({
+        success: true,
+        enabled: true,
+        degraded: true,
+        warning: (err as Error).message,
+        lastSyncedAt: getSmartOltLastSync(tenantId),
+        stats: { total: 0, online: 0, los: 0, powerFail: 0, offline: 0, disabled: 0, criticalSignal: 0, warningSignal: 0 },
+        onus: [],
+      });
     }
   });
 
@@ -244,14 +274,22 @@ export const smartOltRoutes: FastifyPluginAsync = async (fastify) => {
     try {
       const tenantId = resolveTenantId(request);
       const oltId = String((request.query as any)?.oltId || "").trim() || undefined;
+      const force = String((request.query as any)?.force || "") === "1";
       const cfg = await getSmartOltConfig(tenantId);
       if (!cfg.enabled || !cfg.subdomain || !cfg.apiKey) {
         return reply.send({ success: true, enabled: false, onus: [] });
       }
-      const onus = await getUnconfiguredOnus(tenantId, oltId);
+      const onus = await getUnconfiguredOnus(tenantId, oltId, force);
       return reply.send({ success: true, enabled: true, count: onus.length, onus });
     } catch (err) {
-      return reply.status(500).send({ error: (err as Error).message });
+      return reply.send({
+        success: true,
+        enabled: true,
+        degraded: true,
+        warning: (err as Error).message,
+        count: 0,
+        onus: [],
+      });
     }
   });
 
@@ -433,7 +471,16 @@ export const smartOltRoutes: FastifyPluginAsync = async (fastify) => {
         warningSignals,
       });
     } catch (err) {
-      return reply.status(500).send({ error: (err as Error).message });
+      return reply.send({
+        success: true,
+        enabled: true,
+        degraded: true,
+        warning: (err as Error).message,
+        summary: { outagesCount: 0, affectedOnus: 0, criticalCount: 0, warningCount: 0 },
+        ponOutages: [],
+        criticalSignals: [],
+        warningSignals: [],
+      });
     }
   });
 

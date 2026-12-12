@@ -4,6 +4,8 @@
     loading: false,
     enabled: true,
     lastError: '',
+    lastSyncedAt: null,
+    autoSyncTimer: null,
     olts: [],
     selectedOltId: null,
     selectedOltDetails: null,
@@ -146,7 +148,9 @@
               <div class="min-w-0">
                 <div class="flex items-center gap-2">
                   <h2 class="text-xl sm:text-2xl font-bold tracking-tight whitespace-nowrap" style="color:var(--ui-ink);">Gestión OLT & Red FTTH</h2>
-                  <span class="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 whitespace-nowrap">SmartOLT Conectado</span>
+                  <span class="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 whitespace-nowrap">
+                    ${state.loading ? 'Sincronizando…' : state.lastSyncedAt ? `Actualizado ${new Date(state.lastSyncedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })}` : 'SmartOLT Conectado'}
+                  </span>
                 </div>
                 <p class="text-xs truncate" style="color:var(--ui-ink-muted);">Monitoreo óptico en vivo, aprovisionamiento de ONUs, detección de cortes PON y avisos a clientes</p>
               </div>
@@ -1218,17 +1222,29 @@
   // =========================================================
   // ACCIONES Y CARGA DE DATOS
   // =========================================================
-  async function load(force = false) {
+  function ensureAutoSync() {
+    if (state.autoSyncTimer) return;
+    state.autoSyncTimer = setInterval(() => {
+      const tab = document.getElementById('tab-olt');
+      if (!tab || tab.classList.contains('hidden')) return;
+      if (document.hidden || state.loading) return;
+      void load(true, true);
+    }, 60_000);
+  }
+
+  async function load(force = false, silent = false) {
+    if (state.loading) return;
     state.loading = true;
+    ensureAutoSync();
     const root = document.getElementById('olt-module-root');
-    if (root && !state.onus.length && !state.olts.length) {
+    if (!silent && root && !state.onus.length && !state.olts.length) {
       root.innerHTML = `<div class="py-16 text-center text-xs" style="color:var(--ui-ink-muted);"><i class="ri-loader-4-line animate-spin text-2xl block mb-2"></i>Conectando con SmartOLT y cargando telemetría de red…</div>`;
     }
     try {
       const q = force ? '?force=1' : '';
-      // Cargar primero OLTs y ONUs (evita saturar SmartOLT con 15+ conexiones simultáneas)
+      // Cargar primero OLTs y ONUs (evita saturar SmartOLT con conexiones simultáneas)
       const [oltsRes, onusRes] = await Promise.all([
-        api('/api/smartolt/olts'),
+        api(`/api/smartolt/olts${q}`),
         api(`/api/smartolt/onus${q}`),
       ]);
 
@@ -1239,21 +1255,37 @@
         return;
       }
 
+      // Si hubo degradación transitoria pero ya tenemos datos previos, conservarlos y avisar suavemente
+      const warnings = [oltsRes.warning, onusRes.warning].filter(Boolean);
+      if (!oltsRes.degraded && Array.isArray(oltsRes.olts)) {
+        state.olts = oltsRes.olts;
+      }
+      if (!onusRes.degraded && Array.isArray(onusRes.onus)) {
+        state.onus = onusRes.onus;
+        state.stats = onusRes.stats || state.stats;
+      }
+      if (onusRes.lastSyncedAt || oltsRes.lastSyncedAt) {
+        state.lastSyncedAt = onusRes.lastSyncedAt || oltsRes.lastSyncedAt;
+      }
+
       // Luego cargar alertas (reutiliza caché de ONUs), sin autorizar y catálogos
       const [alertsRes, unconfRes, catRes] = await Promise.all([
-        api('/api/smartolt/alerts').catch(() => ({ enabled: true, ponOutages: [], criticalSignals: [], warningSignals: [], summary: {} })),
-        api('/api/smartolt/unconfigured').catch(() => ({ enabled: true, onus: [] })),
-        api(`/api/smartolt/catalogs${q}`).catch(() => ({ catalogs: state.catalogs })),
+        api('/api/smartolt/alerts').catch(() => ({ enabled: true, degraded: true, ponOutages: [], criticalSignals: [], warningSignals: [], summary: {} })),
+        api(`/api/smartolt/unconfigured${q}`).catch(() => ({ enabled: true, degraded: true, onus: [] })),
+        api('/api/smartolt/catalogs').catch(() => ({ degraded: true, catalogs: state.catalogs })),
       ]);
 
       state.enabled = true;
-      state.lastError = '';
-      state.olts = oltsRes.olts || [];
-      state.onus = onusRes.onus || [];
-      state.stats = onusRes.stats || state.stats;
-      state.unconfigured = unconfRes.onus || [];
-      state.alerts = alertsRes;
-      if (catRes.catalogs) state.catalogs = catRes.catalogs;
+      state.lastError = warnings.length ? warnings[0] : '';
+      if (!unconfRes.degraded && Array.isArray(unconfRes.onus)) {
+        state.unconfigured = unconfRes.onus;
+      }
+      if (!alertsRes.degraded) {
+        state.alerts = alertsRes;
+      }
+      if (!catRes.degraded && catRes.catalogs) {
+        state.catalogs = catRes.catalogs;
+      }
 
       // Actualizar badge lateral si hay alertas
       const navBadge = document.getElementById('nav-olt-badge');
@@ -1276,7 +1308,7 @@
     } catch (err) {
       state.loading = false;
       state.lastError = err.message || 'Error consultando API SmartOLT';
-      toast(`Error cargando SmartOLT: ${err.message}`, 'error');
+      if (!silent) toast(`Error cargando SmartOLT: ${err.message}`, 'error');
       renderShell();
     }
   }

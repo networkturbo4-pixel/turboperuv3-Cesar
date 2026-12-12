@@ -1,4 +1,21 @@
+import https from "https";
+import http from "http";
 import { omnichannelDb as db } from "../messages/omnichannel-db";
+
+// Agente HTTPS persistente IPv4 (evita UND_ERR_CONNECT_TIMEOUT de undici/IPv6 y satura menos SmartOLT)
+const smartOltHttpsAgent = new https.Agent({
+  keepAlive: true,
+  keepAliveMsecs: 15_000,
+  maxSockets: 3,
+  maxFreeSockets: 2,
+  timeout: 45_000,
+});
+
+const smartOltHttpAgent = new http.Agent({
+  keepAlive: true,
+  maxSockets: 3,
+  timeout: 45_000,
+});
 
 export interface SmartOltConfig {
   enabled: boolean;
@@ -132,28 +149,43 @@ export interface SmartOltCatalogs {
 
 const onuCache = new Map<string, { fetchedAt: number; list: any[] }>();
 const statusCache = new Map<string, { fetchedAt: number; map: Map<string, any> }>();
+const oltCache = new Map<string, { fetchedAt: number; olts: SmartOltOltItem[] }>();
+const unconfCache = new Map<string, { fetchedAt: number; list: SmartOltUnconfiguredOnu[] }>();
 const catalogCache = new Map<string, { fetchedAt: number; data: SmartOltCatalogs }>();
 const inflightOnus = new Map<string, Promise<any[]>>();
 const inflightStatuses = new Map<string, Promise<Map<string, any>>>();
+const inflightOlts = new Map<string, Promise<SmartOltOltItem[]>>();
 const inflightCatalogs = new Map<string, Promise<SmartOltCatalogs>>();
 
-const ONU_CACHE_TTL_MS = 30_000;
-const CATALOG_CACHE_TTL_MS = 5 * 60_000;
+const ONU_CACHE_TTL_MS = 90_000;
+const OLT_CACHE_TTL_MS = 120_000;
+const UNCONF_CACHE_TTL_MS = 60_000;
+const CATALOG_CACHE_TTL_MS = 15 * 60_000;
+
+export function getSmartOltLastSync(tenantId: string): number | null {
+  return onuCache.get(tenantId)?.fetchedAt || oltCache.get(tenantId)?.fetchedAt || null;
+}
 
 export function clearSmartOltCache(tenantId?: string) {
   if (tenantId) {
     onuCache.delete(tenantId);
     statusCache.delete(tenantId);
+    oltCache.delete(tenantId);
+    unconfCache.delete(tenantId);
     catalogCache.delete(tenantId);
     inflightOnus.delete(tenantId);
     inflightStatuses.delete(tenantId);
+    inflightOlts.delete(tenantId);
     inflightCatalogs.delete(tenantId);
   } else {
     onuCache.clear();
     statusCache.clear();
+    oltCache.clear();
+    unconfCache.clear();
     catalogCache.clear();
     inflightOnus.clear();
     inflightStatuses.clear();
+    inflightOlts.clear();
     inflightCatalogs.clear();
   }
 }
@@ -205,12 +237,67 @@ export async function updateSmartOltConfig(
   return { enabled: nextEnabled, subdomain: nextSubdomain, apiKey: nextApiKey };
 }
 
+function rawHttpRequest(
+  urlStr: string,
+  options: {
+    method: "GET" | "POST";
+    headers: Record<string, string>;
+    body?: string;
+    timeoutMs: number;
+  }
+): Promise<{ status: number; headers: http.IncomingHttpHeaders; buffer: Buffer }> {
+  return new Promise((resolve, reject) => {
+    const parsed = new URL(urlStr);
+    const isHttps = parsed.protocol === "https:";
+    const mod = isHttps ? https : http;
+    const reqHeaders: Record<string, string | number> = { ...options.headers };
+    if (options.body !== undefined) {
+      reqHeaders["Content-Length"] = Buffer.byteLength(options.body);
+    }
+
+    const req = mod.request(
+      {
+        protocol: parsed.protocol,
+        hostname: parsed.hostname,
+        port: parsed.port || (isHttps ? 443 : 80),
+        path: `${parsed.pathname}${parsed.search}`,
+        method: options.method,
+        headers: reqHeaders,
+        agent: isHttps ? smartOltHttpsAgent : smartOltHttpAgent,
+        family: 4, // Forzar IPv4 para evitar cuelgues IPv6 en VPS
+        timeout: options.timeoutMs,
+      },
+      (res) => {
+        const chunks: Buffer[] = [];
+        res.on("data", (chunk: Buffer) => chunks.push(chunk));
+        res.on("end", () => {
+          resolve({
+            status: res.statusCode || 0,
+            headers: res.headers,
+            buffer: Buffer.concat(chunks),
+          });
+        });
+      }
+    );
+
+    req.on("timeout", () => {
+      req.destroy(new Error(`ETIMEDOUT (${Math.round(options.timeoutMs / 1000)}s)`));
+    });
+    req.on("error", (err) => reject(err));
+
+    if (options.body) {
+      req.write(options.body);
+    }
+    req.end();
+  });
+}
+
 async function smartOltRequest<T = any>(
   cfg: SmartOltConfig,
   endpoint: string,
   method: "GET" | "POST" = "GET",
   body?: Record<string, any>,
-  timeoutMs = 30000
+  timeoutMs = 35000
 ): Promise<T> {
   const base = normalizeSmartOltBaseUrl(cfg.subdomain);
   if (!base || !cfg.apiKey) {
@@ -235,37 +322,32 @@ async function smartOltRequest<T = any>(
   }
 
   let lastErr: any = null;
-  const maxAttempts = method === "GET" ? 2 : 1;
+  const maxAttempts = method === "GET" ? 3 : 1;
   for (let attempt = 1; attempt <= maxAttempts; attempt++) {
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), timeoutMs);
     try {
-      const res = await fetch(url, {
-        method,
-        headers,
-        body: payload,
-        signal: controller.signal,
-      });
-      const text = await res.text();
+      const res = await rawHttpRequest(url, { method, headers, body: payload, timeoutMs });
+      const text = res.buffer.toString("utf-8");
       let json: any = null;
       try {
         json = text ? JSON.parse(text) : {};
       } catch {
         throw new Error(`Respuesta inválida de SmartOLT (HTTP ${res.status})`);
       }
-      if (!res.ok || json?.status === false) {
+      if (res.status < 200 || res.status >= 300 || json?.status === false) {
+        // Si SmartOLT responde 429 o 5xx, reintentar suavemente
+        if (attempt < maxAttempts && (res.status === 429 || res.status >= 500)) {
+          await new Promise((r) => setTimeout(r, 900 * attempt));
+          continue;
+        }
         throw new Error(json?.error || json?.message || `Error SmartOLT HTTP ${res.status}`);
       }
       return json as T;
     } catch (err: any) {
       lastErr = err;
-      const causeMsg = err?.cause?.code || err?.cause?.message || "";
-      const isTransient =
-        err?.name === "AbortError" ||
-        String(err?.message || "").includes("fetch failed") ||
-        /ECONNRESET|ETIMEDOUT|UND_ERR_CONNECT_TIMEOUT|UND_ERR_SOCKET/i.test(String(causeMsg));
+      const code = String(err?.code || err?.message || "");
+      const isTransient = /ETIMEDOUT|ECONNRESET|EPIPE|EAI_AGAIN|socket hang up/i.test(code);
       if (attempt < maxAttempts && isTransient) {
-        await new Promise((r) => setTimeout(r, 600));
+        await new Promise((r) => setTimeout(r, 800 * attempt));
         continue;
       }
       const hostHint = (() => {
@@ -275,15 +357,7 @@ async function smartOltRequest<T = any>(
           return cfg.subdomain;
         }
       })();
-      if (err?.name === "AbortError") {
-        throw new Error(`Timeout (${Math.round(timeoutMs / 1000)}s) conectando a ${hostHint}${endpoint}`);
-      }
-      if (causeMsg) {
-        throw new Error(`Error red hacia ${hostHint}: ${causeMsg} (${err.message})`);
-      }
-      throw err;
-    } finally {
-      clearTimeout(timer);
+      throw new Error(`SmartOLT (${hostHint}): ${err?.code || err?.message || "Error de conexión"}`);
     }
   }
   throw lastErr;
@@ -310,30 +384,51 @@ export async function testSmartOltConnection(
   return { ok: true, olts };
 }
 
-export async function getSmartOltHealth(tenantId: string): Promise<SmartOltOltItem[]> {
+export async function getSmartOltHealth(tenantId: string, force = false): Promise<SmartOltOltItem[]> {
   const cfg = await getSmartOltConfig(tenantId);
   if (!cfg.enabled || !cfg.subdomain || !cfg.apiKey) return [];
-  const { olts } = await testSmartOltConnection(cfg.subdomain, cfg.apiKey);
-  const enriched = await Promise.all(
-    olts.slice(0, 12).map(async (olt) => {
-      try {
-        const info = await smartOltRequest<any>(
-          cfg,
-          `/olt/get_olt_uptime_and_env_temperature/${encodeURIComponent(olt.id)}`,
-          "GET"
-        );
-        const r = info?.response || info || {};
-        return {
-          ...olt,
-          uptime: String(r.uptime || r.olt_uptime || ""),
-          env_temp: String(r.env_temp || r.temperature || ""),
-        };
-      } catch {
-        return olt;
+  const cached = oltCache.get(tenantId);
+  if (!force && cached && Date.now() - cached.fetchedAt < OLT_CACHE_TTL_MS) {
+    return cached.olts;
+  }
+  if (!force && inflightOlts.has(tenantId)) {
+    return inflightOlts.get(tenantId)!;
+  }
+  const promise = (async () => {
+    try {
+      const { olts } = await testSmartOltConnection(cfg.subdomain, cfg.apiKey);
+      // Consultar uptime/temperatura en lotes de 3 para no saturar SmartOLT
+      const enriched: SmartOltOltItem[] = [];
+      for (const olt of olts.slice(0, 12)) {
+        try {
+          const info = await smartOltRequest<any>(
+            cfg,
+            `/olt/get_olt_uptime_and_env_temperature/${encodeURIComponent(olt.id)}`,
+            "GET",
+            undefined,
+            15000
+          );
+          const r = info?.response || info || {};
+          enriched.push({
+            ...olt,
+            uptime: String(r.uptime || r.olt_uptime || ""),
+            env_temp: String(r.env_temp || r.temperature || ""),
+          });
+        } catch {
+          enriched.push(olt);
+        }
       }
-    })
-  );
-  return enriched;
+      oltCache.set(tenantId, { fetchedAt: Date.now(), olts: enriched });
+      return enriched;
+    } catch (err) {
+      if (cached) return cached.olts;
+      throw err;
+    } finally {
+      inflightOlts.delete(tenantId);
+    }
+  })();
+  inflightOlts.set(tenantId, promise);
+  return promise;
 }
 
 export async function getOltCardsAndPorts(
@@ -468,6 +563,9 @@ export async function getCachedAllOnus(
         : [];
       onuCache.set(tenantId, { fetchedAt: Date.now(), list });
       return list;
+    } catch (err) {
+      if (cached) return cached.list;
+      throw err;
     } finally {
       inflightOnus.delete(tenantId);
     }
@@ -606,27 +704,40 @@ export async function listAllOnusSummary(
 
 export async function getUnconfiguredOnus(
   tenantId: string,
-  oltId?: string
+  oltId?: string,
+  force = false
 ): Promise<SmartOltUnconfiguredOnu[]> {
   const cfg = await getSmartOltConfig(tenantId);
   if (!cfg.enabled || !cfg.subdomain || !cfg.apiKey) return [];
+  const cacheKey = `${tenantId}:${oltId || "all"}`;
+  const cached = unconfCache.get(cacheKey);
+  if (!force && cached && Date.now() - cached.fetchedAt < UNCONF_CACHE_TTL_MS) {
+    return cached.list;
+  }
   const endpoint = oltId
     ? `/onu/unconfigured_onus_for_olt/${encodeURIComponent(oltId)}`
     : "/onu/unconfigured_onus";
-  const res = await smartOltRequest<any>(cfg, endpoint, "GET");
-  const raw = Array.isArray(res?.response) ? res.response : [];
-  return raw.map((u: any) => ({
-    pon_type: String(u.pon_type || "gpon"),
-    board: String(u.board ?? ""),
-    port: String(u.port ?? ""),
-    onu: String(u.onu ?? ""),
-    sn: String(u.sn || ""),
-    onu_type_name: String(u.onu_type_name || u.onu_type || ""),
-    onu_type_id: String(u.onu_type_id || ""),
-    olt_id: String(u.olt_id || oltId || ""),
-    olt_name: String(u.olt_name || ""),
-    is_disabled: String(u.is_disabled || "0"),
-  }));
+  try {
+    const res = await smartOltRequest<any>(cfg, endpoint, "GET", undefined, 25000);
+    const raw = Array.isArray(res?.response) ? res.response : [];
+    const list = raw.map((u: any) => ({
+      pon_type: String(u.pon_type || "gpon"),
+      board: String(u.board ?? ""),
+      port: String(u.port ?? ""),
+      onu: String(u.onu ?? ""),
+      sn: String(u.sn || ""),
+      onu_type_name: String(u.onu_type_name || u.onu_type || ""),
+      onu_type_id: String(u.onu_type_id || ""),
+      olt_id: String(u.olt_id || oltId || ""),
+      olt_name: String(u.olt_name || ""),
+      is_disabled: String(u.is_disabled || "0"),
+    }));
+    unconfCache.set(cacheKey, { fetchedAt: Date.now(), list });
+    return list;
+  } catch (err) {
+    if (cached) return cached.list;
+    throw err;
+  }
 }
 
 export interface AuthorizeOnuPayload {
@@ -843,22 +954,18 @@ export async function fetchSmartOltGraphBuffer(
     kind === "traffic"
       ? `/onu/get_onu_traffic_graph/${safeId}/${encodeURIComponent(period)}`
       : `/onu/get_onu_signal_graph/${safeId}`;
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 12000);
   try {
-    const res = await fetch(`${base}${endpoint}`, {
-      headers: { "X-Token": cfg.apiKey },
-      signal: controller.signal,
+    const res = await rawHttpRequest(`${base}${endpoint}`, {
+      method: "GET",
+      headers: { "X-Token": cfg.apiKey, "User-Agent": "TurboNetwork-SaaS/3.0" },
+      timeoutMs: 15000,
     });
-    if (!res.ok) return null;
-    const ct = res.headers.get("content-type") || "image/png";
+    if (res.status < 200 || res.status >= 300) return null;
+    const ct = String(res.headers["content-type"] || "image/png");
     if (!ct.startsWith("image/")) return null;
-    const ab = await res.arrayBuffer();
-    return { contentType: ct, buffer: Buffer.from(ab) };
+    return { contentType: ct, buffer: res.buffer };
   } catch {
     return null;
-  } finally {
-    clearTimeout(timer);
   }
 }
 
