@@ -3,6 +3,7 @@
     subtab: 'overview',
     loading: false,
     enabled: true,
+    lastError: '',
     olts: [],
     selectedOltId: null,
     selectedOltDetails: null,
@@ -107,7 +108,7 @@
           <p class="text-xs" style="color:var(--ui-ink-muted);">Activa tu subdominio y API Key (X-Token) de SmartOLT en Integraciones para gestionar tus OLTs, ONUs, señal óptica y aprovisionamiento FTTH.</p>
         </div>
         <div class="flex justify-center gap-2 pt-2">
-          <button type="button" onclick="switchTab('config'); setTimeout(() => { if(typeof switchConfigSubTab==='function') switchConfigSubTab('connections'); }, 100);" class="rounded-full px-5 py-2.5 text-xs font-semibold transition active:scale-[0.97]" style="background:var(--ui-primary);color:var(--ui-primary-ink);">
+          <button type="button" onclick="switchTab('config'); setTimeout(() => { if(typeof switchConfigSubTab==='function') switchConfigSubTab('connections'); }, 100);" class="rounded-full px-5 py-2.5 text-xs font-semibold transition active:scale-[0.97]" style="background:var(--ui-primary);color:#ffffff;">
             <i class="ri-settings-3-line mr-1"></i> Configurar SmartOLT
           </button>
           <button type="button" onclick="window.oltModule.load(true)" class="rounded-full px-4 py-2.5 text-xs font-semibold border transition" style="background:var(--ui-surface);border-color:var(--ui-border-strong);color:var(--ui-ink);">
@@ -139,7 +140,7 @@
         <div class="flex flex-col gap-3">
           <div class="flex flex-wrap items-center justify-between gap-3">
             <div class="flex items-center gap-3 min-w-0">
-              <div class="w-10 h-10 rounded-2xl flex items-center justify-center text-lg shrink-0" style="background:var(--ui-primary);color:var(--ui-primary-ink);">
+              <div class="w-10 h-10 rounded-2xl flex items-center justify-center text-lg shrink-0" style="background:var(--ui-primary);color:#ffffff;">
                 <i class="ri-router-line"></i>
               </div>
               <div class="min-w-0">
@@ -154,7 +155,7 @@
               <button type="button" onclick="window.oltModule.load(true)" class="rounded-full px-4 py-2 text-xs font-semibold border inline-flex items-center gap-1.5 transition active:scale-[0.97]" style="background:var(--ui-surface);border-color:var(--ui-border-strong);color:var(--ui-ink);">
                 <i class="ri-refresh-line ${state.loading ? 'animate-spin' : ''}"></i> Sincronizar OLT
               </button>
-              <button type="button" onclick="window.oltModule.openSubtab('unconfigured')" class="rounded-full px-4 py-2 text-xs font-semibold inline-flex items-center gap-1.5 transition active:scale-[0.97]" style="background:var(--ui-primary);color:var(--ui-primary-ink);">
+              <button type="button" onclick="window.oltModule.openSubtab('unconfigured')" class="rounded-full px-4 py-2 text-xs font-semibold inline-flex items-center gap-1.5 transition active:scale-[0.97]" style="background:var(--ui-primary);color:#ffffff;">
                 <i class="ri-add-line"></i> Autorizar ONU
               </button>
             </div>
@@ -166,7 +167,7 @@
               .map((t) => {
                 const active = state.subtab === t.id;
                 const style = active
-                  ? 'background:var(--ui-primary);color:var(--ui-primary-ink);'
+                  ? 'background:var(--ui-primary);color:#ffffff;'
                   : 'background:var(--ui-surface-soft);color:var(--ui-ink-secondary);';
                 return `
                   <button type="button" onclick="window.oltModule.openSubtab('${t.id}')" class="rounded-full px-3.5 py-2 text-xs font-semibold inline-flex items-center gap-1.5 transition active:scale-[0.97]" style="${style}">
@@ -183,6 +184,16 @@
               .join('')}
           </div>
         </div>
+
+        <!-- Banner de error si falla la API -->
+        ${
+          state.lastError
+            ? `<div class="rounded-2xl p-3.5 border bg-rose-500/10 border-rose-500/30 text-rose-600 dark:text-rose-400 text-xs flex items-center justify-between gap-2">
+                <span><i class="ri-error-warning-line mr-1"></i><strong>Error de conexión con API OLT:</strong> ${esc(state.lastError)}</span>
+                <button type="button" onclick="window.oltModule.load(true)" class="rounded-full px-3 py-1 font-semibold bg-rose-500 text-white shrink-0">Reintentar</button>
+              </div>`
+            : ''
+        }
 
         <!-- KPIs Globales -->
         <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
@@ -607,7 +618,7 @@
                         </div>
                         <span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-amber-500/15 text-amber-600 dark:text-amber-400">Nueva</span>
                       </div>
-                      <button type="button" onclick="window.oltModule.openAuthModal(${idx})" class="w-full rounded-full py-2 text-xs font-semibold transition active:scale-[0.98]" style="background:var(--ui-primary);color:var(--ui-primary-ink);">
+                      <button type="button" onclick="window.oltModule.openAuthModal(${idx})" class="w-full rounded-full py-2 text-xs font-semibold transition active:scale-[0.98]" style="background:var(--ui-primary);color:#ffffff;">
                         <i class="ri-checkbox-circle-line mr-1"></i> Autorizar ONU
                       </button>
                     </div>`
@@ -865,14 +876,14 @@
                   <i class="ri-user-check-line text-emerald-500 text-base"></i>
                   <span>Vinculada a <strong>${esc(linkedCustomer.fullName)}</strong> (${esc(linkedCustomer.customerCode)})</span>
                 </div>
-                <button type="button" onclick="window.oltModule.closeOnuModal(); window.oltModule.openCustomer(${linkedCustomer.id});" class="rounded-full px-3.5 py-1.5 text-[11px] font-semibold" style="background:var(--ui-primary);color:var(--ui-primary-ink);">Abrir Ficha 360°</button>`
+                <button type="button" onclick="window.oltModule.closeOnuModal(); window.oltModule.openCustomer(${linkedCustomer.id});" class="rounded-full px-3.5 py-1.5 text-[11px] font-semibold" style="background:var(--ui-primary);color:#ffffff;">Abrir Ficha 360°</button>`
               : `<div class="flex flex-wrap items-center gap-2 w-full">
                   <span style="color:var(--ui-ink-muted);">Vincular esta ONU a un cliente CRM:</span>
                   <select id="olt-link-cust-select" class="h-8 px-3 rounded-full border text-xs flex-1 min-w-[180px]" style="background:var(--ui-surface);border-color:var(--ui-border);color:var(--ui-ink);">
                     <option value="">Seleccionar cliente…</option>
                     ${customers.slice(0, 300).map((c) => `<option value="${c.id}">${esc(c.fullName)} (${esc(c.customerCode || c.identification || '')})</option>`).join('')}
                   </select>
-                  <button type="button" onclick="window.oltModule.linkOnuToCustomer('${esc(onu.sn || onu.externalId)}')" class="rounded-full px-3.5 py-1.5 text-[11px] font-semibold" style="background:var(--ui-primary);color:var(--ui-primary-ink);">Vincular SN</button>
+                  <button type="button" onclick="window.oltModule.linkOnuToCustomer('${esc(onu.sn || onu.externalId)}')" class="rounded-full px-3.5 py-1.5 text-[11px] font-semibold" style="background:var(--ui-primary);color:#ffffff;">Vincular SN</button>
                 </div>`
           }
         </div>
@@ -889,7 +900,7 @@
               <option value="${esc(onu.uploadProfile)}">Upload: ${esc(onu.uploadProfile)}</option>
               ${upOpts.map((p) => `<option value="${esc(p.name)}">${esc(p.name)}</option>`).join('')}
             </select>
-            <button type="button" onclick="window.oltModule.applySpeedProfile('${esc(onu.externalId)}')" class="h-9 rounded-full text-xs font-semibold" style="background:var(--ui-primary);color:var(--ui-primary-ink);">Aplicar Perfil en OLT</button>
+            <button type="button" onclick="window.oltModule.applySpeedProfile('${esc(onu.externalId)}')" class="h-9 rounded-full text-xs font-semibold" style="background:var(--ui-primary);color:#ffffff;">Aplicar Perfil en OLT</button>
           </div>
         </div>
 
@@ -1067,7 +1078,7 @@
 
         <div class="flex justify-end gap-2 pt-3 border-t" style="border-color:var(--ui-border);">
           <button type="button" onclick="window.oltModule.closeAuthModal()" class="rounded-full px-4 py-2 font-semibold border" style="border-color:var(--ui-border-strong);color:var(--ui-ink);">Cancelar</button>
-          <button type="submit" id="olt-auth-submit-btn" class="rounded-full px-5 py-2 font-semibold" style="background:var(--ui-primary);color:var(--ui-primary-ink);">Autorizar en OLT</button>
+          <button type="submit" id="olt-auth-submit-btn" class="rounded-full px-5 py-2 font-semibold" style="background:var(--ui-primary);color:#ffffff;">Autorizar en OLT</button>
         </div>
       </form>
     `;
@@ -1231,6 +1242,7 @@
       }
 
       state.enabled = true;
+      state.lastError = '';
       state.olts = oltsRes.olts || [];
       state.onus = onusRes.onus || [];
       state.stats = onusRes.stats || state.stats;
@@ -1258,6 +1270,7 @@
       renderShell();
     } catch (err) {
       state.loading = false;
+      state.lastError = err.message || 'Error consultando API SmartOLT';
       toast(`Error cargando SmartOLT: ${err.message}`, 'error');
       renderShell();
     }
