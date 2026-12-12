@@ -1,6 +1,7 @@
 import { loadTenantInvoices, loadTenantServices } from "../../invoices/invoices.routes";
 import { loadCustomersFromDisk, saveCustomersToDisk } from "../../customers/customers.routes";
 import { omnichannelDb as db } from "../../messages/omnichannel-db";
+import { lookupOnuDiagnostics, runSmartOltOnuAction } from "../../network/smartolt.service";
 import { kbService } from "../knowledge-base.service";
 import { BotToolContext, BotToolDefinition } from "../bot.types";
 import { GeminiToolDeclaration } from "../llm/gemini.client";
@@ -278,6 +279,103 @@ const TOOLS: BotToolDefinition[] = [
           status: latest.status,
           dueDate: latest.dueDate,
         },
+      };
+    },
+  },
+  {
+    name: "check_onu_signal",
+    description:
+      "Consulta en vivo la OLT (SmartOLT) para verificar el estado de la fibra óptica y señal de la ONU del cliente verificado (detecta si está Online, en Power Fail / sin energía, en LOS / corte de fibra, suspendida o con señal débil). Úsalo siempre que el cliente reporte que no tiene internet o tiene lentitud.",
+    requiresVerifiedCustomer: true,
+    parameters: {
+      type: "object",
+      properties: {},
+    },
+    async execute(_args, ctx) {
+      if (!ctx.verifiedCustomer) {
+        return { error: "Cliente no verificado. Solicite primero su DNI o código de cliente." };
+      }
+      const allCustomers = loadCustomersFromDisk(ctx.tenantId) || [];
+      const fullCust = allCustomers.find((c: any) => Number(c.id) === Number(ctx.verifiedCustomer!.id)) || ctx.verifiedCustomer;
+      const onu = await lookupOnuDiagnostics(ctx.tenantId, {
+        serial: (fullCust as any).equipmentSerial,
+        customerCode: fullCust.customerCode,
+        name: fullCust.fullName,
+      });
+      if (!onu) {
+        return {
+          found: false,
+          message: "No se encontró una ONU vinculada en SmartOLT para este cliente.",
+        };
+      }
+      const stLower = String(onu.status || "").toLowerCase();
+      const isDisabled = String(onu.adminStatus || "").toLowerCase() === "disabled";
+      let diagnosis = "online_ok";
+      let guidance = "La ONU está en línea y con buena potencia óptica.";
+      if (isDisabled) {
+        diagnosis = "administratively_disabled";
+        guidance = "El servicio figura suspendido administrativamente en la OLT.";
+      } else if (stLower.includes("power")) {
+        diagnosis = "power_fail";
+        guidance = "La ONU reporta falta de energía eléctrica (Power Fail). Indique al cliente revisar que su router esté enchufado y encendido.";
+      } else if (stLower.includes("los")) {
+        diagnosis = "fiber_cut_los";
+        guidance = "La ONU reporta pérdida de señal óptica (LOS). Pida revisar si el cable de fibra óptica está desconectado o doblado; si persiste, cree un ticket de soporte.";
+      } else if (onu.signalQuality === "critical") {
+        diagnosis = "critical_signal";
+        guidance = `La ONU está en línea pero con señal óptica crítica (${onu.rxPower}). Se recomienda crear un ticket técnico para revisión de fibra.`;
+      }
+      return {
+        found: true,
+        diagnosis,
+        guidance,
+        onu: {
+          sn: onu.sn,
+          oltName: onu.oltName,
+          port: `${onu.board}/${onu.port}:${onu.onuId}`,
+          status: onu.status,
+          adminStatus: onu.adminStatus,
+          rxPower: onu.rxPower,
+          txPower: onu.txPower,
+          signalQuality: onu.signalQuality,
+          signalLabel: onu.signalLabel,
+          downloadProfile: onu.downloadProfile,
+          uploadProfile: onu.uploadProfile,
+        },
+      };
+    },
+  },
+  {
+    name: "reboot_customer_onu",
+    description:
+      "Reinicia de forma remota la ONU/router de fibra óptica del cliente verificado cuando reporta lentitud o conexión congelada y su equipo está en línea.",
+    requiresVerifiedCustomer: true,
+    parameters: {
+      type: "object",
+      properties: {},
+    },
+    async execute(_args, ctx) {
+      if (!ctx.verifiedCustomer) {
+        return { error: "Cliente no verificado. Solicite primero su DNI o código de cliente." };
+      }
+      const allCustomers = loadCustomersFromDisk(ctx.tenantId) || [];
+      const fullCust = allCustomers.find((c: any) => Number(c.id) === Number(ctx.verifiedCustomer!.id)) || ctx.verifiedCustomer;
+      const onu = await lookupOnuDiagnostics(ctx.tenantId, {
+        serial: (fullCust as any).equipmentSerial,
+        customerCode: fullCust.customerCode,
+        name: fullCust.fullName,
+      });
+      if (!onu) {
+        return { ok: false, error: "No se encontró la ONU del cliente en SmartOLT." };
+      }
+      if (String(onu.adminStatus || "").toLowerCase() === "disabled") {
+        return { ok: false, error: "La ONU está suspendida administrativamente; no se puede reiniciar hasta reactivar el servicio." };
+      }
+      const res = await runSmartOltOnuAction(ctx.tenantId, onu.externalId, "reboot");
+      return {
+        ok: res.success,
+        message: res.message,
+        instruction: "Informe al cliente que se envió el reinicio remoto y que su internet volverá en 1 a 2 minutos.",
       };
     },
   },

@@ -2969,6 +2969,19 @@
             <span>Infraestructura</span>
           </div>
 
+          <button onclick="switchTab('olt')" id="nav-olt" title="Gestión OLT & FTTH" class="nav-item group relative w-full">
+            <span class="nav-active-pill"></span>
+            <div class="nav-icon-box">
+              <svg fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24">
+                <rect x="2" y="6" width="20" height="12" rx="2.5"></rect>
+                <path stroke-linecap="round" stroke-linejoin="round" d="M6 12h.01M10 12h.01M14 12h4"></path>
+              </svg>
+            </div>
+            <span class="nav-label truncate">Gestión OLT</span>
+            <span id="nav-olt-badge" class="sidebar-text ml-auto px-1.5 py-0.5 rounded-full text-[10px] font-mono bg-rose-500/15 text-rose-600 dark:text-rose-400 hidden"></span>
+            <span class="sidebar-tooltip">Gestión OLT & FTTH</span>
+          </button>
+
           <button onclick="switchTab('maps')" id="nav-maps" title="Mapas y cobertura FTTH" class="nav-item group relative w-full">
             <span class="nav-active-pill"></span>
             <div class="nav-icon-box">
@@ -4448,6 +4461,13 @@
               </div>
             </div>
           </div>
+        </section>
+
+        <!-- ======================================================== -->
+        <!-- TAB: GESTIÓN OLT & RED FTTH (SMARTOLT)                   -->
+        <!-- ======================================================== -->
+        <section id="tab-olt" class="space-y-5 hidden">
+          <div id="olt-module-root"></div>
         </section>
 
         <!-- ======================================================== -->
@@ -21703,6 +21723,7 @@
       const isSuperAdminUser = (currentUser.id === 1 && currentUser.isSuperAdmin);
       if (tabId === 'actas' && (isSuperAdminUser || currentUser.roleId === 1 || currentUser.isSuperAdmin)) return true;
       if (tabId === 'operations' && (isSuperAdminUser || currentUser.roleId === 1 || currentUser.isSuperAdmin)) return true;
+      if (tabId === 'olt' && (isSuperAdminUser || currentUser.roleId === 1 || currentUser.isSuperAdmin)) return true;
 
       // 1. Visibilidad estricta por módulo según rol del operador (allowedModules)
       const userRole = (typeof currentRoles !== 'undefined' ? currentRoles : []).find(r => r.id === currentUser.roleId);
@@ -21712,6 +21733,9 @@
 
       if (allowedMods && Array.isArray(allowedMods)) {
         if (tabId === 'mail' && (allowedMods.includes('mail') || allowedMods.includes('messages'))) {
+          return true;
+        }
+        if (tabId === 'olt' && (allowedMods.includes('olt') || allowedMods.includes('maps') || allowedMods.includes('network'))) {
           return true;
         }
         if (!allowedMods.includes(tabId)) {
@@ -21739,6 +21763,8 @@
           return userPerms.some(p => p.startsWith('billing:'));
         case 'network':
           return userPerms.some(p => p.startsWith('network:'));
+        case 'olt':
+          return userPerms.some(p => p.startsWith('network:') || p.startsWith('maps:') || p.startsWith('customers:'));
         case 'maps':
           return userPerms.some(p => p.startsWith('maps:'));
         case 'plans':
@@ -25153,6 +25179,7 @@
         messages: "Centro de Mensajería & WhatsApp",
         mail: "Bandeja de Correos",
         billing: "Facturación & Cobranzas",
+        olt: "Gestión OLT & Red FTTH",
         maps: "Mapas & Cobertura FTTH",
         plans: "Servicios",
         rrhh: "Recursos Humanos & Asistencias",
@@ -25178,6 +25205,7 @@
       if (tabId === 'mochila') loadMochilaModule();
       if (tabId === 'actas' && typeof loadActasModule === 'function') loadActasModule();
       if (tabId === 'operations' && typeof loadExpansionOrders === 'function') loadExpansionOrders();
+      if (tabId === 'olt' && window.oltModule) window.oltModule.load(false);
       if (tabId === 'maps' && window.mapsModule) window.mapsModule.loadMapsModule();
       if (tabId === 'dashboard') renderDashboardAttendanceWidget();
       const mainEl = document.querySelector('main');
@@ -26759,6 +26787,7 @@
 
     async function runCustomer360SmartOltAction(externalId, action, customerId) {
       if (action === 'disable' && !confirm(`¿Suspender la ONU ${externalId} en SmartOLT?`)) return;
+      if (action === 'factory_reset' && !confirm(`¿Restaurar a valores de fábrica la ONU ${externalId}?`)) return;
       try {
         const res = await fetch(`/api/smartolt/onu/${encodeURIComponent(externalId)}/${action}`, { method: 'POST' });
         const data = await res.json();
@@ -26774,6 +26803,125 @@
       }
     }
     window.runCustomer360SmartOltAction = runCustomer360SmartOltAction;
+
+    async function linkCustomer360Onu(customerId, serial) {
+      try {
+        const res = await fetch(`/api/smartolt/customer/${encodeURIComponent(customerId)}/link-onu`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ serial }),
+        });
+        const data = await res.json();
+        if (data.success) {
+          showToast(data.message || 'ONU vinculada al cliente.', 'success');
+          const c = (currentCustomers || []).find(x => Number(x.id) === Number(customerId));
+          if (c) {
+            c.equipmentSerial = serial;
+            void loadCustomer360SmartOlt(c, serial, false);
+          }
+        } else {
+          showToast(data.error || 'No se pudo vincular la ONU', 'error');
+        }
+      } catch {
+        showToast('Error vinculando ONU', 'error');
+      }
+    }
+    window.linkCustomer360Onu = linkCustomer360Onu;
+
+    async function applyCustomer360SpeedProfile(externalId, customerId) {
+      const downloadProfile = document.getElementById('c360-olt-sp-down')?.value || '';
+      const uploadProfile = document.getElementById('c360-olt-sp-up')?.value || '';
+      if (!downloadProfile || !uploadProfile) {
+        showToast('Selecciona perfil de descarga y subida.', 'warning');
+        return;
+      }
+      try {
+        const res = await fetch(`/api/smartolt/onu/${encodeURIComponent(externalId)}/speed-profiles`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ downloadProfile, uploadProfile }),
+        });
+        const data = await res.json();
+        if (data.success) {
+          showToast(data.message || 'Perfil de velocidad aplicado.', 'success');
+          const c = (currentCustomers || []).find(x => Number(x.id) === Number(customerId));
+          if (c) setTimeout(() => loadCustomer360SmartOlt(c, externalId, true), 1000);
+        } else {
+          showToast(data.error || 'Error aplicando perfil', 'error');
+        }
+      } catch {
+        showToast('Error de red aplicando perfil', 'error');
+      }
+    }
+    window.applyCustomer360SpeedProfile = applyCustomer360SpeedProfile;
+
+    async function toggleCustomer360EthPort(externalId, port, enable, customerId) {
+      try {
+        const res = await fetch(`/api/smartolt/onu/${encodeURIComponent(externalId)}/ethernet-port`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ port, enable }),
+        });
+        const data = await res.json();
+        if (data.success) {
+          showToast(data.message || 'Puerto actualizado.', 'success');
+          const c = (currentCustomers || []).find(x => Number(x.id) === Number(customerId));
+          if (c) setTimeout(() => loadCustomer360SmartOlt(c, externalId, true), 900);
+        } else {
+          showToast(data.error || 'Error cambiando puerto', 'error');
+        }
+      } catch {
+        showToast('Error comunicando con OLT', 'error');
+      }
+    }
+    window.toggleCustomer360EthPort = toggleCustomer360EthPort;
+
+    async function toggleCustomer360Catv(externalId, enable, customerId) {
+      try {
+        const res = await fetch(`/api/smartolt/onu/${encodeURIComponent(externalId)}/catv`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ enable }),
+        });
+        const data = await res.json();
+        if (data.success) {
+          showToast(data.message || 'Estado CATV actualizado.', 'success');
+          const c = (currentCustomers || []).find(x => Number(x.id) === Number(customerId));
+          if (c) setTimeout(() => loadCustomer360SmartOlt(c, externalId, true), 900);
+        } else {
+          showToast(data.error || 'Error cambiando CATV', 'error');
+        }
+      } catch {
+        showToast('Error comunicando con OLT', 'error');
+      }
+    }
+    window.toggleCustomer360Catv = toggleCustomer360Catv;
+
+    async function loadCustomer360OnuAdvanced(externalId) {
+      const box = document.getElementById('c360-olt-advanced-box');
+      if (!box) return;
+      box.innerHTML = `<div class="text-[11px] text-slate-400"><i class="ri-loader-4-line animate-spin mr-1"></i>Consultando CLI de la OLT (Full Status, Running Config y MACs)…</div>`;
+      try {
+        const res = await fetch(`/api/smartolt/onu/${encodeURIComponent(externalId)}/advanced`);
+        const data = await res.json();
+        if (!data.success) throw new Error(data.error || 'No disponible');
+        box.innerHTML = `
+          <div class="space-y-2.5">
+            ${Array.isArray(data.macs) && data.macs.length
+              ? `<div>
+                  <span class="text-[10.5px] text-slate-400 block mb-1">MACs aprendidas (${data.macs.length}):</span>
+                  <div class="flex flex-wrap gap-1.5">${data.macs.map(m => `<span class="px-2 py-0.5 rounded-full bg-white dark:bg-white/10 border border-slate-200 dark:border-white/10 font-mono text-[10.5px]">${escapeHtml(m)}</span>`).join('')}</div>
+                </div>`
+              : `<div class="text-[11px] text-slate-400">Sin direcciones MAC detectadas en la salida CLI.</div>`}
+            ${data.fullStatus ? `<details class="text-[11px]"><summary class="cursor-pointer font-semibold text-slate-600 dark:text-slate-300">Ver Full Status Info</summary><pre class="mt-1.5 p-2.5 rounded-xl bg-slate-950 text-emerald-300 text-[10.5px] overflow-x-auto max-h-48">${escapeHtml(data.fullStatus)}</pre></details>` : ''}
+            ${data.runningConfig ? `<details class="text-[11px]"><summary class="cursor-pointer font-semibold text-slate-600 dark:text-slate-300">Ver Running Config</summary><pre class="mt-1.5 p-2.5 rounded-xl bg-slate-950 text-sky-300 text-[10.5px] overflow-x-auto max-h-48">${escapeHtml(data.runningConfig)}</pre></details>` : ''}
+          </div>
+        `;
+      } catch (err) {
+        box.innerHTML = `<div class="text-[11px] text-rose-500">${escapeHtml(err.message || 'Error consultando CLI')}</div>`;
+      }
+    }
+    window.loadCustomer360OnuAdvanced = loadCustomer360OnuAdvanced;
 
     async function loadCustomer360SmartOlt(c, manualSerial = '', force = false) {
       const miniEl = document.getElementById('c360-smartolt-mini');
@@ -26880,19 +27028,46 @@
 
           const ethRows = Array.isArray(onu.ethernetPorts) && onu.ethernetPorts.length > 0
             ? `<div class="p-3.5 rounded-2xl bg-slate-50 dark:bg-white/[0.03] border border-slate-200 dark:border-white/10 space-y-2">
-                <span class="font-semibold text-slate-700 dark:text-slate-200 block">Puertos Ethernet de la ONU</span>
+                <span class="font-semibold text-slate-700 dark:text-slate-200 block">Puertos Ethernet de la ONU (Control LAN)</span>
                 <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
-                  ${onu.ethernetPorts.map(ep => `
-                    <div class="p-2 rounded-xl bg-white dark:bg-white/[0.04] border border-slate-200/80 dark:border-white/10 text-[11px]">
-                      <strong class="block font-mono">${escapeHtml(ep.port || ep.name || 'eth')}</strong>
-                      <span class="text-[10px] ${String(ep.admin_state || '').toLowerCase() === 'enabled' ? 'text-emerald-600 dark:text-emerald-400' : 'text-slate-400'}">${escapeHtml(ep.admin_state || 'Enabled')} · ${escapeHtml(ep.mode || 'LAN')}</span>
-                    </div>
-                  `).join('')}
+                  ${onu.ethernetPorts.map(ep => {
+                    const pName = ep.port || ep.name || 'eth_0/1';
+                    const isEn = String(ep.admin_state || '').toLowerCase() === 'enabled';
+                    return `
+                    <div class="p-2 rounded-xl bg-white dark:bg-white/[0.04] border border-slate-200/80 dark:border-white/10 text-[11px] flex flex-col justify-between gap-1.5">
+                      <div>
+                        <strong class="block font-mono">${escapeHtml(pName)}</strong>
+                        <span class="text-[10px] ${isEn ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-500'}">${escapeHtml(ep.admin_state || 'Enabled')} · ${escapeHtml(ep.mode || 'LAN')}</span>
+                      </div>
+                      <button type="button" onclick="toggleCustomer360EthPort('${escapeHtml(onu.externalId)}','${escapeHtml(pName)}',${!isEn},${c.id})" class="w-full py-1 rounded-lg text-[10px] font-semibold ${isEn ? 'bg-rose-500/15 text-rose-600 dark:text-rose-400' : 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400'}">${isEn ? 'Deshabilitar' : 'Habilitar'}</button>
+                    </div>`;
+                  }).join('')}
                 </div>
               </div>`
             : '';
 
+          let speedProfiles = window.__smartOltCatalogsCache?.speedProfiles || [];
+          if (!speedProfiles.length) {
+            try {
+              const catRes = await fetch('/api/smartolt/catalogs');
+              const catData = await catRes.json();
+              if (catData?.catalogs) {
+                window.__smartOltCatalogsCache = catData.catalogs;
+                speedProfiles = catData.catalogs.speedProfiles || [];
+              }
+            } catch {}
+          }
+          const needsLink = Boolean((onu.sn || onu.externalId) && String(c.equipmentSerial || '').trim().toLowerCase() !== String(onu.sn || onu.externalId).trim().toLowerCase());
+          const catvEnabled = String(onu.catvStatus || '').toLowerCase() === 'enabled';
+
           fullEl.innerHTML = `
+            ${needsLink ? `
+              <div class="p-3 rounded-2xl bg-amber-500/10 border border-amber-500/25 flex flex-wrap items-center justify-between gap-2 text-xs">
+                <div class="text-amber-700 dark:text-amber-300 font-medium"><i class="ri-link mr-1"></i>Esta ONU (<span class="font-mono font-bold">${escapeHtml(onu.sn || onu.externalId)}</span>) aún no está guardada en la ficha del cliente.</div>
+                <button type="button" onclick="linkCustomer360Onu(${c.id}, '${escapeHtml(onu.sn || onu.externalId)}')" class="h-7 px-3 rounded-full bg-amber-500 text-white text-[11px] font-semibold">Guardar SN en ficha</button>
+              </div>
+            ` : ''}
+
             <!-- Cabecera Live Status + Acciones OLT -->
             <div class="p-4 rounded-2xl bg-slate-900 text-white space-y-3 border border-white/10">
               <div class="flex items-start justify-between gap-2">
@@ -26934,8 +27109,10 @@
               <!-- Botones de control remoto OLT -->
               <div class="flex flex-wrap gap-1.5 pt-1">
                 <button type="button" onclick="runCustomer360SmartOltAction('${escapeHtml(onu.externalId)}','reboot',${c.id})" class="h-8 px-3 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 text-[11px] font-semibold inline-flex items-center gap-1 transition"><i class="ri-restart-line"></i>Reboot</button>
-                <button type="button" onclick="runCustomer360SmartOltAction('${escapeHtml(onu.externalId)}','resync',${c.id})" class="h-8 px-3 rounded-xl bg-sky-500/20 hover:bg-sky-500/30 text-sky-300 text-[11px] font-semibold inline-flex items-center gap-1 transition"><i class="ri-refresh-line"></i>Resync config</button>
-                <button type="button" onclick="runCustomer360SmartOltAction('${escapeHtml(onu.externalId)}','${isDisabled ? 'enable' : 'disable'}',${c.id})" class="h-8 px-3 rounded-xl ${isDisabled ? 'bg-emerald-500/20 text-emerald-300' : 'bg-rose-500/20 text-rose-300'} text-[11px] font-semibold inline-flex items-center gap-1 transition"><i class="${isDisabled ? 'ri-wifi-line' : 'ri-wifi-off-line'}"></i>${isDisabled ? 'Habilitar ONU' : 'Suspender ONU'}</button>
+                <button type="button" onclick="runCustomer360SmartOltAction('${escapeHtml(onu.externalId)}','resync',${c.id})" class="h-8 px-3 rounded-xl bg-sky-500/20 hover:bg-sky-500/30 text-sky-300 text-[11px] font-semibold inline-flex items-center gap-1 transition"><i class="ri-refresh-line"></i>Resync</button>
+                <button type="button" onclick="runCustomer360SmartOltAction('${escapeHtml(onu.externalId)}','${isDisabled ? 'enable' : 'disable'}',${c.id})" class="h-8 px-3 rounded-xl ${isDisabled ? 'bg-emerald-500/20 text-emerald-300' : 'bg-rose-500/20 text-rose-300'} text-[11px] font-semibold inline-flex items-center gap-1 transition"><i class="${isDisabled ? 'ri-wifi-line' : 'ri-wifi-off-line'}"></i>${isDisabled ? 'Habilitar' : 'Suspender'}</button>
+                <button type="button" onclick="toggleCustomer360Catv('${escapeHtml(onu.externalId)}',${!catvEnabled},${c.id})" class="h-8 px-3 rounded-xl bg-purple-500/20 hover:bg-purple-500/30 text-purple-300 text-[11px] font-semibold inline-flex items-center gap-1 transition"><i class="ri-tv-line"></i>CATV: ${escapeHtml(onu.catvStatus || '—')}</button>
+                <button type="button" onclick="runCustomer360SmartOltAction('${escapeHtml(onu.externalId)}','factory_reset',${c.id})" class="h-8 px-2.5 rounded-xl bg-white/10 hover:bg-white/15 text-slate-200 text-[11px] font-medium inline-flex items-center gap-1 transition"><i class="ri-eraser-line"></i>Reset</button>
                 <button type="button" onclick="loadCustomer360SmartOlt(currentCustomers.find(x=>x.id===${c.id}),'${escapeHtml(onu.externalId)}',true)" class="h-8 px-2.5 rounded-xl bg-white/10 hover:bg-white/15 text-slate-200 text-[11px] font-medium inline-flex items-center gap-1 ml-auto transition"><i class="ri-loop-left-line"></i>Actualizar</button>
               </div>
             </div>
@@ -26943,8 +27120,16 @@
             <!-- Gráficos en vivo Traffic & Signal -->
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
               <div class="p-2.5 rounded-2xl bg-slate-50 dark:bg-white/[0.03] border border-slate-200 dark:border-white/10 space-y-1.5">
-                <div class="text-[11px] font-semibold text-slate-600 dark:text-slate-300">Historial de Tráfico (1h)</div>
-                <img src="${trafficGraphUrl}" alt="Tráfico ONU" class="w-full rounded-xl bg-slate-950/90 object-contain min-h-[110px]" onerror="this.parentElement.style.display='none'" />
+                <div class="flex items-center justify-between gap-2">
+                  <span class="text-[11px] font-semibold text-slate-600 dark:text-slate-300">Historial de Tráfico</span>
+                  <select onchange="document.getElementById('c360-olt-traffic-img').src='/api/smartolt/onu/${encodeURIComponent(onu.externalId)}/graph/traffic?period='+this.value+'&_='+Date.now()" class="text-[10.5px] px-2 py-0.5 rounded-lg border border-slate-200 dark:border-white/10 bg-white dark:bg-white/5">
+                    <option value="hourly">1h</option>
+                    <option value="daily">24h</option>
+                    <option value="weekly">7d</option>
+                    <option value="monthly">30d</option>
+                  </select>
+                </div>
+                <img id="c360-olt-traffic-img" src="${trafficGraphUrl}" alt="Tráfico ONU" class="w-full rounded-xl bg-slate-950/90 object-contain min-h-[110px]" onerror="this.parentElement.style.display='none'" />
               </div>
               <div class="p-2.5 rounded-2xl bg-slate-50 dark:bg-white/[0.03] border border-slate-200 dark:border-white/10 space-y-1.5">
                 <div class="text-[11px] font-semibold text-slate-600 dark:text-slate-300">Historial de Señal Óptica</div>
@@ -26968,8 +27153,8 @@
               </div>
             </div>
 
-            <!-- Perfiles de velocidad -->
-            <div class="p-3.5 rounded-2xl bg-slate-50 dark:bg-white/[0.03] border border-slate-200 dark:border-white/10 space-y-2">
+            <!-- Perfiles de velocidad + Cambio en vivo -->
+            <div class="p-3.5 rounded-2xl bg-slate-50 dark:bg-white/[0.03] border border-slate-200 dark:border-white/10 space-y-2.5">
               <span class="font-semibold text-slate-700 dark:text-slate-200 block">Perfiles de Velocidad (Speed Profiles)</span>
               <table class="w-full text-left text-[11px]">
                 <thead class="text-slate-400">
@@ -26977,9 +27162,31 @@
                 </thead>
                 <tbody>${spRows}</tbody>
               </table>
+              ${speedProfiles.length ? `
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-2 border-t border-slate-200/70 dark:border-white/10">
+                  <select id="c360-olt-sp-down" class="h-8 px-2.5 rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-white/5 text-[11px]">
+                    <option value="${escapeHtml(onu.downloadProfile)}">↓ ${escapeHtml(onu.downloadProfile)}</option>
+                    ${speedProfiles.map(sp => `<option value="${escapeHtml(sp.name)}">${escapeHtml(sp.name)}</option>`).join('')}
+                  </select>
+                  <select id="c360-olt-sp-up" class="h-8 px-2.5 rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-white/5 text-[11px]">
+                    <option value="${escapeHtml(onu.uploadProfile)}">↑ ${escapeHtml(onu.uploadProfile)}</option>
+                    ${speedProfiles.map(sp => `<option value="${escapeHtml(sp.name)}">${escapeHtml(sp.name)}</option>`).join('')}
+                  </select>
+                  <button type="button" onclick="applyCustomer360SpeedProfile('${escapeHtml(onu.externalId)}',${c.id})" class="h-8 px-3 rounded-xl btn-brand-primary text-[11px] font-semibold">Aplicar perfil OLT</button>
+                </div>
+              ` : ''}
             </div>
 
             ${ethRows}
+
+            <!-- Diagnóstico CLI Avanzado & MACs -->
+            <div class="p-3.5 rounded-2xl bg-slate-50 dark:bg-white/[0.03] border border-slate-200 dark:border-white/10 space-y-2">
+              <div class="flex items-center justify-between gap-2">
+                <span class="font-semibold text-slate-700 dark:text-slate-200">Diagnóstico Avanzado (MACs, Full Status & Config)</span>
+                <button type="button" onclick="loadCustomer360OnuAdvanced('${escapeHtml(onu.externalId)}')" class="h-7 px-3 rounded-full bg-slate-900 dark:bg-white/10 text-white text-[11px] font-semibold">Consultar CLI</button>
+              </div>
+              <div id="c360-olt-advanced-box" class="text-[11px] text-slate-400">Haz clic en "Consultar CLI" para leer direcciones MAC aprendidas, estado completo y running-config desde la OLT.</div>
+            </div>
           `;
         }
       } catch {
@@ -65565,6 +65772,7 @@ if (typeof window.__flushPendingEarlyCalls === 'function') {
   </script>
   <script src="/js/maps-module.js?v=2.8.2"></script>
   <script src="/js/actas-module.js?v=1.0.0"></script>
+  <script src="/js/olt-module.js?v=1.0.0"></script>
 
   <!-- ======================================================== -->
   <!-- TURBONETWORK PWA: SERVICE WORKER & GESTIÓN DE INSTALACIÓN -->

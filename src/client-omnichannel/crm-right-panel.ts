@@ -810,6 +810,27 @@ export function bindCrmRightPanelEvents(cb: CrmPanelBindCallbacks): void {
             ? 'is-danger'
             : 'is-muted';
         const isDisabled = String(onu.adminStatus || '').toLowerCase() === 'disabled';
+        const isLos = stLower.includes('los');
+        const isPowerFail = stLower.includes('power');
+        const isOnline = stLower.includes('online');
+        const diagHint = isDisabled
+          ? 'Servicio suspendido administrativamente en OLT'
+          : isLos
+          ? 'Sin señal óptica (LOS) — Posible corte o desconexión de fibra'
+          : isPowerFail
+          ? 'Falla de energía (Power Fail) — Router/ONU apagado o sin luz'
+          : isOnline && onu.signalQuality === 'critical'
+          ? 'Online con atenuación crítica — Revisar conector/empalme'
+          : isOnline
+          ? 'Enlace óptico operativo'
+          : `Estado actual: ${onu.status}`;
+
+        const needsLink = Boolean(
+          customer?.id &&
+            (onu.sn || onu.externalId) &&
+            String(customer.equipmentSerial || '').trim().toLowerCase() !==
+              String(onu.sn || onu.externalId).trim().toLowerCase()
+        );
 
         const rxNumeric = parseFloat(String(onu.rxPower || '').replace(/[^\d.-]/g, ''));
         const signalPct = Number.isFinite(rxNumeric)
@@ -836,10 +857,13 @@ export function bindCrmRightPanelEvents(cb: CrmPanelBindCallbacks): void {
             <strong class="crm-smartolt-olt">${esc(onu.oltName || 'OLT')} · ${esc(onu.board)}/${esc(onu.port)}:${esc(onu.onuId)}</strong>
             <span class="crm-rp-badge ${stBadgeCls}">${esc(onu.status)}</span>
           </div>
+          <div style="font-size:0.71rem;color:var(--ui-text-2);background:var(--ui-bg-2,rgba(128,128,128,0.08));padding:5px 8px;border-radius:8px;">
+            ${esc(diagHint)}
+          </div>
           <div class="crm-signal-meter-block">
             <div class="crm-signal-meter-head">
-              <span class="crm-rp-kv-label">Señal Óptica Rx</span>
-              <span class="crm-signal-meter-val ${sigCls}">${esc(onu.rxPower)} · ${esc(onu.signalLabel)}</span>
+              <span class="crm-rp-kv-label">Señal Rx / Tx</span>
+              <span class="crm-signal-meter-val ${sigCls}">${esc(onu.rxPower)} / ${esc(onu.txPower)} · ${esc(onu.signalLabel)}</span>
             </div>
             <div class="crm-signal-bars" role="img" aria-label="Calidad de señal óptica ${signalPct}%">
               ${signalBarsHtml}
@@ -849,19 +873,93 @@ export function bindCrmRightPanelEvents(cb: CrmPanelBindCallbacks): void {
             <span class="crm-rp-kv-label">Serial ONU</span>
             <strong class="crm-rp-kv-val" style="font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:0.74rem;">${esc(onu.sn || onu.externalId)}</strong>
           </div>
-          <div style="display:flex;gap:6px;margin-top:2px;">
-            <button type="button" class="btn btn-secondary btn-sm js-smartolt-act" data-act="reboot" style="flex:1;justify-content:center;font-size:0.74rem;padding:6px 8px;">
+          ${
+            onu.downloadProfile && onu.downloadProfile !== '—'
+              ? `<div class="crm-rp-kv-row" style="padding:2px 0;">
+                  <span class="crm-rp-kv-label">Perfil OLT</span>
+                  <strong class="crm-rp-kv-val" style="font-size:0.73rem;">↓ ${esc(onu.downloadProfile)} · ↑ ${esc(onu.uploadProfile)}</strong>
+                </div>`
+              : ''
+          }
+          ${
+            onu.uptime || onu.distance
+              ? `<div class="crm-rp-kv-row" style="padding:2px 0;">
+                  <span class="crm-rp-kv-label">Uptime / Dist.</span>
+                  <strong class="crm-rp-kv-val" style="font-size:0.72rem;">${esc([onu.uptime, onu.distance].filter(Boolean).join(' · '))}</strong>
+                </div>`
+              : ''
+          }
+          ${
+            needsLink
+              ? `<button type="button" id="btn-crm-smartolt-link" class="btn btn-secondary btn-sm" style="width:100%;justify-content:center;font-size:0.72rem;padding:5px 8px;color:#b45309;margin-top:2px;">
+                  <i class="ri-link"></i> Vincular SN a ficha del cliente
+                </button>`
+              : ''
+          }
+          <div style="display:flex;gap:5px;margin-top:3px;">
+            <button type="button" class="btn btn-secondary btn-sm js-smartolt-act" data-act="reboot" style="flex:1;justify-content:center;font-size:0.72rem;padding:5px 6px;">
               <i class="ri-restart-line"></i> Reiniciar
             </button>
-            <button type="button" class="btn btn-secondary btn-sm js-smartolt-act" data-act="${isDisabled ? 'enable' : 'disable'}" style="flex:1;justify-content:center;font-size:0.74rem;padding:6px 8px;color:${isDisabled ? '#059669' : '#dc2626'};">
-              <i class="${isDisabled ? 'ri-wifi-line' : 'ri-wifi-off-line'}"></i> ${isDisabled ? 'Reconectar' : 'Suspender'}
+            <button type="button" class="btn btn-secondary btn-sm js-smartolt-act" data-act="resync" style="flex:1;justify-content:center;font-size:0.72rem;padding:5px 6px;">
+              <i class="ri-refresh-line"></i> Resync
+            </button>
+            <button type="button" class="btn btn-secondary btn-sm js-smartolt-act" data-act="${isDisabled ? 'enable' : 'disable'}" style="flex:1;justify-content:center;font-size:0.72rem;padding:5px 6px;color:${isDisabled ? '#059669' : '#dc2626'};">
+              <i class="${isDisabled ? 'ri-wifi-line' : 'ri-wifi-off-line'}"></i> ${isDisabled ? 'Activar' : 'Cortar'}
             </button>
           </div>
+          <button type="button" id="btn-crm-smartolt-draft" class="btn btn-secondary btn-sm" style="width:100%;justify-content:center;font-size:0.72rem;padding:6px 8px;margin-top:4px;">
+            <i class="ri-chat-forward-line"></i> Insertar diagnóstico en el chat
+          </button>
         `;
+
+        smartBody.querySelector('#btn-crm-smartolt-link')?.addEventListener('click', async () => {
+          if (!customer?.id) return;
+          try {
+            const r = await apiFetch<{ message?: string }>(
+              `/api/smartolt/customer/${encodeURIComponent(String(customer.id))}/link-onu`,
+              {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ serial: onu.sn || onu.externalId }),
+              }
+            );
+            customer.equipmentSerial = onu.sn || onu.externalId;
+            showSystemToast('SmartOLT', r?.message || 'ONU vinculada al cliente.', 'success');
+            void runSmartOltLookup(onu.sn || onu.externalId, false);
+          } catch (err) {
+            showSystemToast('Error SmartOLT', (err as Error).message, 'danger');
+          }
+        });
+
+        smartBody.querySelector('#btn-crm-smartolt-draft')?.addEventListener('click', () => {
+          const clientName = customer?.fullName || conv.contact_name || 'Estimado cliente';
+          let draft = '';
+          if (isDisabled) {
+            draft = `Hola ${clientName}, revisamos su línea de fibra óptica y figura suspendida administrativamente. Permítame verificar su estado de cuenta para reactivarla cuanto antes.`;
+          } else if (isPowerFail) {
+            draft = `Hola ${clientName}, acabamos de revisar su equipo en nuestra central y nos indica *falta de energía eléctrica (Power Fail)*. Por favor verifique que su router/ONU esté conectado a la corriente y encendido.`;
+          } else if (isLos) {
+            draft = `Hola ${clientName}, revisamos su conexión en nuestra central y detectamos *pérdida de señal óptica (LOS)*. Por favor verifique que el cable delgado de fibra óptica no esté desconectado o doblado; si todo se ve bien, coordinaremos una visita técnica.`;
+          } else if (onu.signalQuality === 'critical') {
+            draft = `Hola ${clientName}, su equipo está conectado pero registra *señal óptica débil (${onu.rxPower})*. Vamos a coordinar una revisión técnica para optimizar la potencia de su fibra.`;
+          } else {
+            draft = `Hola ${clientName}, acabamos de verificar su conexión en nuestra central OLT: su equipo está *Online* con señal óptica *${onu.signalLabel}* (${onu.rxPower}). Si nota lentitud, podemos reiniciar su equipo de forma remota ahora mismo.`;
+          }
+          const composer = document.getElementById('chat-composer-input') as HTMLTextAreaElement | null;
+          if (composer) {
+            composer.value = draft;
+            composer.dispatchEvent(new Event('input', { bubbles: true }));
+            composer.focus();
+            showSystemToast('Diagnóstico listo', 'Mensaje insertado en el cuadro de texto para enviar.', 'success');
+          } else {
+            navigator.clipboard?.writeText(draft).catch(() => {});
+            showSystemToast('Diagnóstico copiado', 'Texto copiado al portapapeles.', 'info');
+          }
+        });
 
         smartBody.querySelectorAll('.js-smartolt-act').forEach((btn) => {
           btn.addEventListener('click', async () => {
-            const act = (btn as HTMLElement).dataset.act as 'reboot' | 'enable' | 'disable';
+            const act = (btn as HTMLElement).dataset.act as 'reboot' | 'enable' | 'disable' | 'resync';
             if (act === 'disable' && !window.confirm(`¿Suspender la ONU ${onu.sn || onu.externalId} en SmartOLT?`)) {
               return;
             }
