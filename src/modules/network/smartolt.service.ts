@@ -1,6 +1,9 @@
 import https from "https";
 import http from "http";
+import fs from "fs";
+import path from "path";
 import { omnichannelDb as db } from "../messages/omnichannel-db";
+import { getTenantFilePath } from "../tenants/tenants.service";
 
 // Agente HTTPS persistente IPv4 (evita UND_ERR_CONNECT_TIMEOUT de undici/IPv6 y satura menos SmartOLT)
 const smartOltHttpsAgent = new https.Agent({
@@ -152,18 +155,110 @@ const statusCache = new Map<string, { fetchedAt: number; map: Map<string, any> }
 const oltCache = new Map<string, { fetchedAt: number; olts: SmartOltOltItem[] }>();
 const unconfCache = new Map<string, { fetchedAt: number; list: SmartOltUnconfiguredOnu[] }>();
 const catalogCache = new Map<string, { fetchedAt: number; data: SmartOltCatalogs }>();
+const rateLimitUntil = new Map<string, number>(); // key = `${tenantId}:${bucket}`
+const loadedFromDisk = new Set<string>();
+
 const inflightOnus = new Map<string, Promise<any[]>>();
 const inflightStatuses = new Map<string, Promise<Map<string, any>>>();
 const inflightOlts = new Map<string, Promise<SmartOltOltItem[]>>();
 const inflightCatalogs = new Map<string, Promise<SmartOltCatalogs>>();
 
-const ONU_CACHE_TTL_MS = 90_000;
-const OLT_CACHE_TTL_MS = 120_000;
-const UNCONF_CACHE_TTL_MS = 60_000;
-const CATALOG_CACHE_TTL_MS = 15 * 60_000;
+// TTLs optimizados para los límites estrictos (HTTP 429) de SmartOLT API
+const ONU_DETAILS_TTL_MS = 20 * 60_000; // 20 min (endpoint pesado: 2500+ ONUs)
+const ONU_STATUS_TTL_MS = 5 * 60_000;   // 5 min (estados y señales en vivo)
+const OLT_CACHE_TTL_MS = 10 * 60_000;   // 10 min (OLTs + temp + uptime)
+const UNCONF_CACHE_TTL_MS = 2 * 60_000; // 2 min (ONUs sin autorizar)
+const CATALOG_CACHE_TTL_MS = 60 * 60_000; // 60 min (catálogos estáticos)
+const MIN_FORCE_DETAILS_INTERVAL_MS = 2 * 60_000; // mínimo 2 min entre force en get_all_onus_details
+
+function snapshotPath(tenantId: string): string {
+  return getTenantFilePath(tenantId, "smartolt_snapshot.json");
+}
+
+function hydrateFromDisk(tenantId: string) {
+  if (loadedFromDisk.has(tenantId)) return;
+  loadedFromDisk.add(tenantId);
+  try {
+    const fp = snapshotPath(tenantId);
+    if (!fs.existsSync(fp)) return;
+    const raw = JSON.parse(fs.readFileSync(fp, "utf-8"));
+    if (Array.isArray(raw?.onus) && raw.onus.length) {
+      onuCache.set(tenantId, { fetchedAt: Number(raw.onusFetchedAt || 0), list: raw.onus });
+    }
+    if (raw?.statuses && typeof raw.statuses === "object") {
+      const m = new Map<string, any>(Object.entries(raw.statuses));
+      statusCache.set(tenantId, { fetchedAt: Number(raw.statusesFetchedAt || 0), map: m });
+    }
+    if (Array.isArray(raw?.olts) && raw.olts.length) {
+      oltCache.set(tenantId, { fetchedAt: Number(raw.oltsFetchedAt || 0), olts: raw.olts });
+    }
+    if (Array.isArray(raw?.unconfigured)) {
+      unconfCache.set(`${tenantId}:all`, {
+        fetchedAt: Number(raw.unconfFetchedAt || 0),
+        list: raw.unconfigured,
+      });
+    }
+    if (raw?.catalogs && typeof raw.catalogs === "object") {
+      catalogCache.set(tenantId, { fetchedAt: Number(raw.catalogsFetchedAt || 0), data: raw.catalogs });
+    }
+  } catch {
+    // ignorar snapshot corrupto
+  }
+}
+
+let persistTimers = new Map<string, NodeJS.Timeout>();
+function schedulePersistSnapshot(tenantId: string) {
+  const prev = persistTimers.get(tenantId);
+  if (prev) clearTimeout(prev);
+  const t = setTimeout(() => {
+    persistTimers.delete(tenantId);
+    try {
+      const fp = snapshotPath(tenantId);
+      const dir = path.dirname(fp);
+      if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
+      const stEntry = statusCache.get(tenantId);
+      const stObj: Record<string, any> = {};
+      if (stEntry) {
+        for (const [k, v] of stEntry.map.entries()) stObj[k] = v;
+      }
+      const payload = {
+        savedAt: Date.now(),
+        onusFetchedAt: onuCache.get(tenantId)?.fetchedAt || 0,
+        onus: onuCache.get(tenantId)?.list || [],
+        statusesFetchedAt: stEntry?.fetchedAt || 0,
+        statuses: stObj,
+        oltsFetchedAt: oltCache.get(tenantId)?.fetchedAt || 0,
+        olts: oltCache.get(tenantId)?.olts || [],
+        unconfFetchedAt: unconfCache.get(`${tenantId}:all`)?.fetchedAt || 0,
+        unconfigured: unconfCache.get(`${tenantId}:all`)?.list || [],
+        catalogsFetchedAt: catalogCache.get(tenantId)?.fetchedAt || 0,
+        catalogs: catalogCache.get(tenantId)?.data || null,
+      };
+      fs.writeFileSync(fp, JSON.stringify(payload), "utf-8");
+    } catch {
+      // no bloquear por error de escritura
+    }
+  }, 500);
+  persistTimers.set(tenantId, t);
+}
+
+function checkCooldown(tenantId: string, bucket: string): number {
+  const until = rateLimitUntil.get(`${tenantId}:${bucket}`) || 0;
+  return until > Date.now() ? Math.ceil((until - Date.now()) / 1000) : 0;
+}
+
+function setCooldown(tenantId: string, bucket: string, seconds = 180) {
+  rateLimitUntil.set(`${tenantId}:${bucket}`, Date.now() + seconds * 1000);
+}
 
 export function getSmartOltLastSync(tenantId: string): number | null {
-  return onuCache.get(tenantId)?.fetchedAt || oltCache.get(tenantId)?.fetchedAt || null;
+  hydrateFromDisk(tenantId);
+  return (
+    statusCache.get(tenantId)?.fetchedAt ||
+    onuCache.get(tenantId)?.fetchedAt ||
+    oltCache.get(tenantId)?.fetchedAt ||
+    null
+  );
 }
 
 export function clearSmartOltCache(tenantId?: string) {
@@ -171,7 +266,7 @@ export function clearSmartOltCache(tenantId?: string) {
     onuCache.delete(tenantId);
     statusCache.delete(tenantId);
     oltCache.delete(tenantId);
-    unconfCache.delete(tenantId);
+    unconfCache.delete(`${tenantId}:all`);
     catalogCache.delete(tenantId);
     inflightOnus.delete(tenantId);
     inflightStatuses.delete(tenantId);
@@ -333,9 +428,17 @@ async function smartOltRequest<T = any>(
       } catch {
         throw new Error(`Respuesta inválida de SmartOLT (HTTP ${res.status})`);
       }
+      if (res.status === 429) {
+        const retryAfter = Number(res.headers["retry-after"] || 0);
+        const e: any = new Error(
+          `Límite temporal de API SmartOLT (HTTP 429). Reintentando automáticamente en ${retryAfter > 0 ? retryAfter : 180}s.`
+        );
+        e.isRateLimit = true;
+        e.retryAfterSec = retryAfter > 0 ? retryAfter : 180;
+        throw e;
+      }
       if (res.status < 200 || res.status >= 300 || json?.status === false) {
-        // Si SmartOLT responde 429 o 5xx, reintentar suavemente
-        if (attempt < maxAttempts && (res.status === 429 || res.status >= 500)) {
+        if (attempt < maxAttempts && res.status >= 500) {
           await new Promise((r) => setTimeout(r, 900 * attempt));
           continue;
         }
@@ -343,6 +446,7 @@ async function smartOltRequest<T = any>(
       }
       return json as T;
     } catch (err: any) {
+      if (err?.isRateLimit) throw err; // NUNCA reintentar inmediatamente un 429
       lastErr = err;
       const code = String(err?.code || err?.message || "");
       const isTransient = /ETIMEDOUT|ECONNRESET|EPIPE|EAI_AGAIN|socket hang up/i.test(code);
@@ -385,19 +489,21 @@ export async function testSmartOltConnection(
 }
 
 export async function getSmartOltHealth(tenantId: string, force = false): Promise<SmartOltOltItem[]> {
+  hydrateFromDisk(tenantId);
   const cfg = await getSmartOltConfig(tenantId);
   if (!cfg.enabled || !cfg.subdomain || !cfg.apiKey) return [];
   const cached = oltCache.get(tenantId);
+  const cooldown = checkCooldown(tenantId, "olts");
+  if (cooldown > 0 && cached) return cached.olts;
   if (!force && cached && Date.now() - cached.fetchedAt < OLT_CACHE_TTL_MS) {
     return cached.olts;
   }
-  if (!force && inflightOlts.has(tenantId)) {
+  if (inflightOlts.has(tenantId)) {
     return inflightOlts.get(tenantId)!;
   }
   const promise = (async () => {
     try {
       const { olts } = await testSmartOltConnection(cfg.subdomain, cfg.apiKey);
-      // Consultar uptime/temperatura en lotes de 3 para no saturar SmartOLT
       const enriched: SmartOltOltItem[] = [];
       for (const olt of olts.slice(0, 12)) {
         try {
@@ -414,13 +520,16 @@ export async function getSmartOltHealth(tenantId: string, force = false): Promis
             uptime: String(r.uptime || r.olt_uptime || ""),
             env_temp: String(r.env_temp || r.temperature || ""),
           });
-        } catch {
+        } catch (e: any) {
+          if (e?.isRateLimit) setCooldown(tenantId, "olts", e.retryAfterSec || 180);
           enriched.push(olt);
         }
       }
       oltCache.set(tenantId, { fetchedAt: Date.now(), olts: enriched });
+      schedulePersistSnapshot(tenantId);
       return enriched;
-    } catch (err) {
+    } catch (err: any) {
+      if (err?.isRateLimit) setCooldown(tenantId, "olts", err.retryAfterSec || 180);
       if (cached) return cached.olts;
       throw err;
     } finally {
@@ -481,58 +590,83 @@ export async function getSmartOltCatalogs(
   tenantId: string,
   force = false
 ): Promise<SmartOltCatalogs> {
+  hydrateFromDisk(tenantId);
   const cfg = await getSmartOltConfig(tenantId);
   if (!cfg.enabled || !cfg.subdomain || !cfg.apiKey) {
     return { olts: [], zones: [], odbs: [], onuTypes: [], speedProfiles: [], tr069Profiles: [] };
   }
   const cached = catalogCache.get(tenantId);
+  const cooldown = checkCooldown(tenantId, "catalogs");
+  if (cooldown > 0 && cached) return cached.data;
   if (!force && cached && Date.now() - cached.fetchedAt < CATALOG_CACHE_TTL_MS) {
     return cached.data;
   }
+  if (inflightCatalogs.has(tenantId)) {
+    return inflightCatalogs.get(tenantId)!;
+  }
 
-  const [oltsRes, zonesRes, odbsRes, typesRes, speedsRes, tr069Res] = await Promise.all([
-    testSmartOltConnection(cfg.subdomain, cfg.apiKey).catch(() => ({ ok: false, olts: [] })),
-    smartOltRequest<any>(cfg, "/system/get_zones", "GET").catch(() => null),
-    smartOltRequest<any>(cfg, "/system/get_odbs", "GET").catch(() => null),
-    smartOltRequest<any>(cfg, "/system/get_onu_types", "GET").catch(() => null),
-    smartOltRequest<any>(cfg, "/system/get_speed_profiles", "GET").catch(() => null),
-    smartOltRequest<any>(cfg, "/system/get_tr069_profiles", "GET").catch(() => null),
-  ]);
+  const promise = (async () => {
+    try {
+      const [oltsRes, zonesRes, odbsRes, typesRes, speedsRes, tr069Res] = await Promise.all([
+        testSmartOltConnection(cfg.subdomain, cfg.apiKey).catch(() => ({ ok: false, olts: [] })),
+        smartOltRequest<any>(cfg, "/system/get_zones", "GET").catch(() => null),
+        smartOltRequest<any>(cfg, "/system/get_odbs", "GET").catch(() => null),
+        smartOltRequest<any>(cfg, "/system/get_onu_types", "GET").catch(() => null),
+        smartOltRequest<any>(cfg, "/system/get_speed_profiles", "GET").catch(() => null),
+        smartOltRequest<any>(cfg, "/system/get_tr069_profiles", "GET").catch(() => null),
+      ]);
 
-  const data: SmartOltCatalogs = {
-    olts: oltsRes.olts || [],
-    zones: (Array.isArray(zonesRes?.response) ? zonesRes.response : []).map((z: any) => ({
-      id: String(z.id ?? ""),
-      name: String(z.name || ""),
-    })),
-    odbs: (Array.isArray(odbsRes?.response) ? odbsRes.response : []).map((o: any) => ({
-      id: String(o.id ?? ""),
-      name: String(o.name || ""),
-      zone_id: String(o.zone_id ?? ""),
-      zone_name: String(o.zone_name || ""),
-      nr_of_ports: String(o.nr_of_ports ?? ""),
-    })),
-    onuTypes: (Array.isArray(typesRes?.response) ? typesRes.response : []).map((t: any) => ({
-      id: String(t.id ?? ""),
-      name: String(t.name || ""),
-      pon_type: String(t.pon_type || "gpon"),
-      capability: String(t.capability || ""),
-    })),
-    speedProfiles: (Array.isArray(speedsRes?.response) ? speedsRes.response : []).map((s: any) => ({
-      id: String(s.id ?? ""),
-      name: String(s.name || ""),
-      speed: String(s.speed ?? ""),
-      direction: String(s.direction || s.type || ""),
-      type: String(s.type || ""),
-    })),
-    tr069Profiles: (Array.isArray(tr069Res?.response) ? tr069Res.response : []).map((p: any) => ({
-      id: String(p.id ?? ""),
-      name: String(p.name || ""),
-    })),
-  };
+      const data: SmartOltCatalogs = {
+        olts: oltsRes.olts || [],
+        zones: (Array.isArray(zonesRes?.response) ? zonesRes.response : []).map((z: any) => ({
+          id: String(z.id ?? ""),
+          name: String(z.name || ""),
+        })),
+        odbs: (Array.isArray(odbsRes?.response) ? odbsRes.response : []).map((o: any) => ({
+          id: String(o.id ?? ""),
+          name: String(o.name || ""),
+          zone_id: String(o.zone_id ?? ""),
+          zone_name: String(o.zone_name || ""),
+          nr_of_ports: String(o.nr_of_ports ?? ""),
+        })),
+        onuTypes: (Array.isArray(typesRes?.response) ? typesRes.response : []).map((t: any) => ({
+          id: String(t.id ?? ""),
+          name: String(t.name || ""),
+          pon_type: String(t.pon_type || "gpon"),
+          capability: String(t.capability || ""),
+        })),
+        speedProfiles: (Array.isArray(speedsRes?.response) ? speedsRes.response : []).map((s: any) => ({
+          id: String(s.id ?? ""),
+          name: String(s.name || ""),
+          speed: String(s.speed ?? ""),
+          direction: String(s.direction || s.type || ""),
+          type: String(s.type || ""),
+        })),
+        tr069Profiles: (Array.isArray(tr069Res?.response) ? tr069Res.response : []).map((p: any) => ({
+          id: String(p.id ?? ""),
+          name: String(p.name || ""),
+        })),
+      };
 
-  catalogCache.set(tenantId, { fetchedAt: Date.now(), data });
-  return data;
+      const hasAny =
+        data.zones.length || data.odbs.length || data.onuTypes.length || data.speedProfiles.length;
+      if (hasAny || !cached) {
+        catalogCache.set(tenantId, { fetchedAt: Date.now(), data });
+        schedulePersistSnapshot(tenantId);
+        return data;
+      }
+      return cached.data;
+    } catch (err: any) {
+      if (err?.isRateLimit) setCooldown(tenantId, "catalogs", err.retryAfterSec || 180);
+      if (cached) return cached.data;
+      throw err;
+    } finally {
+      inflightCatalogs.delete(tenantId);
+    }
+  })();
+
+  inflightCatalogs.set(tenantId, promise);
+  return promise;
 }
 
 export async function getCachedAllOnus(
@@ -540,11 +674,23 @@ export async function getCachedAllOnus(
   cfg: SmartOltConfig,
   force = false
 ): Promise<any[]> {
+  hydrateFromDisk(tenantId);
   const cached = onuCache.get(tenantId);
-  if (!force && cached && Date.now() - cached.fetchedAt < ONU_CACHE_TTL_MS) {
+  const cooldown = checkCooldown(tenantId, "onus_details");
+  if (cooldown > 0) {
+    if (cached && cached.list.length) return cached.list;
+    throw new Error(`SmartOLT en espera por límite de peticiones (429). Reintento disponible en ${cooldown}s.`);
+  }
+  const age = cached ? Date.now() - cached.fetchedAt : Infinity;
+  // Si no se fuerza y está dentro de 20 min, devolver instantáneo desde memoria/disco
+  if (!force && cached && cached.list.length && age < ONU_DETAILS_TTL_MS) {
     return cached.list;
   }
-  if (!force && inflightOnus.has(tenantId)) {
+  // Incluso con force=true, proteger get_all_onus_details con mínimo 2 min si ya tenemos lista
+  if (force && cached && cached.list.length && age < MIN_FORCE_DETAILS_INTERVAL_MS) {
+    return cached.list;
+  }
+  if (inflightOnus.has(tenantId)) {
     return inflightOnus.get(tenantId)!;
   }
   const promise = (async () => {
@@ -554,7 +700,7 @@ export async function getCachedAllOnus(
         "/onu/get_all_onus_details",
         "GET",
         undefined,
-        35000
+        40000
       );
       const list = Array.isArray(res?.onus)
         ? res.onus
@@ -562,9 +708,11 @@ export async function getCachedAllOnus(
         ? res.response
         : [];
       onuCache.set(tenantId, { fetchedAt: Date.now(), list });
+      schedulePersistSnapshot(tenantId);
       return list;
-    } catch (err) {
-      if (cached) return cached.list;
+    } catch (err: any) {
+      if (err?.isRateLimit) setCooldown(tenantId, "onus_details", err.retryAfterSec || 180);
+      if (cached && cached.list.length) return cached.list;
       throw err;
     } finally {
       inflightOnus.delete(tenantId);
@@ -579,36 +727,57 @@ async function getCachedStatusesMap(
   cfg: SmartOltConfig,
   force = false
 ): Promise<Map<string, any>> {
+  hydrateFromDisk(tenantId);
   const cached = statusCache.get(tenantId);
-  if (!force && cached && Date.now() - cached.fetchedAt < ONU_CACHE_TTL_MS) {
+  const cooldown = checkCooldown(tenantId, "onus_status");
+  if (cooldown > 0 && cached) {
     return cached.map;
   }
-  if (!force && inflightStatuses.has(tenantId)) {
+  if (!force && cached && Date.now() - cached.fetchedAt < ONU_STATUS_TTL_MS) {
+    return cached.map;
+  }
+  if (inflightStatuses.has(tenantId)) {
     return inflightStatuses.get(tenantId)!;
   }
   const promise = (async () => {
-    const map = new Map<string, any>();
+    const map = new Map<string, any>(cached?.map || []);
+    let updated = false;
     try {
-      const [stRes, sigRes] = await Promise.all([
-        smartOltRequest<any>(cfg, "/onu/get_onus_statuses", "GET", undefined, 30000).catch(() => null),
-        smartOltRequest<any>(cfg, "/onu/get_onus_signals", "GET", undefined, 30000).catch(() => null),
-      ]);
+      const stRes = await smartOltRequest<any>(cfg, "/onu/get_onus_statuses", "GET", undefined, 30000).catch((e) => {
+        if (e?.isRateLimit) setCooldown(tenantId, "onus_status", e.retryAfterSec || 180);
+        return null;
+      });
       const stList = Array.isArray(stRes?.response) ? stRes.response : [];
-      for (const s of stList) {
-        const key = String(s.unique_external_id || s.sn || "").trim();
-        if (key) map.set(key, { ...(map.get(key) || {}), ...s });
+      if (stList.length) {
+        updated = true;
+        for (const s of stList) {
+          const key = String(s.unique_external_id || s.sn || "").trim();
+          if (key) map.set(key, { ...(map.get(key) || {}), ...s });
+        }
       }
-      const sigList = Array.isArray(sigRes?.response) ? sigRes.response : [];
-      for (const g of sigList) {
-        const key = String(g.unique_external_id || g.sn || "").trim();
-        if (key) map.set(key, { ...(map.get(key) || {}), ...g });
+      if (checkCooldown(tenantId, "onus_status") === 0) {
+        const sigRes = await smartOltRequest<any>(cfg, "/onu/get_onus_signals", "GET", undefined, 30000).catch((e) => {
+          if (e?.isRateLimit) setCooldown(tenantId, "onus_status", e.retryAfterSec || 180);
+          return null;
+        });
+        const sigList = Array.isArray(sigRes?.response) ? sigRes.response : [];
+        if (sigList.length) {
+          updated = true;
+          for (const g of sigList) {
+            const key = String(g.unique_external_id || g.sn || "").trim();
+            if (key) map.set(key, { ...(map.get(key) || {}), ...g });
+          }
+        }
       }
     } catch {
-      // fallback silencioso si el endpoint masivo no responde
+      // mantener caché anterior
     } finally {
       inflightStatuses.delete(tenantId);
     }
-    statusCache.set(tenantId, { fetchedAt: Date.now(), map });
+    if (updated || !cached) {
+      statusCache.set(tenantId, { fetchedAt: Date.now(), map });
+      if (updated) schedulePersistSnapshot(tenantId);
+    }
     return map;
   })();
   inflightStatuses.set(tenantId, promise);
@@ -707,10 +876,13 @@ export async function getUnconfiguredOnus(
   oltId?: string,
   force = false
 ): Promise<SmartOltUnconfiguredOnu[]> {
+  hydrateFromDisk(tenantId);
   const cfg = await getSmartOltConfig(tenantId);
   if (!cfg.enabled || !cfg.subdomain || !cfg.apiKey) return [];
   const cacheKey = `${tenantId}:${oltId || "all"}`;
   const cached = unconfCache.get(cacheKey);
+  const cooldown = checkCooldown(tenantId, "unconf");
+  if (cooldown > 0 && cached) return cached.list;
   if (!force && cached && Date.now() - cached.fetchedAt < UNCONF_CACHE_TTL_MS) {
     return cached.list;
   }
@@ -733,8 +905,10 @@ export async function getUnconfiguredOnus(
       is_disabled: String(u.is_disabled || "0"),
     }));
     unconfCache.set(cacheKey, { fetchedAt: Date.now(), list });
+    if (!oltId) schedulePersistSnapshot(tenantId);
     return list;
-  } catch (err) {
+  } catch (err: any) {
+    if (err?.isRateLimit) setCooldown(tenantId, "unconf", err.retryAfterSec || 180);
     if (cached) return cached.list;
     throw err;
   }

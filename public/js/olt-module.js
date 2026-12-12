@@ -1228,8 +1228,9 @@
       const tab = document.getElementById('tab-olt');
       if (!tab || tab.classList.contains('hidden')) return;
       if (document.hidden || state.loading) return;
-      void load(true, true);
-    }, 60_000);
+      // Respetar TTLs del servidor (sin force=1) para evitar HTTP 429 de SmartOLT
+      void load(false, true);
+    }, 180_000);
   }
 
   async function load(force = false, silent = false) {
