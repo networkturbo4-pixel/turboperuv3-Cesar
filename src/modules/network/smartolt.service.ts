@@ -133,6 +133,9 @@ export interface SmartOltCatalogs {
 const onuCache = new Map<string, { fetchedAt: number; list: any[] }>();
 const statusCache = new Map<string, { fetchedAt: number; map: Map<string, any> }>();
 const catalogCache = new Map<string, { fetchedAt: number; data: SmartOltCatalogs }>();
+const inflightOnus = new Map<string, Promise<any[]>>();
+const inflightStatuses = new Map<string, Promise<Map<string, any>>>();
+const inflightCatalogs = new Map<string, Promise<SmartOltCatalogs>>();
 
 const ONU_CACHE_TTL_MS = 30_000;
 const CATALOG_CACHE_TTL_MS = 5 * 60_000;
@@ -142,10 +145,16 @@ export function clearSmartOltCache(tenantId?: string) {
     onuCache.delete(tenantId);
     statusCache.delete(tenantId);
     catalogCache.delete(tenantId);
+    inflightOnus.delete(tenantId);
+    inflightStatuses.delete(tenantId);
+    inflightCatalogs.delete(tenantId);
   } else {
     onuCache.clear();
     statusCache.clear();
     catalogCache.clear();
+    inflightOnus.clear();
+    inflightStatuses.clear();
+    inflightCatalogs.clear();
   }
 }
 
@@ -201,51 +210,83 @@ async function smartOltRequest<T = any>(
   endpoint: string,
   method: "GET" | "POST" = "GET",
   body?: Record<string, any>,
-  timeoutMs = 18000
+  timeoutMs = 30000
 ): Promise<T> {
   const base = normalizeSmartOltBaseUrl(cfg.subdomain);
   if (!base || !cfg.apiKey) {
     throw new Error("SmartOLT no está configurado (falta subdominio o API Key X-Token).");
   }
   const url = `${base}${endpoint.startsWith("/") ? endpoint : `/${endpoint}`}`;
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), timeoutMs);
-  try {
-    const headers: Record<string, string> = {
-      "X-Token": cfg.apiKey,
-      Accept: "application/json",
-    };
-    let payload: string | undefined;
-    if (method === "POST" && body) {
-      headers["Content-Type"] = "application/x-www-form-urlencoded";
-      const params = new URLSearchParams();
-      for (const [k, v] of Object.entries(body)) {
-        if (v !== undefined && v !== null && String(v) !== "") {
-          params.append(k, String(v));
-        }
+  const headers: Record<string, string> = {
+    "X-Token": cfg.apiKey,
+    Accept: "application/json",
+    "User-Agent": "TurboNetwork-SaaS/3.0",
+  };
+  let payload: string | undefined;
+  if (method === "POST" && body) {
+    headers["Content-Type"] = "application/x-www-form-urlencoded";
+    const params = new URLSearchParams();
+    for (const [k, v] of Object.entries(body)) {
+      if (v !== undefined && v !== null && String(v) !== "") {
+        params.append(k, String(v));
       }
-      payload = params.toString();
     }
-    const res = await fetch(url, {
-      method,
-      headers,
-      body: payload,
-      signal: controller.signal,
-    });
-    const text = await res.text();
-    let json: any = null;
-    try {
-      json = text ? JSON.parse(text) : {};
-    } catch {
-      throw new Error(`Respuesta inválida de SmartOLT (HTTP ${res.status})`);
-    }
-    if (!res.ok || json?.status === false) {
-      throw new Error(json?.error || json?.message || `Error SmartOLT HTTP ${res.status}`);
-    }
-    return json as T;
-  } finally {
-    clearTimeout(timer);
+    payload = params.toString();
   }
+
+  let lastErr: any = null;
+  const maxAttempts = method === "GET" ? 2 : 1;
+  for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
+    try {
+      const res = await fetch(url, {
+        method,
+        headers,
+        body: payload,
+        signal: controller.signal,
+      });
+      const text = await res.text();
+      let json: any = null;
+      try {
+        json = text ? JSON.parse(text) : {};
+      } catch {
+        throw new Error(`Respuesta inválida de SmartOLT (HTTP ${res.status})`);
+      }
+      if (!res.ok || json?.status === false) {
+        throw new Error(json?.error || json?.message || `Error SmartOLT HTTP ${res.status}`);
+      }
+      return json as T;
+    } catch (err: any) {
+      lastErr = err;
+      const causeMsg = err?.cause?.code || err?.cause?.message || "";
+      const isTransient =
+        err?.name === "AbortError" ||
+        String(err?.message || "").includes("fetch failed") ||
+        /ECONNRESET|ETIMEDOUT|UND_ERR_CONNECT_TIMEOUT|UND_ERR_SOCKET/i.test(String(causeMsg));
+      if (attempt < maxAttempts && isTransient) {
+        await new Promise((r) => setTimeout(r, 600));
+        continue;
+      }
+      const hostHint = (() => {
+        try {
+          return new URL(url).host;
+        } catch {
+          return cfg.subdomain;
+        }
+      })();
+      if (err?.name === "AbortError") {
+        throw new Error(`Timeout (${Math.round(timeoutMs / 1000)}s) conectando a ${hostHint}${endpoint}`);
+      }
+      if (causeMsg) {
+        throw new Error(`Error red hacia ${hostHint}: ${causeMsg} (${err.message})`);
+      }
+      throw err;
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+  throw lastErr;
 }
 
 export async function testSmartOltConnection(
@@ -408,20 +449,31 @@ export async function getCachedAllOnus(
   if (!force && cached && Date.now() - cached.fetchedAt < ONU_CACHE_TTL_MS) {
     return cached.list;
   }
-  const res = await smartOltRequest<{ onus?: any[]; response?: any[] }>(
-    cfg,
-    "/onu/get_all_onus_details",
-    "GET",
-    undefined,
-    25000
-  );
-  const list = Array.isArray(res?.onus)
-    ? res.onus
-    : Array.isArray(res?.response)
-    ? res.response
-    : [];
-  onuCache.set(tenantId, { fetchedAt: Date.now(), list });
-  return list;
+  if (!force && inflightOnus.has(tenantId)) {
+    return inflightOnus.get(tenantId)!;
+  }
+  const promise = (async () => {
+    try {
+      const res = await smartOltRequest<{ onus?: any[]; response?: any[] }>(
+        cfg,
+        "/onu/get_all_onus_details",
+        "GET",
+        undefined,
+        35000
+      );
+      const list = Array.isArray(res?.onus)
+        ? res.onus
+        : Array.isArray(res?.response)
+        ? res.response
+        : [];
+      onuCache.set(tenantId, { fetchedAt: Date.now(), list });
+      return list;
+    } finally {
+      inflightOnus.delete(tenantId);
+    }
+  })();
+  inflightOnus.set(tenantId, promise);
+  return promise;
 }
 
 async function getCachedStatusesMap(
@@ -433,27 +485,36 @@ async function getCachedStatusesMap(
   if (!force && cached && Date.now() - cached.fetchedAt < ONU_CACHE_TTL_MS) {
     return cached.map;
   }
-  const map = new Map<string, any>();
-  try {
-    const [stRes, sigRes] = await Promise.all([
-      smartOltRequest<any>(cfg, "/onu/get_onus_statuses", "GET", undefined, 25000).catch(() => null),
-      smartOltRequest<any>(cfg, "/onu/get_onus_signals", "GET", undefined, 25000).catch(() => null),
-    ]);
-    const stList = Array.isArray(stRes?.response) ? stRes.response : [];
-    for (const s of stList) {
-      const key = String(s.unique_external_id || s.sn || "").trim();
-      if (key) map.set(key, { ...(map.get(key) || {}), ...s });
-    }
-    const sigList = Array.isArray(sigRes?.response) ? sigRes.response : [];
-    for (const g of sigList) {
-      const key = String(g.unique_external_id || g.sn || "").trim();
-      if (key) map.set(key, { ...(map.get(key) || {}), ...g });
-    }
-  } catch {
-    // fallback silencioso si el endpoint masivo no responde
+  if (!force && inflightStatuses.has(tenantId)) {
+    return inflightStatuses.get(tenantId)!;
   }
-  statusCache.set(tenantId, { fetchedAt: Date.now(), map });
-  return map;
+  const promise = (async () => {
+    const map = new Map<string, any>();
+    try {
+      const [stRes, sigRes] = await Promise.all([
+        smartOltRequest<any>(cfg, "/onu/get_onus_statuses", "GET", undefined, 30000).catch(() => null),
+        smartOltRequest<any>(cfg, "/onu/get_onus_signals", "GET", undefined, 30000).catch(() => null),
+      ]);
+      const stList = Array.isArray(stRes?.response) ? stRes.response : [];
+      for (const s of stList) {
+        const key = String(s.unique_external_id || s.sn || "").trim();
+        if (key) map.set(key, { ...(map.get(key) || {}), ...s });
+      }
+      const sigList = Array.isArray(sigRes?.response) ? sigRes.response : [];
+      for (const g of sigList) {
+        const key = String(g.unique_external_id || g.sn || "").trim();
+        if (key) map.set(key, { ...(map.get(key) || {}), ...g });
+      }
+    } catch {
+      // fallback silencioso si el endpoint masivo no responde
+    } finally {
+      inflightStatuses.delete(tenantId);
+    }
+    statusCache.set(tenantId, { fetchedAt: Date.now(), map });
+    return map;
+  })();
+  inflightStatuses.set(tenantId, promise);
+  return promise;
 }
 
 export function classifyOpticalSignal(rxRaw: string): {

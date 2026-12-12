@@ -1226,12 +1226,10 @@
     }
     try {
       const q = force ? '?force=1' : '';
-      const [oltsRes, onusRes, unconfRes, alertsRes, catRes] = await Promise.all([
+      // Cargar primero OLTs y ONUs (evita saturar SmartOLT con 15+ conexiones simultáneas)
+      const [oltsRes, onusRes] = await Promise.all([
         api('/api/smartolt/olts'),
         api(`/api/smartolt/onus${q}`),
-        api('/api/smartolt/unconfigured').catch(() => ({ enabled: true, onus: [] })),
-        api(`/api/smartolt/alerts${q}`).catch(() => ({ enabled: true, ponOutages: [], criticalSignals: [], warningSignals: [], summary: {} })),
-        api(`/api/smartolt/catalogs${q}`).catch(() => ({ catalogs: state.catalogs })),
       ]);
 
       if (!oltsRes.enabled && !onusRes.enabled) {
@@ -1240,6 +1238,13 @@
         renderNotConfigured();
         return;
       }
+
+      // Luego cargar alertas (reutiliza caché de ONUs), sin autorizar y catálogos
+      const [alertsRes, unconfRes, catRes] = await Promise.all([
+        api('/api/smartolt/alerts').catch(() => ({ enabled: true, ponOutages: [], criticalSignals: [], warningSignals: [], summary: {} })),
+        api('/api/smartolt/unconfigured').catch(() => ({ enabled: true, onus: [] })),
+        api(`/api/smartolt/catalogs${q}`).catch(() => ({ catalogs: state.catalogs })),
+      ]);
 
       state.enabled = true;
       state.lastError = '';
