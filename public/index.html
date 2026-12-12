@@ -14173,11 +14173,11 @@
             <!-- Sede / Negocio Asignado y Rol Operativo -->
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
-                <label class="block text-[11px] font-medium text-slate-500 dark:text-slate-400  mb-1">Sede / Negocio Asignado *</label>
+                <label class="block text-[11px] font-medium text-slate-500 dark:text-slate-400  mb-1">Sede / Negocio Principal *</label>
                 <select id="emp-op-tenant" onchange="onEmployeeOpTenantChange(this.value)" class="w-full bg-white dark:bg-slate-900 border border-slate-300 dark:border-white/10 rounded-lg px-2.5 py-2 text-xs text-slate-800 dark:text-slate-100 focus:outline-none focus:border-blue-500 cursor-pointer shadow-xs">
                   <!-- Opciones cargadas dinámicamente -->
                 </select>
-                <p class="text-[10px] text-slate-500 mt-1">El operador pertenecerá a esta sede y solo aparecerá en ella.</p>
+                <p class="text-[10px] text-slate-500 mt-1">Empresa principal del colaborador (define sus roles base).</p>
               </div>
 
               <div>
@@ -14193,6 +14193,18 @@
                 </select>
                 <p id="emp-op-role-hint" class="text-[10px] text-slate-500 mt-1">Permisos en el sistema y redirección automática si es un rol fijo.</p>
               </div>
+            </div>
+
+            <!-- Empresas Adicionales (Multi-Empresa) -->
+            <div class="p-3 rounded-xl bg-slate-50 dark:bg-white/[0.03] border border-slate-200 dark:border-white/10 space-y-2">
+              <div class="flex items-center justify-between gap-2">
+                <div>
+                  <span class="text-[11px] font-semibold text-slate-700 dark:text-slate-200 block">Empresas Adicionales (Acceso Multi-Empresa)</span>
+                  <span class="text-[10px] text-slate-500 dark:text-slate-400">Marca otras empresas para que el colaborador pertenezca y pueda ingresar a 2 o más empresas a la vez.</span>
+                </div>
+                <span id="emp-op-extra-tenants-count" class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-slate-200/80 dark:bg-white/10 text-slate-600 dark:text-slate-300 shrink-0">1 empresa</span>
+              </div>
+              <div id="emp-op-extra-tenants" class="flex flex-wrap gap-2"></div>
             </div>
 
             <!-- Horario heredado automáticamente del Expediente de RR.HH -->
@@ -36773,7 +36785,10 @@ function copyRemoteScannerLink() {
         if (opDniPreview) opDniPreview.textContent = emp.dni ? `DNI: ${emp.dni}` : 'Según DNI del expediente';
         initEmployeeOpTenantAndRoles(
           opUser?.assignedTenantId || emp.operatorTenantId || emp.tenantId || activeTenantId,
-          opUser?.roleId || emp.operatorRoleId
+          opUser?.roleId || emp.operatorRoleId,
+          Array.isArray(opUser?.allowedTenants) && opUser.allowedTenants.length
+            ? opUser.allowedTenants
+            : (Array.isArray(emp.allowedTenants) ? emp.allowedTenants : [])
         );
         const opHireEl = document.getElementById('emp-op-hire-date');
         if (opHireEl) opHireEl.value = opUser?.hireDate || emp.hireDate || '';
@@ -36788,7 +36803,11 @@ function copyRemoteScannerLink() {
         if (opEmailEl) opEmailEl.value = emp.email || '';
         const opDniPreview = document.getElementById('emp-op-dni-pin-preview');
         if (opDniPreview) opDniPreview.textContent = emp.dni ? `DNI: ${emp.dni}` : 'Según DNI del expediente';
-        initEmployeeOpTenantAndRoles(emp.operatorTenantId || activeTenantId, emp.operatorRoleId);
+        initEmployeeOpTenantAndRoles(
+          emp.operatorTenantId || emp.tenantId || activeTenantId,
+          emp.operatorRoleId,
+          Array.isArray(emp.allowedTenants) ? emp.allowedTenants : []
+        );
         const opHireEl = document.getElementById('emp-op-hire-date');
         if (opHireEl) opHireEl.value = emp.hireDate || '';
       }
@@ -37054,7 +37073,40 @@ function copyRemoteScannerLink() {
       if (el) el.value = pin;
     }
 
-    async function initEmployeeOpTenantAndRoles(selectedTenant = null, selectedRoleId = null) {
+    function renderEmployeeExtraTenants(primaryTenantId, preselectedTenants = null) {
+      const container = document.getElementById('emp-op-extra-tenants');
+      if (!container) return;
+      const primary = String(primaryTenantId || activeTenantId || 'turbonetwork').trim().toLowerCase();
+      const currentChecked = Array.isArray(preselectedTenants)
+        ? preselectedTenants.map(t => String(t || '').trim().toLowerCase())
+        : Array.from(container.querySelectorAll('input.emp-op-extra-tenant-chk:checked')).map(c => String(c.value).toLowerCase());
+      const selectAll = currentChecked.includes('*');
+      const others = (tenantsList || []).filter(t => String(t.id).toLowerCase() !== primary);
+      if (others.length === 0) {
+        container.innerHTML = `<span class="text-[10.5px] text-slate-400">No hay otras empresas configuradas en el sistema.</span>`;
+        updateEmployeeExtraTenantsBadge();
+        return;
+      }
+      container.innerHTML = others.map(t => {
+        const tid = String(t.id).toLowerCase();
+        const checked = (selectAll || currentChecked.includes(tid)) ? 'checked' : '';
+        return `<label class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-300 dark:border-white/10 text-[11px] font-medium text-slate-700 dark:text-slate-200 cursor-pointer hover:border-blue-500/50 transition">
+          <input type="checkbox" class="emp-op-extra-tenant-chk accent-blue-600" value="${escapeHtml(tid)}" ${checked} onchange="updateEmployeeExtraTenantsBadge()">
+          <span><i class="ri-building-2-line text-slate-400 mr-0.5" aria-hidden="true"></i>${escapeHtml(t.name)}</span>
+        </label>`;
+      }).join('');
+      updateEmployeeExtraTenantsBadge();
+    }
+
+    function updateEmployeeExtraTenantsBadge() {
+      const badge = document.getElementById('emp-op-extra-tenants-count');
+      if (!badge) return;
+      const extraCount = document.querySelectorAll('#emp-op-extra-tenants input.emp-op-extra-tenant-chk:checked').length;
+      const total = 1 + extraCount;
+      badge.textContent = total === 1 ? '1 empresa' : `${total} empresas`;
+    }
+
+    async function initEmployeeOpTenantAndRoles(selectedTenant = null, selectedRoleId = null, preselectedAllowedTenants = []) {
       if (!tenantsList || tenantsList.length === 0) {
         try {
           const res = await fetch('/api/tenants');
@@ -37068,12 +37120,16 @@ function copyRemoteScannerLink() {
         tenantSelect.innerHTML = tenants.map(t => `<option value="${escapeHtml(t.id)}"> ${escapeHtml(t.name)}</option>`).join('');
         const chosen = selectedTenant || (typeof activeTenantId !== 'undefined' && activeTenantId ? activeTenantId : (tenants[0]?.id || 'turbonetwork'));
         tenantSelect.value = chosen;
-        await onEmployeeOpTenantChange(chosen, selectedRoleId);
+        renderEmployeeExtraTenants(chosen, Array.isArray(preselectedAllowedTenants) ? preselectedAllowedTenants : []);
+        await onEmployeeOpTenantChange(chosen, selectedRoleId, true);
       }
     }
 
-    async function onEmployeeOpTenantChange(targetTenantId, selectedRoleId = null) {
+    async function onEmployeeOpTenantChange(targetTenantId, selectedRoleId = null, skipExtraRerender = false) {
       if (!targetTenantId) return;
+      if (!skipExtraRerender) {
+        renderEmployeeExtraTenants(targetTenantId, null);
+      }
       try {
         const res = await fetch(`/api/roles?tenantId=${encodeURIComponent(targetTenantId)}`);
         const data = await res.json();
@@ -37250,6 +37306,11 @@ function copyRemoteScannerLink() {
         payload.operatorPin = dniPin;
         payload.operatorRoleId = document.getElementById('emp-op-role')?.value || 1;
         payload.operatorTenantId = document.getElementById('emp-op-tenant')?.value || activeTenantId;
+        const checkedExtraTenants = Array.from(document.querySelectorAll('#emp-op-extra-tenants input.emp-op-extra-tenant-chk:checked'))
+          .map(el => String(el.value || '').trim().toLowerCase())
+          .filter(Boolean);
+        payload.operatorAllowedTenants = Array.from(new Set([String(payload.operatorTenantId || activeTenantId).toLowerCase(), ...checkedExtraTenants]));
+        payload.allowedTenants = payload.operatorAllowedTenants;
         payload.operatorName = (document.getElementById('emp-op-name')?.value || payload.name).trim();
         payload.operatorEmail = (document.getElementById('emp-op-email')?.value || payload.email).trim();
         payload.operatorSchedule = payload.workSchedule || `${payload.expectedCheckInTime} - ${payload.expectedCheckOutTime}`;

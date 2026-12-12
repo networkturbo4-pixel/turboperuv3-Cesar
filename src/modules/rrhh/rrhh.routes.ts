@@ -343,6 +343,7 @@ export interface Employee {
   operatorId?: number;
   operatorPin?: string;
   operatorTenantId?: string;
+  allowedTenants?: string[];
   operatorRoleId?: number;
   operatorRoleName?: string;
   accessTarget?: "system" | "apartado";
@@ -942,6 +943,10 @@ export function employeeBelongsToTenant(emp: Partial<Employee>, targetTenant?: s
   const empTenant = String(emp.tenantId || "").trim().toLowerCase();
   if (target === "shared") return empTenant === "shared" || empTenant === "*";
   if (empTenant === "shared" || empTenant === "*") return true;
+  if (Array.isArray(emp.allowedTenants) && emp.allowedTenants.length > 0) {
+    const normalized = emp.allowedTenants.map((t) => String(t || "").trim().toLowerCase());
+    if (normalized.includes("*") || normalized.includes(target)) return true;
+  }
   if (empTenant) return empTenant === target;
   return detectPrimaryLoaTenantId() === target;
 }
@@ -1358,6 +1363,8 @@ const createEmployeeSchema = z
     operatorRoleId: z.union([z.number(), z.string()]).optional(),
     operatorPin: z.string().optional(),
     operatorTenantId: z.string().optional(),
+    operatorAllowedTenants: z.array(z.string()).optional(),
+    allowedTenants: z.array(z.string()).optional(),
     operatorName: z.string().optional(),
     operatorEmail: z.string().optional(),
     operatorSchedule: z.string().optional(),
@@ -2358,13 +2365,16 @@ export const rrhhRoutes: FastifyPluginAsync = async (fastify) => {
 
       if (operatorUser) {
         const extraTenants = [
+          targetTenant,
+          ...(Array.isArray((body as any).operatorAllowedTenants) ? (body as any).operatorAllowedTenants : []),
+          ...(Array.isArray((body as any).allowedTenants) ? (body as any).allowedTenants : []),
           ...(Array.isArray((body as any).mailSharedTenants) ? (body as any).mailSharedTenants : []),
           ...(Array.isArray((body as any).additionalMailConfigs) ? (body as any).additionalMailConfigs.map((c: any) => c?.tenantId) : []),
         ]
           .map((t: any) => String(t || "").trim().toLowerCase())
           .filter(Boolean);
-        if (extraTenants.length > 0 && Array.isArray(operatorUser.allowedTenants) && !operatorUser.allowedTenants.includes("*")) {
-          operatorUser.allowedTenants = Array.from(new Set([...operatorUser.allowedTenants, ...extraTenants]));
+        if (extraTenants.length > 0 && operatorUser.id !== 1) {
+          operatorUser.allowedTenants = Array.from(new Set(extraTenants));
         }
         try {
           syncUserApartadoLink(
@@ -2414,6 +2424,17 @@ export const rrhhRoutes: FastifyPluginAsync = async (fastify) => {
       biometricId: zkUserIdStr,
       operatorId: operatorUser ? operatorUser.id : linkedExistingUser?.id,
       operatorTenantId: operatorUser ? operatorUser.assignedTenantId : linkedExistingUser?.assignedTenantId,
+      allowedTenants: Array.from(
+        new Set(
+          [
+            assignedEmpTenant,
+            ...(Array.isArray((body as any).operatorAllowedTenants) ? (body as any).operatorAllowedTenants : []),
+            ...(Array.isArray((body as any).allowedTenants) ? (body as any).allowedTenants : []),
+          ]
+            .map((t: any) => String(t || "").trim().toLowerCase())
+            .filter(Boolean)
+        )
+      ),
       operatorRoleId: operatorUser ? operatorUser.roleId : linkedExistingUser?.roleId,
       operatorRoleName: operatorUser ? operatorUser.roleName : linkedExistingUser?.roleName,
       accessTarget: (body as any).accessTarget === "apartado" ? "apartado" : "system",
@@ -2621,13 +2642,16 @@ export const rrhhRoutes: FastifyPluginAsync = async (fastify) => {
               : undefined;
         }
         const extraTenants = [
+          targetTenant,
+          ...(Array.isArray(bodyAny.operatorAllowedTenants) ? bodyAny.operatorAllowedTenants : []),
+          ...(Array.isArray(bodyAny.allowedTenants) ? bodyAny.allowedTenants : []),
           ...(Array.isArray(bodyAny.mailSharedTenants) ? bodyAny.mailSharedTenants : []),
           ...(Array.isArray(bodyAny.additionalMailConfigs) ? bodyAny.additionalMailConfigs.map((c: any) => c?.tenantId) : []),
         ]
           .map((t: any) => String(t || "").trim().toLowerCase())
           .filter(Boolean);
-        if (extraTenants.length > 0 && Array.isArray(operatorUser.allowedTenants) && !operatorUser.allowedTenants.includes("*")) {
-          operatorUser.allowedTenants = Array.from(new Set([...operatorUser.allowedTenants, ...extraTenants]));
+        if (extraTenants.length > 0 && operatorUser.id !== 1) {
+          operatorUser.allowedTenants = Array.from(new Set(extraTenants));
         }
         if (bodyAny.accessTarget !== undefined || bodyAny.assignedApartadoId !== undefined) {
           try {
@@ -2698,6 +2722,20 @@ export const rrhhRoutes: FastifyPluginAsync = async (fastify) => {
       biometricId: zkUserIdStr,
       operatorId: operatorUser ? operatorUser.id : current.operatorId,
       operatorTenantId: operatorUser ? operatorUser.assignedTenantId : current.operatorTenantId,
+      allowedTenants:
+        Array.isArray(bodyAny.operatorAllowedTenants) || Array.isArray(bodyAny.allowedTenants)
+          ? Array.from(
+              new Set(
+                [
+                  operatorUser?.assignedTenantId || current.operatorTenantId || current.tenantId || detectPrimaryLoaTenantId(),
+                  ...(Array.isArray(bodyAny.operatorAllowedTenants) ? bodyAny.operatorAllowedTenants : []),
+                  ...(Array.isArray(bodyAny.allowedTenants) ? bodyAny.allowedTenants : []),
+                ]
+                  .map((t: any) => String(t || "").trim().toLowerCase())
+                  .filter(Boolean)
+              )
+            )
+          : current.allowedTenants,
       operatorRoleId: operatorUser ? operatorUser.roleId : current.operatorRoleId,
       operatorRoleName: operatorUser ? operatorUser.roleName : current.operatorRoleName,
       accessTarget: bodyAny.accessTarget !== undefined

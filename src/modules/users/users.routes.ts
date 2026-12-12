@@ -1289,8 +1289,12 @@ export const usersRoutes: FastifyPluginAsync = async (fastify) => {
           .trim()
           .toLowerCase();
 
-        if (uTenant === "*") return true;
-        return uTenant === tenantId;
+        if (uTenant === "*" || uTenant === tenantId) return true;
+        if (Array.isArray(u.allowedTenants)) {
+          const norm = u.allowedTenants.map((t) => String(t || "").trim().toLowerCase());
+          if (norm.includes("*") || norm.includes(tenantId)) return true;
+        }
+        return false;
       });
     }
 
