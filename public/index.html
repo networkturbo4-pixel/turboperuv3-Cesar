@@ -27,9 +27,9 @@
   <link rel="stylesheet" href="/assets/tailwind.min.css?v=redesign_v2">
   <link rel="stylesheet" href="/assets/remixicon/remixicon.css">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.7.2/css/all.min.css" crossorigin="anonymous" referrerpolicy="no-referrer">
-  <link rel="stylesheet" href="/assets/omnichannel-inbox.css?v=24">
+  <link rel="stylesheet" href="/assets/omnichannel-inbox.css?v=37">
   <link rel="stylesheet" href="/assets/mail-inbox.css?v=7">
-  <script src="/js/omnichannel-inbox.js?v=22" defer></script>
+  <script src="/js/omnichannel-inbox.js?v=32" defer></script>
   <script src="/js/mail-inbox.js?v=7" defer></script>
   <script src="/js/jsQR.min.js"></script>
   <script src="/js/qrcode.min.js"></script>
@@ -3173,6 +3173,49 @@
           <span class="absolute bottom-0 right-0 w-2.5 h-2.5 rounded-full bg-emerald-500 ring-2 ring-white dark:ring-[#121216]"></span>
         </button>
       </header>
+
+      <!-- PERSIANA MÓVIL M3 PARA MOSTRAR/OCULTAR CABECERA EN MENSAJES -->
+      <button
+        type="button"
+        id="mobile-header-shade-handle"
+        class="m3-mobile-header-shade-handle lg:hidden"
+        aria-label="Mostrar u ocultar cabecera"
+        aria-expanded="false"
+        title="Mostrar cabecera"
+      >
+        <span class="m3-shade-pill-bar"></span>
+        <i class="ri-arrow-down-s-line m3-shade-chevron" aria-hidden="true"></i>
+      </button>
+      <div id="mobile-header-shade-backdrop" class="m3-mobile-header-shade-backdrop lg:hidden" aria-hidden="true"></div>
+      <script>
+        (function () {
+          var handle = document.getElementById('mobile-header-shade-handle');
+          var backdrop = document.getElementById('mobile-header-shade-backdrop');
+          if (!handle) return;
+          var setShade = function (open) {
+            document.body.classList.toggle('mobile-header-shade-open', !!open);
+            handle.setAttribute('aria-expanded', open ? 'true' : 'false');
+            handle.setAttribute('title', open ? 'Ocultar cabecera' : 'Mostrar cabecera');
+          };
+          handle.addEventListener('click', function () {
+            setShade(!document.body.classList.contains('mobile-header-shade-open'));
+          });
+          if (backdrop) {
+            backdrop.addEventListener('click', function () { setShade(false); });
+          }
+          var startY = null;
+          handle.addEventListener('touchstart', function (e) {
+            if (e.touches && e.touches[0]) startY = e.touches[0].clientY;
+          }, { passive: true });
+          handle.addEventListener('touchend', function (e) {
+            if (startY === null || !e.changedTouches || !e.changedTouches[0]) return;
+            var dy = e.changedTouches[0].clientY - startY;
+            startY = null;
+            if (dy > 20) setShade(true);
+            else if (dy < -20) setShade(false);
+          }, { passive: true });
+        })();
+      </script>
 
       <!-- MAIN WORKSPACE FLUIDO -->
       <main class="flex-1 w-full max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 pt-5 sm:pt-6 pb-28 lg:pb-10">

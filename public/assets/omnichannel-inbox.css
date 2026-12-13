@@ -7028,11 +7028,21 @@ html.dark .omni-ctx-submenu {
   align-items: center;
   gap: 8px;
   padding: 7px 14px;
-  background: var(--ui-panel-alt);
-  border-bottom: 1px solid var(--ui-border);
+  margin: 8px 14px 0;
+  border-radius: 14px;
+  background: var(--ui-panel);
+  border: 1px solid var(--ui-border);
+  box-shadow: 0 2px 10px rgba(15, 23, 42, 0.05);
   cursor: pointer;
   font-size: 0.78rem;
   color: var(--ui-text-2);
+  flex-shrink: 0;
+  z-index: 5;
+}
+html.dark #omnichannel-inbox-root .chat-pinned-banner {
+  background: #1b2230;
+  border-color: rgba(255, 255, 255, 0.08);
+  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.25);
 }
 
 #omnichannel-inbox-root .chat-pinned-banner-text {
@@ -11901,12 +11911,12 @@ html.dark #omnichannel-inbox-root .slash-command-header {
   --m3-emphasized-accel: cubic-bezier(0.3, 0, 0.8, 0.15);
   --m3-standard: cubic-bezier(0.2, 0, 0, 1);
 
-  --m3-surface: #f7f9fc;
-  --m3-surface-container-lowest: #ffffff;
-  --m3-surface-container-low: #f2f5fa;
-  --m3-surface-container: #ecf0f7;
-  --m3-surface-container-high: #e5eaf3;
-  --m3-surface-container-highest: #dde3ee;
+  --m3-surface: var(--bg-light, #f7f8fa);
+  --m3-surface-container-lowest: var(--surface-light, #ffffff);
+  --m3-surface-container-low: var(--bg-light, #f7f8fa);
+  --m3-surface-container: var(--surface-light-subtle, #eef1f5);
+  --m3-surface-container-high: color-mix(in srgb, var(--surface-light-subtle, #eef1f5) 85%, #0f172a 15%);
+  --m3-surface-container-highest: color-mix(in srgb, var(--surface-light-subtle, #eef1f5) 75%, #0f172a 25%);
   --m3-outline-variant: rgba(15, 23, 42, 0.09);
   --m3-outline: rgba(15, 23, 42, 0.2);
   --m3-on-surface: #111318;
@@ -11922,12 +11932,12 @@ html.dark #omnichannel-inbox-root .slash-command-header {
 }
 
 html.dark #omnichannel-inbox-root {
-  --m3-surface: #111318;
-  --m3-surface-container-lowest: #0c0e13;
-  --m3-surface-container-low: #171a21;
-  --m3-surface-container: #1d2028;
-  --m3-surface-container-high: #262a34;
-  --m3-surface-container-highest: #313540;
+  --m3-surface: var(--bg-dark, #0e1015);
+  --m3-surface-container-lowest: var(--bg-dark, #0e1015);
+  --m3-surface-container-low: var(--surface-dark, #14171f);
+  --m3-surface-container: var(--surface-dark-subtle, #1c202b);
+  --m3-surface-container-high: color-mix(in srgb, var(--surface-dark-subtle, #1c202b) 88%, #ffffff 12%);
+  --m3-surface-container-highest: color-mix(in srgb, var(--surface-dark-subtle, #1c202b) 78%, #ffffff 22%);
   --m3-outline-variant: rgba(226, 232, 240, 0.10);
   --m3-outline: rgba(226, 232, 240, 0.22);
   --m3-on-surface: #e3e4ec;
@@ -12556,7 +12566,94 @@ html.dark #omnichannel-inbox-root .crm-rp-block {
    MÁRGENES MÓVIL + FIX Z-INDEX DRAWER + BADGES OLT Y VELOCIDADES EN VIVO
    ============================================================================ */
 
-/* Indicadores circulares de estado OLT (OK, Fibra rota, Energía, Señal crítica) */
+/* Indicadores circulares modernos de estado OLT en la esquina del avatar (con brillo sutil) */
+#omnichannel-inbox-root .conv-avatar {
+  position: relative !important;
+  overflow: visible !important;
+}
+#omnichannel-inbox-root .conv-avatar .chat-avatar-img {
+  border-radius: 9999px !important;
+}
+#omnichannel-inbox-root .conv-avatar.is-olt-ok,
+#omnichannel-inbox-root .conv-avatar.is-olt-los,
+#omnichannel-inbox-root .conv-avatar.is-olt-power,
+#omnichannel-inbox-root .conv-avatar.is-olt-critical {
+  border: 2px solid #ffffff !important;
+}
+html.dark #omnichannel-inbox-root .conv-avatar.is-olt-ok,
+html.dark #omnichannel-inbox-root .conv-avatar.is-olt-los,
+html.dark #omnichannel-inbox-root .conv-avatar.is-olt-power,
+html.dark #omnichannel-inbox-root .conv-avatar.is-olt-critical {
+  border-color: #141820 !important;
+}
+#omnichannel-inbox-root .conv-item.active .conv-avatar.is-olt-ok,
+#omnichannel-inbox-root .conv-item.active .conv-avatar.is-olt-los,
+#omnichannel-inbox-root .conv-item.active .conv-avatar.is-olt-power,
+#omnichannel-inbox-root .conv-item.active .conv-avatar.is-olt-critical {
+  border-color: #eef3fe !important;
+}
+html.dark #omnichannel-inbox-root .conv-item.active .conv-avatar.is-olt-ok,
+html.dark #omnichannel-inbox-root .conv-item.active .conv-avatar.is-olt-los,
+html.dark #omnichannel-inbox-root .conv-item.active .conv-avatar.is-olt-power,
+html.dark #omnichannel-inbox-root .conv-item.active .conv-avatar.is-olt-critical {
+  border-color: #1c2436 !important;
+}
+#omnichannel-inbox-root .conv-avatar.is-olt-ok {
+  box-shadow: 0 0 0 2.5px rgba(16, 185, 129, 0.72), 0 0 12px rgba(16, 185, 129, 0.36) !important;
+}
+#omnichannel-inbox-root .conv-avatar.is-olt-los {
+  box-shadow: 0 0 0 2.5px rgba(239, 68, 68, 0.78), 0 0 12px rgba(239, 68, 68, 0.42) !important;
+}
+#omnichannel-inbox-root .conv-avatar.is-olt-power {
+  box-shadow: 0 0 0 2.5px rgba(245, 158, 11, 0.80), 0 0 12px rgba(245, 158, 11, 0.42) !important;
+}
+#omnichannel-inbox-root .conv-avatar.is-olt-critical {
+  box-shadow: 0 0 0 2.5px rgba(244, 63, 94, 0.80), 0 0 12px rgba(244, 63, 94, 0.42) !important;
+}
+#omnichannel-inbox-root .m3-olt-avatar-badge {
+  position: absolute;
+  right: -3px;
+  bottom: -3px;
+  width: 21px;
+  height: 21px;
+  border-radius: 9999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: #ffffff;
+  border: 2px solid #ffffff;
+  z-index: 3;
+  transition: transform 180ms var(--m3-emphasized), box-shadow 180ms var(--m3-standard);
+}
+html.dark #omnichannel-inbox-root .m3-olt-avatar-badge {
+  border-color: #141820;
+}
+#omnichannel-inbox-root .conv-item.active .m3-olt-avatar-badge {
+  border-color: #eef3fe;
+}
+html.dark #omnichannel-inbox-root .conv-item.active .m3-olt-avatar-badge {
+  border-color: #1c2436;
+}
+#omnichannel-inbox-root .m3-olt-avatar-badge.is-ok,
+#omnichannel-inbox-root .m3-olt-dot.is-ok {
+  background: linear-gradient(135deg, #34d399 0%, #059669 100%);
+  box-shadow: 0 0 0 1px rgba(16, 185, 129, 0.25), 0 0 12px rgba(16, 185, 129, 0.58);
+}
+#omnichannel-inbox-root .m3-olt-avatar-badge.is-los,
+#omnichannel-inbox-root .m3-olt-dot.is-los {
+  background: linear-gradient(135deg, #f87171 0%, #dc2626 100%);
+  box-shadow: 0 0 0 1px rgba(239, 68, 68, 0.28), 0 0 12px rgba(239, 68, 68, 0.65);
+}
+#omnichannel-inbox-root .m3-olt-avatar-badge.is-power,
+#omnichannel-inbox-root .m3-olt-dot.is-power {
+  background: linear-gradient(135deg, #fbbf24 0%, #ea580c 100%);
+  box-shadow: 0 0 0 1px rgba(245, 158, 11, 0.28), 0 0 12px rgba(245, 158, 11, 0.65);
+}
+#omnichannel-inbox-root .m3-olt-avatar-badge.is-critical,
+#omnichannel-inbox-root .m3-olt-dot.is-critical {
+  background: linear-gradient(135deg, #fb7185 0%, #be123c 100%);
+  box-shadow: 0 0 0 1px rgba(244, 63, 94, 0.28), 0 0 12px rgba(244, 63, 94, 0.65);
+}
 #omnichannel-inbox-root .m3-olt-dot {
   width: 20px;
   height: 20px;
@@ -12567,19 +12664,44 @@ html.dark #omnichannel-inbox-root .crm-rp-block {
   justify-content: center;
   color: #ffffff;
   flex-shrink: 0;
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.16);
 }
-#omnichannel-inbox-root .m3-olt-dot.is-ok {
-  background: #10b981;
+
+/* Indicador circular OLT y aro luminoso sutil en el avatar del Perfil del usuario (CRM) */
+#omnichannel-inbox-root .crm-rp-hero-avatar {
+  position: relative !important;
+  overflow: visible !important;
+  border-radius: 9999px !important;
 }
-#omnichannel-inbox-root .m3-olt-dot.is-los {
-  background: #ef4444;
+#omnichannel-inbox-root .crm-rp-hero-avatar .crm-rp-avatar-img {
+  border-radius: 9999px !important;
 }
-#omnichannel-inbox-root .m3-olt-dot.is-power {
-  background: linear-gradient(135deg, #f59e0b 0%, #f97316 100%);
+#omnichannel-inbox-root .crm-rp-hero-avatar .crm-rp-avatar-cam {
+  border-radius: 9999px !important;
+  z-index: 2 !important;
 }
-#omnichannel-inbox-root .m3-olt-dot.is-critical {
-  background: #dc2626;
+#omnichannel-inbox-root .crm-rp-hero-avatar .m3-olt-avatar-badge {
+  width: 26px !important;
+  height: 26px !important;
+  right: -3px !important;
+  bottom: -3px !important;
+  border-width: 3px !important;
+  z-index: 4 !important;
+}
+#omnichannel-inbox-root .crm-rp-hero-avatar .m3-olt-avatar-badge svg {
+  width: 13px !important;
+  height: 13px !important;
+}
+#omnichannel-inbox-root .crm-rp-hero-avatar.is-olt-ok {
+  box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.35), 0 6px 18px -4px rgba(16, 185, 129, 0.4) !important;
+}
+#omnichannel-inbox-root .crm-rp-hero-avatar.is-olt-los {
+  box-shadow: 0 0 0 3px rgba(239, 68, 68, 0.38), 0 6px 18px -4px rgba(239, 68, 68, 0.45) !important;
+}
+#omnichannel-inbox-root .crm-rp-hero-avatar.is-olt-power {
+  box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.38), 0 6px 18px -4px rgba(245, 158, 11, 0.45) !important;
+}
+#omnichannel-inbox-root .crm-rp-hero-avatar.is-olt-critical {
+  box-shadow: 0 0 0 3px rgba(244, 63, 94, 0.38), 0 6px 18px -4px rgba(244, 63, 94, 0.45) !important;
 }
 
 /* Velocidad en tiempo real ONU + Botones de acceso rápido M3 en CRM */
@@ -12917,20 +13039,20 @@ html.dark #omnichannel-inbox-root .conv-item {
     overflow: hidden !important;
   }
   html.dark #omnichannel-inbox-root .omnichannel-shell {
-    background: #141820 !important;
+    background: var(--surface-dark, #14171f) !important;
     border-color: rgba(255, 255, 255, 0.08) !important;
     box-shadow: 0 16px 44px -14px rgba(0, 0, 0, 0.65) !important;
   }
 
-  /* 1. Sidebar izquierdo: columna blanca con cabecera tonal suave */
+  /* 1. Sidebar izquierdo: columna del tema del sistema con cabecera tonal suave */
   #omnichannel-inbox-root .inbox-sidebar {
-    background: #ffffff !important;
+    background: var(--surface-light, #ffffff) !important;
     border-right: 1px solid rgba(15, 23, 42, 0.07) !important;
     padding: 12px 10px 8px 10px !important;
     gap: 8px !important;
   }
   html.dark #omnichannel-inbox-root .inbox-sidebar {
-    background: #141820 !important;
+    background: var(--surface-dark, #14171f) !important;
     border-right-color: rgba(255, 255, 255, 0.07) !important;
   }
 
@@ -12942,7 +13064,7 @@ html.dark #omnichannel-inbox-root .conv-item {
     margin: 0 !important;
   }
   html.dark #omnichannel-inbox-root .inbox-filter-bar {
-    background: linear-gradient(180deg, rgba(var(--brand-primary-rgb, 37, 99, 235), 0.16) 0%, rgba(var(--brand-primary-rgb, 37, 99, 235), 0.05) 100%) !important;
+    background: linear-gradient(180deg, rgba(var(--brand-primary-rgb, 37, 99, 235), 0.14) 0%, rgba(var(--brand-primary-rgb, 37, 99, 235), 0.04) 100%) !important;
     border-color: rgba(255, 255, 255, 0.07) !important;
   }
 
@@ -12954,15 +13076,15 @@ html.dark #omnichannel-inbox-root .conv-item {
     margin: 0 0 8px 0 !important;
     padding: 4px !important;
     border-radius: 9999px !important;
-    background: rgba(255, 255, 255, 0.72) !important;
+    background: color-mix(in srgb, var(--surface-light, #ffffff) 78%, transparent) !important;
     border: 1px solid rgba(15, 23, 42, 0.05) !important;
   }
   html.dark #omnichannel-inbox-root .channel-pills-row {
-    background: rgba(15, 18, 26, 0.55) !important;
+    background: var(--bg-dark, #0e1015) !important;
     border-color: rgba(255, 255, 255, 0.08) !important;
   }
   html:not(.dark) #omnichannel-inbox-root .channel-pills-row .channel-filter-pill.active {
-    background: #ffffff !important;
+    background: var(--surface-light, #ffffff) !important;
     color: var(--brand-primary, #2563eb) !important;
     box-shadow: 0 2px 8px rgba(15, 23, 42, 0.09) !important;
   }
@@ -12979,10 +13101,10 @@ html.dark #omnichannel-inbox-root .conv-item {
   /* 2. Panel Central de Chat: limpio con borde suave y separación natural */
   #omnichannel-inbox-root .chat-pane {
     gap: 0 !important;
-    background: #ffffff !important;
+    background: var(--surface-light, #ffffff) !important;
   }
   html.dark #omnichannel-inbox-root .chat-pane {
-    background: #141820 !important;
+    background: var(--surface-dark, #14171f) !important;
   }
   #omnichannel-inbox-root .chat-main-column,
   #omnichannel-inbox-root #chat-main-column {
@@ -13002,12 +13124,12 @@ html.dark #omnichannel-inbox-root .conv-item {
     border: none !important;
     border-left: 1px solid rgba(15, 23, 42, 0.07) !important;
     box-shadow: none !important;
-    background: #ffffff !important;
+    background: var(--surface-light, #ffffff) !important;
   }
   html.dark #omnichannel-inbox-root #crm-right-panel,
   html.dark #omnichannel-inbox-root .chat-side-drawer.crm-right-panel,
   html.dark #omnichannel-inbox-root .chat-side-drawer.open.crm-right-panel {
-    background: #141820 !important;
+    background: var(--surface-dark, #14171f) !important;
     border-left-color: rgba(255, 255, 255, 0.07) !important;
   }
 }
@@ -13041,32 +13163,32 @@ html.dark #omnichannel-inbox-root .conv-item.active {
   }
 }
 
-/* Lienzo del chat con patrón geométrico sutil estilo WhatsApp Web moderno */
+/* Lienzo del chat siguiendo los fondos configurados del sistema (claro y oscuro) */
 #omnichannel-inbox-root .chat-messages-scroller,
 #omnichannel-inbox-root #chat-messages-scroller {
-  background-color: #f6f7f9 !important;
+  background-color: var(--bg-light, #f7f8fa) !important;
   background-image: radial-gradient(rgba(15, 23, 42, 0.055) 1px, transparent 1px) !important;
   background-size: 22px 22px !important;
 }
 html.dark #omnichannel-inbox-root .chat-messages-scroller,
 html.dark #omnichannel-inbox-root #chat-messages-scroller {
-  background-color: #0e1117 !important;
+  background-color: var(--bg-dark, #0e1015) !important;
   background-image: radial-gradient(rgba(255, 255, 255, 0.045) 1px, transparent 1px) !important;
   background-size: 22px 22px !important;
 }
 
 /* Burbujas estilo referencia: contraste WCAG alto en MODO CLARO y MODO OSCURO */
 html:not(.dark) #omnichannel-inbox-root .chat-msg-row.incoming .chat-msg-bubble {
-  background: #ffffff !important;
-  background-color: #ffffff !important;
+  background: var(--surface-light, #ffffff) !important;
+  background-color: var(--surface-light, #ffffff) !important;
   color: #0f172a !important;
   border: 1px solid rgba(15, 23, 42, 0.08) !important;
   border-radius: 18px 18px 18px 4px !important;
   box-shadow: 0 2px 8px -2px rgba(15, 23, 42, 0.07) !important;
 }
 html.dark #omnichannel-inbox-root .chat-msg-row.incoming .chat-msg-bubble {
-  background: #1f2532 !important;
-  background-color: #1f2532 !important;
+  background: var(--surface-dark-subtle, #1c202b) !important;
+  background-color: var(--surface-dark-subtle, #1c202b) !important;
   color: #f1f5f9 !important;
   border: 1px solid rgba(255, 255, 255, 0.09) !important;
   border-radius: 18px 18px 18px 4px !important;
@@ -13432,4 +13554,2127 @@ html.dark #omnichannel-inbox-root .m3-crm-media-subtab.active {
   color: var(--m3-on-surface-variant);
   font-size: 0.9rem;
   flex-shrink: 0;
+}
+
+/* ============================================================================
+   EDITOR DE FOTOS WHATSAPP — REDISEÑO MATERIAL DESIGN 3 + RESPONSIVE MÓVIL
+   ============================================================================ */
+@keyframes m3EditorEnter {
+  0% { opacity: 0; transform: scale(0.98); }
+  100% { opacity: 1; transform: scale(1); }
+}
+
+.wa-photo-editor-overlay {
+  position: fixed !important;
+  inset: 0 !important;
+  height: 100dvh !important;
+  z-index: 99999 !important;
+  background: radial-gradient(circle at 50% 45%, #161b24 0%, #0b0e14 100%) !important;
+  backdrop-filter: blur(16px) !important;
+  -webkit-backdrop-filter: blur(16px) !important;
+  overscroll-behavior: none !important;
+  animation: m3EditorEnter 220ms cubic-bezier(0.05, 0.7, 0.1, 1) both !important;
+}
+
+.wa-photo-editor-container {
+  width: 100% !important;
+  height: 100dvh !important;
+  display: flex !important;
+  flex-direction: column !important;
+  justify-content: space-between !important;
+  padding: 0 !important;
+}
+
+/* Topbar flotante M3 en PC */
+.wa-editor-topbar {
+  width: min(1120px, calc(100% - 28px)) !important;
+  margin: 14px auto 0 !important;
+  padding: 10px 14px !important;
+  border-radius: 24px !important;
+  background: rgba(25, 29, 38, 0.90) !important;
+  backdrop-filter: blur(20px) saturate(160%) !important;
+  -webkit-backdrop-filter: blur(20px) saturate(160%) !important;
+  border: 1px solid rgba(255, 255, 255, 0.10) !important;
+  box-shadow: 0 12px 34px -10px rgba(0, 0, 0, 0.55) !important;
+  gap: 10px !important;
+}
+
+.wa-editor-topbar-row1 {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  flex-wrap: wrap !important;
+  gap: 10px !important;
+}
+
+.wa-editor-actions-left {
+  display: flex !important;
+  align-items: center !important;
+  gap: 6px !important;
+}
+
+.wa-editor-styling-right {
+  display: flex !important;
+  align-items: center !important;
+  gap: 8px !important;
+  flex-wrap: nowrap !important;
+  overflow-x: auto !important;
+  scrollbar-width: none !important;
+  max-width: 100% !important;
+}
+.wa-editor-styling-right::-webkit-scrollbar {
+  display: none !important;
+}
+
+.wa-editor-btn {
+  width: 38px !important;
+  height: 38px !important;
+  border-radius: 9999px !important;
+  background: rgba(255, 255, 255, 0.09) !important;
+  border: 1px solid rgba(255, 255, 255, 0.08) !important;
+  color: #f8fafc !important;
+  touch-action: manipulation !important;
+  transition: transform 140ms cubic-bezier(0.2, 0, 0, 1), background-color 160ms ease !important;
+}
+.wa-editor-btn:active {
+  transform: scale(0.91) !important;
+}
+@media (hover: hover) and (pointer: fine) {
+  .wa-editor-btn:hover {
+    background: rgba(255, 255, 255, 0.18) !important;
+  }
+}
+
+/* Cápsulas M3 de grosor y paleta de colores */
+.wa-color-palette {
+  padding: 5px 9px !important;
+  border-radius: 9999px !important;
+  background: rgba(255, 255, 255, 0.06) !important;
+  border: 1px solid rgba(255, 255, 255, 0.08) !important;
+  gap: 6px !important;
+  flex-shrink: 0 !important;
+}
+.wa-color-swatch {
+  width: 22px !important;
+  height: 22px !important;
+  border: 2px solid rgba(255, 255, 255, 0.85) !important;
+  transition: transform 160ms cubic-bezier(0.2, 0, 0, 1), box-shadow 160ms ease !important;
+}
+.wa-color-swatch.active {
+  transform: scale(1.22) !important;
+  box-shadow: 0 0 0 2.5px var(--brand-primary, #2563eb) !important;
+}
+
+/* Chips M3 de herramientas */
+.wa-editor-tools-scroller {
+  gap: 6px !important;
+  padding: 2px 0 !important;
+}
+.wa-tool-pill {
+  height: 36px !important;
+  padding: 0 13px !important;
+  border-radius: 9999px !important;
+  background: rgba(255, 255, 255, 0.07) !important;
+  border: 1px solid rgba(255, 255, 255, 0.09) !important;
+  color: #e2e8f0 !important;
+  font-size: 0.78rem !important;
+  font-weight: 600 !important;
+  touch-action: manipulation !important;
+  transition: transform 140ms cubic-bezier(0.2, 0, 0, 1), background-color 160ms ease, border-color 160ms ease, box-shadow 160ms ease !important;
+}
+.wa-tool-pill:active {
+  transform: scale(0.94) !important;
+}
+.wa-tool-pill.active {
+  background: var(--brand-primary, #2563eb) !important;
+  color: #ffffff !important;
+  border-color: transparent !important;
+  box-shadow: 0 4px 14px -2px rgba(var(--brand-primary-rgb, 37, 99, 235), 0.55) !important;
+}
+@media (hover: hover) and (pointer: fine) {
+  .wa-tool-pill:hover:not(.active) {
+    background: rgba(255, 255, 255, 0.14) !important;
+    border-color: rgba(255, 255, 255, 0.18) !important;
+  }
+}
+
+/* Lienzo de imagen con bordes suaves M3 y sombra de estudio */
+.wa-editor-viewport {
+  flex: 1 1 auto !important;
+  min-height: 0 !important;
+  padding: 16px 20px !important;
+}
+#wa-photo-canvas {
+  border-radius: 20px !important;
+  box-shadow: 0 20px 54px -10px rgba(0, 0, 0, 0.72), 0 0 0 1px rgba(255, 255, 255, 0.08) !important;
+}
+
+/* Barra inferior flotante M3 centrada (corrige el fondo blanco del input!) */
+.wa-editor-bottombar {
+  width: min(760px, calc(100% - 28px)) !important;
+  margin: 0 auto 16px !important;
+  padding: 0 !important;
+  background: transparent !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  border-top: none !important;
+  gap: 10px !important;
+}
+.wa-editor-caption-card {
+  min-height: 52px !important;
+  padding: 6px 16px !important;
+  border-radius: 9999px !important;
+  background: rgba(28, 33, 44, 0.94) !important;
+  border: 1.5px solid rgba(255, 255, 255, 0.12) !important;
+  box-shadow: 0 10px 30px -8px rgba(0, 0, 0, 0.55) !important;
+  transition: border-color 180ms ease, box-shadow 180ms ease, background-color 180ms ease !important;
+}
+.wa-editor-caption-card:focus-within {
+  border-color: var(--brand-primary, #2563eb) !important;
+  background: rgba(34, 40, 54, 0.98) !important;
+  box-shadow: 0 10px 30px -8px rgba(0, 0, 0, 0.6), 0 0 0 3px rgba(var(--brand-primary-rgb, 37, 99, 235), 0.25) !important;
+}
+.wa-editor-caption-card .wa-caption-input,
+.wa-photo-editor-overlay .wa-caption-input {
+  background: transparent !important;
+  background-color: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+  outline: none !important;
+  color: #f8fafc !important;
+  font-size: 0.92rem !important;
+  padding: 6px 2px !important;
+}
+.wa-photo-editor-overlay .wa-caption-input::placeholder {
+  color: rgba(226, 232, 240, 0.52) !important;
+}
+
+/* Botón Enviar estilo M3 FAB */
+.wa-btn-send-photo {
+  width: 50px !important;
+  height: 50px !important;
+  border-radius: 18px !important;
+  background: var(--brand-primary, #2563eb) !important;
+  color: #ffffff !important;
+  box-shadow: 0 8px 22px -4px rgba(var(--brand-primary-rgb, 37, 99, 235), 0.58) !important;
+  touch-action: manipulation !important;
+  transition: transform 150ms cubic-bezier(0.2, 0, 0, 1), filter 160ms ease !important;
+}
+.wa-btn-send-photo:active {
+  transform: scale(0.92) !important;
+}
+@media (hover: hover) and (pointer: fine) {
+  .wa-btn-send-photo:hover {
+    transform: translateY(-1px) scale(1.03) !important;
+    filter: brightness(1.08) !important;
+  }
+}
+
+/* Popover de Stickers M3 */
+.wa-stickers-popover {
+  border-radius: 24px !important;
+  background: rgba(28, 33, 44, 0.96) !important;
+  backdrop-filter: blur(20px) !important;
+  border: 1px solid rgba(255, 255, 255, 0.12) !important;
+  box-shadow: 0 18px 44px rgba(0, 0, 0, 0.68) !important;
+  padding: 12px !important;
+}
+
+/* Responsive móvil del Editor de Fotos */
+@media (max-width: 768px) {
+  .wa-editor-topbar {
+    width: 100% !important;
+    margin: 0 !important;
+    border-radius: 0 0 22px 22px !important;
+    border-left: none !important;
+    border-right: none !important;
+    border-top: none !important;
+    padding: max(10px, env(safe-area-inset-top, 0px)) 12px 10px 12px !important;
+    gap: 8px !important;
+  }
+  .wa-editor-btn {
+    width: 36px !important;
+    height: 36px !important;
+  }
+  .wa-tool-pill {
+    height: 34px !important;
+    padding: 0 11px !important;
+    font-size: 0.74rem !important;
+  }
+  .wa-editor-viewport {
+    padding: 10px 12px !important;
+  }
+  #wa-photo-canvas {
+    border-radius: 16px !important;
+  }
+  .wa-editor-bottombar {
+    width: 100% !important;
+    margin: 0 !important;
+    padding: 8px 12px max(12px, env(safe-area-inset-bottom, 0px)) 12px !important;
+    gap: 8px !important;
+  }
+  .wa-editor-caption-card {
+    min-height: 48px !important;
+    padding: 4px 14px !important;
+  }
+  .wa-photo-editor-overlay .wa-caption-input {
+    font-size: 16px !important;
+  }
+  .wa-btn-send-photo {
+    width: 48px !important;
+    height: 48px !important;
+    border-radius: 16px !important;
+  }
+  .wa-stickers-popover {
+    left: 12px !important;
+    right: 12px !important;
+    top: auto !important;
+    bottom: calc(76px + env(safe-area-inset-bottom, 0px)) !important;
+  }
+}
+
+/* ============================================================================
+   M3 AUDIO RECORDER + PREVIEW PLAYER + OLT FILTER CHIPS + QUICK REPLIES + THEME SYNC
+   ============================================================================ */
+
+/* 1. Sincronización total del modo claro y oscuro con variables del sistema */
+html.dark #omnichannel-inbox-root,
+html.dark #omnichannel-inbox-root .omnichannel-shell,
+html.dark #omnichannel-inbox-root .chat-empty-state,
+html.dark #omnichannel-inbox-root .chat-pane,
+html.dark #omnichannel-inbox-root .inbox-sidebar {
+  background-color: var(--surface-dark, #14171f) !important;
+}
+html.dark #omnichannel-inbox-root .chat-contact-bar,
+html.dark #omnichannel-inbox-root .chat-composer-area {
+  background-color: var(--surface-dark, #14171f) !important;
+  border-color: rgba(255, 255, 255, 0.07) !important;
+}
+html.dark #omnichannel-inbox-root .chat-composer-pill.chat-composer-card {
+  background-color: var(--surface-dark-subtle, #1c202b) !important;
+  border-color: rgba(255, 255, 255, 0.10) !important;
+}
+html.dark #omnichannel-inbox-root .chat-pinned-banner {
+  background-color: var(--surface-dark-subtle, #1c202b) !important;
+  border-color: rgba(255, 255, 255, 0.08) !important;
+  color: #e2e8f0 !important;
+}
+html:not(.dark) #omnichannel-inbox-root .chat-contact-bar,
+html:not(.dark) #omnichannel-inbox-root .chat-composer-area {
+  background-color: var(--surface-light, #ffffff) !important;
+}
+html:not(.dark) #omnichannel-inbox-root .chat-composer-pill.chat-composer-card {
+  background-color: var(--surface-light, #ffffff) !important;
+}
+html.dark #omnichannel-inbox-root .m3-olt-avatar-badge,
+html.dark #omnichannel-inbox-root .conv-avatar.is-olt-ok,
+html.dark #omnichannel-inbox-root .conv-avatar.is-olt-los,
+html.dark #omnichannel-inbox-root .conv-avatar.is-olt-power,
+html.dark #omnichannel-inbox-root .conv-avatar.is-olt-critical,
+html.dark #omnichannel-inbox-root .crm-rp-hero-avatar {
+  border-color: var(--surface-dark, #14171f) !important;
+}
+
+/* 2. Chips Material Design 3 de Estados OLT (cuadrícula 2x2 táctil y legible) */
+#omnichannel-inbox-root .m3-olt-filter-strip {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+  padding: 2px 12px 6px;
+}
+@media (min-width: 1101px) {
+  #omnichannel-inbox-root .m3-olt-filter-strip {
+    padding: 2px 2px 2px;
+  }
+}
+#omnichannel-inbox-root .m3-olt-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 9px;
+  border-radius: 11px;
+  border: 1px solid transparent;
+  font-size: 0.72rem;
+  font-weight: 600;
+  cursor: pointer;
+  min-width: 0;
+  transition: transform 140ms var(--m3-emphasized), background-color 170ms ease, border-color 170ms ease, box-shadow 170ms ease, color 170ms ease;
+}
+#omnichannel-inbox-root .m3-olt-chip:active {
+  transform: scale(0.95);
+}
+#omnichannel-inbox-root .m3-olt-chip i {
+  font-size: 0.9rem;
+  flex-shrink: 0;
+}
+#omnichannel-inbox-root .m3-olt-chip-label {
+  flex: 1;
+  min-width: 0;
+  text-align: left;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#omnichannel-inbox-root .m3-olt-chip-count {
+  min-width: 19px;
+  height: 19px;
+  padding: 0 5px;
+  border-radius: 9999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.66rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  flex-shrink: 0;
+}
+
+/* Tonalidades M3 por estado OLT (Modo Claro) */
+#omnichannel-inbox-root .m3-olt-chip.is-ok {
+  background: rgba(16, 185, 129, 0.10);
+  border-color: rgba(16, 185, 129, 0.22);
+  color: #047857;
+}
+#omnichannel-inbox-root .m3-olt-chip.is-ok .m3-olt-chip-count {
+  background: rgba(16, 185, 129, 0.16);
+  color: #047857;
+}
+#omnichannel-inbox-root .m3-olt-chip.is-los {
+  background: rgba(239, 68, 68, 0.10);
+  border-color: rgba(239, 68, 68, 0.22);
+  color: #b91c1c;
+}
+#omnichannel-inbox-root .m3-olt-chip.is-los .m3-olt-chip-count {
+  background: rgba(239, 68, 68, 0.16);
+  color: #b91c1c;
+}
+#omnichannel-inbox-root .m3-olt-chip.is-power {
+  background: rgba(245, 158, 11, 0.11);
+  border-color: rgba(245, 158, 11, 0.24);
+  color: #b45309;
+}
+#omnichannel-inbox-root .m3-olt-chip.is-power .m3-olt-chip-count {
+  background: rgba(245, 158, 11, 0.18);
+  color: #b45309;
+}
+#omnichannel-inbox-root .m3-olt-chip.is-critical {
+  background: rgba(244, 63, 94, 0.10);
+  border-color: rgba(244, 63, 94, 0.22);
+  color: #be123c;
+}
+#omnichannel-inbox-root .m3-olt-chip.is-critical .m3-olt-chip-count {
+  background: rgba(244, 63, 94, 0.16);
+  color: #be123c;
+}
+
+/* Tonalidades M3 por estado OLT (Modo Oscuro) */
+html.dark #omnichannel-inbox-root .m3-olt-chip.is-ok {
+  background: rgba(16, 185, 129, 0.14);
+  border-color: rgba(52, 211, 153, 0.22);
+  color: #6ee7b7;
+}
+html.dark #omnichannel-inbox-root .m3-olt-chip.is-ok .m3-olt-chip-count {
+  background: rgba(16, 185, 129, 0.22);
+  color: #a7f3d0;
+}
+html.dark #omnichannel-inbox-root .m3-olt-chip.is-los {
+  background: rgba(239, 68, 68, 0.14);
+  border-color: rgba(248, 113, 113, 0.24);
+  color: #fca5a5;
+}
+html.dark #omnichannel-inbox-root .m3-olt-chip.is-los .m3-olt-chip-count {
+  background: rgba(239, 68, 68, 0.24);
+  color: #fecaca;
+}
+html.dark #omnichannel-inbox-root .m3-olt-chip.is-power {
+  background: rgba(245, 158, 11, 0.14);
+  border-color: rgba(251, 191, 36, 0.24);
+  color: #fcd34d;
+}
+html.dark #omnichannel-inbox-root .m3-olt-chip.is-power .m3-olt-chip-count {
+  background: rgba(245, 158, 11, 0.24);
+  color: #fde68a;
+}
+html.dark #omnichannel-inbox-root .m3-olt-chip.is-critical {
+  background: rgba(244, 63, 94, 0.14);
+  border-color: rgba(251, 113, 133, 0.24);
+  color: #fda4af;
+}
+html.dark #omnichannel-inbox-root .m3-olt-chip.is-critical .m3-olt-chip-count {
+  background: rgba(244, 63, 94, 0.24);
+  color: #fecdd3;
+}
+
+/* Estado activo (seleccionado) en cualquier modo */
+#omnichannel-inbox-root .m3-olt-chip.is-ok.active-filter {
+  background: linear-gradient(135deg, #10b981, #059669) !important;
+  color: #ffffff !important;
+  border-color: transparent !important;
+  box-shadow: 0 4px 12px -2px rgba(16, 185, 129, 0.45);
+}
+#omnichannel-inbox-root .m3-olt-chip.is-los.active-filter {
+  background: linear-gradient(135deg, #ef4444, #dc2626) !important;
+  color: #ffffff !important;
+  border-color: transparent !important;
+  box-shadow: 0 4px 12px -2px rgba(239, 68, 68, 0.48);
+}
+#omnichannel-inbox-root .m3-olt-chip.is-power.active-filter {
+  background: linear-gradient(135deg, #f59e0b, #ea580c) !important;
+  color: #ffffff !important;
+  border-color: transparent !important;
+  box-shadow: 0 4px 12px -2px rgba(245, 158, 11, 0.48);
+}
+#omnichannel-inbox-root .m3-olt-chip.is-critical.active-filter {
+  background: linear-gradient(135deg, #f43f5e, #be123c) !important;
+  color: #ffffff !important;
+  border-color: transparent !important;
+  box-shadow: 0 4px 12px -2px rgba(244, 63, 94, 0.48);
+}
+#omnichannel-inbox-root .m3-olt-chip.active-filter .m3-olt-chip-count {
+  background: rgba(255, 255, 255, 0.24) !important;
+  color: #ffffff !important;
+}
+
+/* 3. Grabación de audio en vivo estilo Material Design 3 */
+@keyframes m3WaveBounce {
+  0%, 100% { transform: scaleY(0.32); opacity: 0.55; }
+  50% { transform: scaleY(1); opacity: 1; }
+}
+#omnichannel-inbox-root .m3-voice-recording-bar {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 10px !important;
+  width: 100% !important;
+  max-width: 100% !important;
+  box-sizing: border-box !important;
+  padding: 8px 12px !important;
+  margin: 0 0 8px 0 !important;
+  border-radius: 20px !important;
+  background: rgba(239, 68, 68, 0.09) !important;
+  border: 1.5px solid rgba(239, 68, 68, 0.28) !important;
+  box-shadow: 0 4px 16px -4px rgba(239, 68, 68, 0.22) !important;
+  animation: m3CardRise 200ms var(--m3-emphasized-decel) both !important;
+}
+html.dark #omnichannel-inbox-root .m3-voice-recording-bar {
+  background: rgba(239, 68, 68, 0.14) !important;
+  border-color: rgba(248, 113, 113, 0.34) !important;
+}
+#omnichannel-inbox-root .m3-rec-left {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  flex: 1;
+}
+#omnichannel-inbox-root .m3-rec-timer {
+  font-size: 0.88rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: #ef4444;
+  min-width: 36px;
+}
+html.dark #omnichannel-inbox-root .m3-rec-timer {
+  color: #fca5a5;
+}
+#omnichannel-inbox-root .m3-rec-waveform {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  height: 20px;
+}
+#omnichannel-inbox-root .m3-rec-waveform span {
+  width: 3px;
+  height: 18px;
+  border-radius: 9999px;
+  background: #ef4444;
+  animation: m3WaveBounce 0.9s ease-in-out infinite;
+}
+#omnichannel-inbox-root .m3-rec-waveform span:nth-child(2) { animation-delay: 0.12s; }
+#omnichannel-inbox-root .m3-rec-waveform span:nth-child(3) { animation-delay: 0.24s; }
+#omnichannel-inbox-root .m3-rec-waveform span:nth-child(4) { animation-delay: 0.36s; }
+#omnichannel-inbox-root .m3-rec-waveform span:nth-child(5) { animation-delay: 0.18s; }
+#omnichannel-inbox-root .m3-rec-waveform span:nth-child(6) { animation-delay: 0.30s; }
+#omnichannel-inbox-root .m3-rec-waveform span:nth-child(7) { animation-delay: 0.08s; }
+#omnichannel-inbox-root .m3-rec-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+#omnichannel-inbox-root .m3-rec-cancel-btn {
+  width: 34px;
+  height: 34px;
+  border-radius: 9999px;
+  border: 1px solid rgba(239, 68, 68, 0.25);
+  background: rgba(239, 68, 68, 0.12);
+  color: #ef4444;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1rem;
+  cursor: pointer;
+  transition: transform 140ms var(--m3-emphasized), background-color 150ms ease;
+}
+#omnichannel-inbox-root .m3-rec-cancel-btn:active { transform: scale(0.9); }
+#omnichannel-inbox-root .m3-rec-stop-btn {
+  height: 34px;
+  padding: 0 12px;
+  border-radius: 9999px;
+  border: none;
+  background: #ef4444;
+  color: #ffffff;
+  font-size: 0.78rem;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  cursor: pointer;
+  box-shadow: 0 3px 10px -2px rgba(239, 68, 68, 0.45);
+  transition: transform 140ms var(--m3-emphasized), filter 150ms ease;
+}
+#omnichannel-inbox-root .m3-rec-stop-btn:active { transform: scale(0.93); }
+
+/* 4. Reproductor M3 de nota de voz lista para enviar (sin desbordamiento en móvil) */
+#omnichannel-inbox-root .composer-media-preview-bar.m3-audio-preview-card,
+#omnichannel-inbox-root .composer-media-preview-bar.m3-media-preview-card {
+  display: flex !important;
+  align-items: center !important;
+  gap: 10px !important;
+  width: 100% !important;
+  max-width: 100% !important;
+  box-sizing: border-box !important;
+  padding: 8px 10px !important;
+  margin: 0 0 8px 0 !important;
+  border-radius: 20px !important;
+  background: var(--m3-surface-container) !important;
+  border: 1px solid var(--m3-outline-variant) !important;
+  box-shadow: var(--m3-elev-1) !important;
+  overflow: hidden !important;
+  animation: m3CardRise 200ms var(--m3-emphasized-decel) both !important;
+}
+html.dark #omnichannel-inbox-root .composer-media-preview-bar.m3-audio-preview-card,
+html.dark #omnichannel-inbox-root .composer-media-preview-bar.m3-media-preview-card {
+  background: var(--surface-dark-subtle, #1c202b) !important;
+  border-color: rgba(255, 255, 255, 0.10) !important;
+}
+#omnichannel-inbox-root .m3-audio-play-btn {
+  width: 38px;
+  height: 38px;
+  border-radius: 9999px;
+  border: none;
+  background: var(--brand-primary, #2563eb);
+  color: #ffffff;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.15rem;
+  flex-shrink: 0;
+  cursor: pointer;
+  box-shadow: 0 4px 12px -2px rgba(var(--brand-primary-rgb, 37, 99, 235), 0.45);
+  transition: transform 140ms var(--m3-emphasized);
+}
+#omnichannel-inbox-root .m3-audio-play-btn:active { transform: scale(0.92); }
+#omnichannel-inbox-root .m3-audio-track-col {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+#omnichannel-inbox-root .m3-audio-track-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+#omnichannel-inbox-root .m3-audio-badge-lbl {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 0.74rem;
+  font-weight: 700;
+  color: var(--m3-on-surface);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#omnichannel-inbox-root .m3-audio-badge-lbl i {
+  color: var(--brand-primary, #2563eb);
+}
+#omnichannel-inbox-root .m3-audio-duration {
+  font-size: 0.72rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--m3-on-surface-variant);
+  flex-shrink: 0;
+}
+#omnichannel-inbox-root .m3-audio-seek-bar {
+  position: relative;
+  height: 6px;
+  width: 100%;
+  border-radius: 9999px;
+  background: rgba(var(--brand-primary-rgb, 37, 99, 235), 0.18);
+  cursor: pointer;
+  overflow: hidden;
+}
+#omnichannel-inbox-root .m3-audio-progress-fill {
+  height: 100%;
+  width: 0%;
+  border-radius: 9999px;
+  background: var(--brand-primary, #2563eb);
+  transition: width 120ms linear;
+}
+#omnichannel-inbox-root .m3-audio-discard-btn {
+  width: 34px;
+  height: 34px;
+  border-radius: 9999px;
+  border: 1px solid rgba(239, 68, 68, 0.22);
+  background: rgba(239, 68, 68, 0.10);
+  color: #ef4444;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1rem;
+  flex-shrink: 0;
+  cursor: pointer;
+  transition: transform 140ms var(--m3-emphasized), background-color 150ms ease;
+}
+#omnichannel-inbox-root .m3-audio-discard-btn:active { transform: scale(0.9); }
+#omnichannel-inbox-root .m3-media-meta-col {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+#omnichannel-inbox-root .m3-media-type-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 0.7rem;
+  font-weight: 700;
+  color: var(--brand-primary, #2563eb);
+}
+#omnichannel-inbox-root .m3-media-filename {
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--m3-on-surface);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#omnichannel-inbox-root .m3-media-doc-ico {
+  width: 38px;
+  height: 38px;
+  border-radius: 12px;
+  background: rgba(var(--brand-primary-rgb, 37, 99, 235), 0.14);
+  color: var(--brand-primary, #2563eb);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.15rem;
+  flex-shrink: 0;
+}
+
+/* 5. Iconos del compositor + barra de respuestas rápidas M3 */
+#omnichannel-inbox-root .chat-composer-tools-left {
+  gap: 5px !important;
+}
+#omnichannel-inbox-root .chat-pill-icon-btn {
+  width: 36px !important;
+  height: 36px !important;
+  border-radius: 9999px !important;
+  border: 1px solid transparent !important;
+  font-size: 1.08rem !important;
+}
+#omnichannel-inbox-root .chat-pill-icon-btn:active,
+#omnichannel-inbox-root .chat-composer-qr-pill:active,
+#omnichannel-inbox-root .chat-action-btn:active {
+  transform: scale(0.91) !important;
+}
+#omnichannel-inbox-root .chat-composer-qr-pill {
+  height: 36px !important;
+  border-radius: 9999px !important;
+  border: 1px solid rgba(var(--brand-primary-rgb, 37, 99, 235), 0.18) !important;
+  background: rgba(var(--brand-primary-rgb, 37, 99, 235), 0.10) !important;
+  color: var(--brand-primary, #2563eb) !important;
+  font-weight: 700 !important;
+  gap: 5px !important;
+}
+html.dark #omnichannel-inbox-root .chat-composer-qr-pill {
+  background: rgba(var(--brand-primary-rgb, 37, 99, 235), 0.20) !important;
+  color: #93c5fd !important;
+  border-color: rgba(var(--brand-primary-rgb, 37, 99, 235), 0.30) !important;
+}
+#omnichannel-inbox-root .chat-action-btn {
+  width: 40px !important;
+  height: 40px !important;
+  min-width: 40px !important;
+  border-radius: 14px !important;
+}
+#omnichannel-inbox-root .chat-action-btn.is-send {
+  background: var(--brand-primary, #2563eb) !important;
+  color: #ffffff !important;
+  box-shadow: 0 4px 14px -3px rgba(var(--brand-primary-rgb, 37, 99, 235), 0.50) !important;
+}
+#omnichannel-inbox-root .chat-action-btn.is-recording {
+  background: #ef4444 !important;
+  color: #ffffff !important;
+  box-shadow: 0 4px 14px -2px rgba(239, 68, 68, 0.55) !important;
+}
+
+/* Popover de respuestas rápidas estilo M3 Sheet */
+#omnichannel-inbox-root #slash-command-popover .slash-command-header {
+  padding: 12px 16px !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 10px !important;
+  border-bottom: 1px solid var(--m3-outline-variant) !important;
+  background: transparent !important;
+}
+#omnichannel-inbox-root .slash-header-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.84rem;
+  color: var(--m3-on-surface);
+}
+#omnichannel-inbox-root .slash-header-title i {
+  color: var(--brand-primary, #2563eb);
+  font-size: 1rem;
+}
+#omnichannel-inbox-root .m3-slash-manage-btn {
+  height: 30px;
+  padding: 0 11px;
+  border-radius: 9999px;
+  border: 1px solid var(--m3-outline-variant);
+  background: var(--m3-surface-container);
+  color: var(--m3-on-surface);
+  font-size: 0.72rem;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  cursor: pointer;
+  transition: transform 140ms var(--m3-emphasized), background-color 150ms ease;
+}
+#omnichannel-inbox-root .m3-slash-manage-btn:active { transform: scale(0.94); }
+#omnichannel-inbox-root #slash-command-popover .slash-command-list {
+  padding: 8px !important;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+#omnichannel-inbox-root #slash-command-popover .slash-command-item {
+  border-radius: 14px !important;
+  padding: 9px 12px !important;
+  border: 1px solid transparent !important;
+  transition: background-color 140ms ease, transform 130ms var(--m3-emphasized) !important;
+}
+#omnichannel-inbox-root #slash-command-popover .slash-command-item:hover,
+#omnichannel-inbox-root #slash-command-popover .slash-command-item.active {
+  background: rgba(var(--brand-primary-rgb, 37, 99, 235), 0.12) !important;
+  border-color: rgba(var(--brand-primary-rgb, 37, 99, 235), 0.22) !important;
+}
+
+/* En móvil, el botón de Respuestas rápidas queda compacto como ícono circular limpio */
+@media (max-width: 768px) {
+  #omnichannel-inbox-root .chat-composer-qr-pill {
+    width: 36px !important;
+    padding: 0 !important;
+    justify-content: center !important;
+  }
+  #omnichannel-inbox-root .chat-composer-qr-pill span {
+    display: none !important;
+  }
+}
+
+/* ============================================================================
+   ESTADOS PERSONALIZABLES M3 + BARRA COMPACTA + MODAL ORGANIZADOR
+   ============================================================================ */
+#omnichannel-inbox-root .m3-olt-chip {
+  background: color-mix(in srgb, var(--chip-color, #2563eb) 11%, transparent);
+  border-color: color-mix(in srgb, var(--chip-color, #2563eb) 24%, transparent);
+  color: color-mix(in srgb, var(--chip-color, #2563eb) 85%, #0f172a 15%);
+}
+html.dark #omnichannel-inbox-root .m3-olt-chip {
+  background: color-mix(in srgb, var(--chip-color, #2563eb) 15%, transparent);
+  border-color: color-mix(in srgb, var(--chip-color, #2563eb) 28%, transparent);
+  color: color-mix(in srgb, var(--chip-color, #2563eb) 72%, #ffffff 28%);
+}
+#omnichannel-inbox-root .m3-olt-chip .m3-olt-chip-count {
+  background: color-mix(in srgb, var(--chip-color, #2563eb) 18%, transparent);
+  color: inherit;
+}
+#omnichannel-inbox-root .m3-olt-chip.active-filter {
+  background: var(--chip-color, #2563eb) !important;
+  color: #ffffff !important;
+  border-color: transparent !important;
+  box-shadow: 0 4px 12px -2px color-mix(in srgb, var(--chip-color, #2563eb) 52%, transparent) !important;
+}
+
+/* Barra inferior de acciones en el header del sidebar (Buscar + Organizar Estados) */
+#omnichannel-inbox-root .m3-status-footer-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 4px 12px 2px;
+}
+@media (min-width: 1101px) {
+  #omnichannel-inbox-root .m3-status-footer-bar {
+    padding: 6px 2px 0;
+  }
+}
+#omnichannel-inbox-root .m3-status-tool-btn {
+  height: 30px;
+  padding: 0 11px;
+  border-radius: 9999px;
+  border: 1px solid var(--m3-outline-variant);
+  background: var(--m3-surface-container-lowest);
+  color: var(--m3-on-surface-variant);
+  font-size: 0.72rem;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  cursor: pointer;
+  transition: transform 140ms var(--m3-emphasized), background-color 150ms ease, color 150ms ease, border-color 150ms ease;
+}
+html.dark #omnichannel-inbox-root .m3-status-tool-btn {
+  background: var(--surface-dark-subtle, #1c202b);
+  border-color: rgba(255, 255, 255, 0.09);
+  color: #cbd5e1;
+}
+#omnichannel-inbox-root .m3-status-tool-btn:active {
+  transform: scale(0.94);
+}
+#omnichannel-inbox-root .m3-status-tool-btn.is-primary {
+  background: rgba(var(--brand-primary-rgb, 37, 99, 235), 0.12);
+  border-color: rgba(var(--brand-primary-rgb, 37, 99, 235), 0.24);
+  color: var(--brand-primary, #2563eb);
+}
+html.dark #omnichannel-inbox-root .m3-status-tool-btn.is-primary {
+  background: rgba(var(--brand-primary-rgb, 37, 99, 235), 0.22);
+  border-color: rgba(var(--brand-primary-rgb, 37, 99, 235), 0.34);
+  color: #93c5fd;
+}
+#omnichannel-inbox-root .m3-status-tool-btn.is-open,
+#omnichannel-inbox-root .m3-status-tool-btn.is-clear {
+  background: var(--brand-primary, #2563eb);
+  border-color: transparent;
+  color: #ffffff;
+}
+
+/* Modal M3 para Organizar / Crear / Editar / Eliminar Estados */
+.m3-status-modal {
+  max-width: 580px !important;
+  width: min(94vw, 580px) !important;
+  border-radius: 26px !important;
+  padding: 20px !important;
+  background: var(--surface-light, #ffffff) !important;
+  color: #0f172a !important;
+  border: 1px solid rgba(15, 23, 42, 0.08) !important;
+  box-shadow: 0 24px 60px -12px rgba(15, 23, 42, 0.28) !important;
+}
+html.dark .m3-status-modal {
+  background: var(--surface-dark, #14171f) !important;
+  color: #f1f5f9 !important;
+  border-color: rgba(255, 255, 255, 0.10) !important;
+  box-shadow: 0 24px 60px -12px rgba(0, 0, 0, 0.65) !important;
+}
+.m3-status-modal-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+.m3-status-modal-title-wrap {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+}
+.m3-status-modal-ico {
+  width: 40px;
+  height: 40px;
+  border-radius: 14px;
+  background: rgba(var(--brand-primary-rgb, 37, 99, 235), 0.14);
+  color: var(--brand-primary, #2563eb);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.2rem;
+  flex-shrink: 0;
+}
+.m3-status-modal-title-wrap h3 {
+  margin: 0;
+  font-size: 1.05rem;
+  font-weight: 700;
+}
+.m3-status-modal-title-wrap p {
+  margin: 2px 0 0;
+  font-size: 0.76rem;
+  opacity: 0.7;
+}
+.m3-status-close-btn {
+  width: 34px;
+  height: 34px;
+  border-radius: 9999px;
+  border: 1px solid rgba(148, 163, 184, 0.25);
+  background: transparent;
+  color: inherit;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.15rem;
+  cursor: pointer;
+}
+.m3-status-form-card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 14px;
+  border-radius: 18px;
+  background: var(--bg-light, #f7f8fa);
+  border: 1px solid rgba(15, 23, 42, 0.08);
+  margin-bottom: 14px;
+}
+html.dark .m3-status-form-card {
+  background: var(--surface-dark-subtle, #1c202b);
+  border-color: rgba(255, 255, 255, 0.08);
+}
+.m3-status-form-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.m3-status-color-input {
+  width: 34px;
+  height: 34px;
+  border: none;
+  border-radius: 10px;
+  background: transparent;
+  cursor: pointer;
+  padding: 0;
+}
+.m3-status-icon-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  flex: 1;
+}
+.m3-status-icon-opt {
+  width: 32px;
+  height: 32px;
+  border-radius: 10px;
+  border: 1px solid rgba(148, 163, 184, 0.25);
+  background: transparent;
+  color: inherit;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.98rem;
+  cursor: pointer;
+  transition: transform 120ms ease, background-color 140ms ease, border-color 140ms ease;
+}
+.m3-status-icon-opt.is-selected {
+  background: var(--brand-primary, #2563eb);
+  border-color: transparent;
+  color: #ffffff;
+  transform: scale(1.06);
+}
+.m3-status-form-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.m3-status-btn-ghost {
+  height: 34px;
+  padding: 0 12px;
+  border-radius: 9999px;
+  border: 1px solid rgba(148, 163, 184, 0.28);
+  background: transparent;
+  color: inherit;
+  font-size: 0.76rem;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  cursor: pointer;
+}
+.m3-status-btn-primary {
+  height: 36px;
+  padding: 0 16px;
+  border-radius: 9999px;
+  border: none;
+  background: var(--brand-primary, #2563eb);
+  color: #ffffff;
+  font-size: 0.8rem;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+  box-shadow: 0 4px 14px -3px rgba(var(--brand-primary-rgb, 37, 99, 235), 0.5);
+}
+.m3-status-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: 260px;
+  overflow-y: auto;
+  padding-right: 2px;
+}
+.m3-status-list-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 10px;
+  border-radius: 14px;
+  background: var(--bg-light, #f7f8fa);
+  border: 1px solid rgba(15, 23, 42, 0.07);
+}
+html.dark .m3-status-list-item {
+  background: var(--surface-dark-subtle, #1c202b);
+  border-color: rgba(255, 255, 255, 0.07);
+}
+.m3-status-item-preview {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 11px;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--chip-color, #2563eb) 14%, transparent);
+  border: 1px solid color-mix(in srgb, var(--chip-color, #2563eb) 28%, transparent);
+  color: color-mix(in srgb, var(--chip-color, #2563eb) 82%, #0f172a 18%);
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+html.dark .m3-status-item-preview {
+  color: color-mix(in srgb, var(--chip-color, #2563eb) 72%, #ffffff 28%);
+}
+.m3-status-item-preview small {
+  font-size: 0.65rem;
+  font-weight: 600;
+  opacity: 0.75;
+  padding-left: 4px;
+}
+.m3-status-item-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.m3-st-act-btn {
+  width: 30px;
+  height: 30px;
+  border-radius: 9999px;
+  border: 1px solid rgba(148, 163, 184, 0.22);
+  background: transparent;
+  color: inherit;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.92rem;
+  cursor: pointer;
+}
+.m3-st-act-btn:disabled {
+  opacity: 0.3;
+  cursor: not-allowed;
+}
+.m3-st-act-btn.is-danger {
+  color: #ef4444;
+  border-color: rgba(239, 68, 68, 0.25);
+}
+
+/* ============================================================================
+   MÓVIL MENSAJES: CABECERA TIPO PERSIANA + LISTA DE CHATS 100% ALTO BAJO NAVBAR
+   ============================================================================ */
+.m3-mobile-header-shade-handle,
+.m3-mobile-header-shade-backdrop {
+  display: none;
+}
+
+@media (max-width: 1023px) {
+  /* Activo únicamente cuando la pestaña de Mensajes está visible */
+  body:has(#tab-messages:not(.hidden)) #content-container {
+    padding-bottom: 0 !important;
+    padding-top: 0 !important;
+    height: 100dvh !important;
+    min-height: 100dvh !important;
+  }
+  body:has(#tab-messages:not(.hidden)) #content-container > main {
+    padding: 0 !important;
+    margin: 0 !important;
+    height: 100dvh !important;
+    min-height: 100dvh !important;
+    max-width: 100% !important;
+    display: flex !important;
+    flex-direction: column !important;
+  }
+  body:has(#tab-messages:not(.hidden)) #tab-messages {
+    padding: 0 !important;
+    margin: 0 !important;
+    height: 100dvh !important;
+    min-height: 100dvh !important;
+    flex: 1 1 auto !important;
+  }
+  body:has(#tab-messages:not(.hidden)) #omnichannel-inbox-root,
+  body:has(#tab-messages:not(.hidden)) #omnichannel-inbox-root .omnichannel-shell,
+  body:has(#tab-messages:not(.hidden)) #omnichannel-inbox-root .inbox-sidebar,
+  body:has(#tab-messages:not(.hidden)) #omnichannel-inbox-root .chat-pane {
+    height: 100dvh !important;
+    min-height: 100dvh !important;
+    max-height: 100dvh !important;
+    padding-bottom: 0 !important;
+    margin-bottom: 0 !important;
+  }
+
+  /* La lista de chats llega hasta abajo detrás del dock flotante */
+  body:has(#tab-messages:not(.hidden)) #omnichannel-inbox-root .inbox-conversations-list {
+    flex: 1 1 auto !important;
+    min-height: 0 !important;
+    padding-bottom: calc(92px + env(safe-area-inset-bottom, 0px)) !important;
+  }
+
+  /* Espacio superior suave para que la lengüeta de persiana no tape los chips */
+  body:has(#tab-messages:not(.hidden)) #omnichannel-inbox-root .inbox-filter-bar {
+    padding-top: calc(22px + env(safe-area-inset-top, 0px)) !important;
+  }
+  body:has(#tab-messages:not(.hidden)) #omnichannel-inbox-root .chat-contact-bar {
+    padding-top: calc(20px + env(safe-area-inset-top, 0px)) !important;
+  }
+
+  /* Cabecera móvil oculta arriba por defecto, baja como persiana al activar */
+  body:has(#tab-messages:not(.hidden)) #mobile-top-header {
+    position: fixed !important;
+    top: calc(8px + env(safe-area-inset-top, 0px)) !important;
+    left: 10px !important;
+    right: 10px !important;
+    width: auto !important;
+    margin: 0 !important;
+    z-index: 70 !important;
+    transform: translateY(calc(-100% - 28px)) !important;
+    opacity: 0 !important;
+    pointer-events: none !important;
+    transition: transform 280ms cubic-bezier(0.05, 0.7, 0.1, 1), opacity 220ms ease !important;
+  }
+  body:has(#tab-messages:not(.hidden)).mobile-header-shade-open #mobile-top-header {
+    transform: translateY(0) !important;
+    opacity: 1 !important;
+    pointer-events: auto !important;
+  }
+
+  /* Lengüeta táctil M3 estilo persiana en el borde superior */
+  body:has(#tab-messages:not(.hidden)) .m3-mobile-header-shade-handle {
+    display: inline-flex !important;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    position: fixed;
+    top: env(safe-area-inset-top, 0px);
+    left: 50%;
+    transform: translateX(-50%) translateY(0);
+    z-index: 71;
+    height: 20px;
+    padding: 0 14px;
+    border-radius: 0 0 12px 12px;
+    border: 1px solid rgba(15, 23, 42, 0.10);
+    border-top: none;
+    background: color-mix(in srgb, var(--surface-light, #ffffff) 92%, transparent);
+    color: #475569;
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    box-shadow: 0 4px 12px rgba(15, 23, 42, 0.10);
+    cursor: pointer;
+    touch-action: pan-y;
+    transition: transform 280ms cubic-bezier(0.05, 0.7, 0.1, 1), background-color 180ms ease;
+  }
+  html.dark body:has(#tab-messages:not(.hidden)) .m3-mobile-header-shade-handle {
+    background: color-mix(in srgb, var(--surface-dark-subtle, #1c202b) 92%, transparent);
+    border-color: rgba(255, 255, 255, 0.12);
+    color: #cbd5e1;
+    box-shadow: 0 6px 16px rgba(0, 0, 0, 0.45);
+  }
+  body:has(#tab-messages:not(.hidden)).mobile-header-shade-open .m3-mobile-header-shade-handle {
+    transform: translateX(-50%) translateY(68px);
+    border-radius: 9999px;
+    border-top: 1px solid rgba(148, 163, 184, 0.22);
+    height: 24px;
+  }
+  .m3-shade-pill-bar {
+    width: 24px;
+    height: 3.5px;
+    border-radius: 9999px;
+    background: currentColor;
+    opacity: 0.55;
+  }
+  .m3-shade-chevron {
+    font-size: 0.85rem;
+    line-height: 1;
+    transition: transform 240ms cubic-bezier(0.05, 0.7, 0.1, 1);
+  }
+  body.mobile-header-shade-open .m3-shade-chevron {
+    transform: rotate(180deg);
+  }
+
+  /* Fondo semitransparente para cerrar la persiana al tocar fuera */
+  body:has(#tab-messages:not(.hidden)).mobile-header-shade-open .m3-mobile-header-shade-backdrop {
+    display: block !important;
+    position: fixed;
+    inset: 0;
+    z-index: 65;
+    background: rgba(0, 0, 0, 0.28);
+    backdrop-filter: blur(2px);
+    -webkit-backdrop-filter: blur(2px);
+  }
+
+  /* El dock flotante de canales siempre perfectamente centrado encima de la lista de chats */
+  html:not(.dark) body:has(#tab-messages:not(.hidden)) #omnichannel-inbox-root .channel-pills-row,
+  html.dark body:has(#tab-messages:not(.hidden)) #omnichannel-inbox-root .channel-pills-row,
+  body:has(#tab-messages:not(.hidden)) #omnichannel-inbox-root .channel-pills-row {
+    position: fixed !important;
+    bottom: calc(14px + env(safe-area-inset-bottom, 0px)) !important;
+    left: 0 !important;
+    right: 0 !important;
+    margin: 0 auto !important;
+    transform: none !important;
+    width: calc(100% - 28px) !important;
+    max-width: 360px !important;
+    z-index: 55 !important;
+  }
+}
+
+/* Diálogo nativo M3 para el gestor de estados y modales omnicanal */
+dialog#global-form-dialog {
+  background: transparent;
+  border: none;
+  padding: 0;
+  margin: auto;
+  max-width: 96vw;
+  max-height: 92dvh;
+  overflow: visible;
+}
+dialog#global-form-dialog::backdrop {
+  background: rgba(10, 14, 24, 0.56);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+}
+
+/* ============================================================================
+   CRM PANEL DERECHO M3: HERO HORIZONTAL + CARDS M3 (INFO, MEDIA, RECIBOS,
+   TICKETS Y NOTAS) CON CONTRASTE IMPECABLE EN MODO CLARO Y MODO OSCURO
+   ============================================================================ */
+
+/* Pestañas segmentadas M3 con indicador de color de marca */
+#omnichannel-inbox-root .crm-rp-tabs {
+  background: var(--surface-light-subtle, #eef1f5) !important;
+  border: 1px solid rgba(15, 23, 42, 0.07) !important;
+  padding: 4px !important;
+  border-radius: 9999px !important;
+}
+html.dark #omnichannel-inbox-root .crm-rp-tabs {
+  background: var(--bg-dark, #0e1015) !important;
+  border-color: rgba(255, 255, 255, 0.08) !important;
+}
+#omnichannel-inbox-root .crm-rp-tab {
+  color: #475569 !important;
+  font-weight: 600 !important;
+}
+html.dark #omnichannel-inbox-root .crm-rp-tab {
+  color: #94a3b8 !important;
+}
+#omnichannel-inbox-root .crm-rp-tab.active {
+  background: var(--brand-primary, #2563eb) !important;
+  color: #ffffff !important;
+  box-shadow: 0 3px 10px -2px rgba(var(--brand-primary-rgb, 37, 99, 235), 0.45) !important;
+}
+
+/* Espaciado limpio entre cards M3 dentro del scroll del panel */
+#omnichannel-inbox-root .crm-rp-section {
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 12px !important;
+  padding: 2px 14px 20px !important;
+}
+
+/* 1. Card de Perfil HORIZONTAL M3 */
+#omnichannel-inbox-root .crm-rp-hero-card.m3-crm-hero-horizontal {
+  padding: 14px !important;
+  border-radius: 22px !important;
+  background: linear-gradient(135deg, rgba(var(--brand-primary-rgb, 37, 99, 235), 0.09) 0%, var(--surface-light, #ffffff) 100%) !important;
+  border: 1px solid rgba(var(--brand-primary-rgb, 37, 99, 235), 0.14) !important;
+  box-shadow: 0 2px 10px -4px rgba(15, 23, 42, 0.06) !important;
+}
+html.dark #omnichannel-inbox-root .crm-rp-hero-card.m3-crm-hero-horizontal {
+  background: linear-gradient(135deg, rgba(var(--brand-primary-rgb, 37, 99, 235), 0.16) 0%, var(--surface-dark-subtle, #1c202b) 100%) !important;
+  border-color: rgba(255, 255, 255, 0.09) !important;
+  box-shadow: 0 4px 16px -6px rgba(0, 0, 0, 0.45) !important;
+}
+#omnichannel-inbox-root .m3-crm-hero-horizontal .crm-rp-hero-body {
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: stretch !important;
+  text-align: left !important;
+  gap: 12px !important;
+  padding: 0 !important;
+  margin: 0 !important;
+}
+#omnichannel-inbox-root .m3-crm-hero-row {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  min-width: 0;
+}
+#omnichannel-inbox-root .m3-crm-hero-horizontal .crm-rp-hero-avatar {
+  width: 58px !important;
+  height: 58px !important;
+  min-width: 58px !important;
+  flex-shrink: 0 !important;
+  margin: 0 !important;
+}
+#omnichannel-inbox-root .m3-crm-hero-horizontal .crm-rp-hero-avatar .m3-olt-avatar-badge {
+  width: 22px !important;
+  height: 22px !important;
+  border-width: 2.5px !important;
+}
+#omnichannel-inbox-root .m3-crm-hero-info {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+}
+#omnichannel-inbox-root .m3-crm-hero-info .crm-rp-name {
+  font-size: 0.96rem !important;
+  font-weight: 700 !important;
+  color: #0f172a !important;
+  line-height: 1.2 !important;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}
+html.dark #omnichannel-inbox-root .m3-crm-hero-info .crm-rp-name {
+  color: #f8fafc !important;
+}
+#omnichannel-inbox-root .m3-crm-hero-info .crm-rp-sub {
+  font-size: 0.78rem !important;
+  color: #64748b !important;
+  font-variant-numeric: tabular-nums;
+}
+html.dark #omnichannel-inbox-root .m3-crm-hero-info .crm-rp-sub {
+  color: #94a3b8 !important;
+}
+#omnichannel-inbox-root .m3-crm-hero-info .crm-rp-hero-badges {
+  justify-content: flex-start !important;
+  margin-top: 3px !important;
+  gap: 5px !important;
+}
+#omnichannel-inbox-root .m3-crm-hero-info .crm-rp-hero-loc {
+  justify-content: flex-start !important;
+  font-size: 0.73rem !important;
+  color: #64748b !important;
+  margin-top: 2px !important;
+  max-width: 100%;
+}
+html.dark #omnichannel-inbox-root .m3-crm-hero-info .crm-rp-hero-loc {
+  color: #94a3b8 !important;
+}
+#omnichannel-inbox-root .m3-crm-hero-horizontal .crm-rp-hero-cta {
+  width: 100% !important;
+  margin: 0 !important;
+}
+#omnichannel-inbox-root .m3-crm-hero-horizontal .crm-rp-primary-cta {
+  width: 100% !important;
+  height: 38px !important;
+  border-radius: 9999px !important;
+  font-size: 0.8rem !important;
+  font-weight: 700 !important;
+  justify-content: center !important;
+  background: var(--brand-primary, #2563eb) !important;
+  color: #ffffff !important;
+  border: none !important;
+  box-shadow: 0 4px 14px -4px rgba(var(--brand-primary-rgb, 37, 99, 235), 0.5) !important;
+}
+
+/* 2. Cards M3 para Información, Multimedia, Recibos, SmartOLT, Tickets y Notas */
+#omnichannel-inbox-root .crm-rp-block {
+  background: var(--surface-light, #ffffff) !important;
+  border: 1px solid rgba(15, 23, 42, 0.08) !important;
+  border-radius: 20px !important;
+  padding: 14px 15px !important;
+  box-shadow: 0 2px 8px -4px rgba(15, 23, 42, 0.06) !important;
+  margin: 0 !important;
+}
+html.dark #omnichannel-inbox-root .crm-rp-block {
+  background: var(--surface-dark-subtle, #1c202b) !important;
+  border-color: rgba(255, 255, 255, 0.08) !important;
+  box-shadow: 0 4px 14px -6px rgba(0, 0, 0, 0.40) !important;
+}
+#omnichannel-inbox-root .crm-rp-block-head {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 8px !important;
+  margin-bottom: 10px !important;
+  font-size: 0.82rem !important;
+  font-weight: 700 !important;
+  color: #0f172a !important;
+}
+html.dark #omnichannel-inbox-root .crm-rp-block-head {
+  color: #f1f5f9 !important;
+}
+#omnichannel-inbox-root .crm-rp-block-count {
+  min-width: 24px !important;
+  height: 22px !important;
+  padding: 0 7px !important;
+  border-radius: 9999px !important;
+  background: var(--surface-light-subtle, #eef1f5) !important;
+  color: #334155 !important;
+  font-size: 0.7rem !important;
+  font-weight: 700 !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+}
+html.dark #omnichannel-inbox-root .crm-rp-block-count {
+  background: rgba(255, 255, 255, 0.09) !important;
+  color: #e2e8f0 !important;
+}
+#omnichannel-inbox-root .crm-rp-kv-row {
+  padding: 8px 0 !important;
+  border-bottom: 1px solid rgba(15, 23, 42, 0.06) !important;
+}
+html.dark #omnichannel-inbox-root .crm-rp-kv-row {
+  border-bottom-color: rgba(255, 255, 255, 0.06) !important;
+}
+#omnichannel-inbox-root .crm-rp-kv-row:last-child {
+  border-bottom: none !important;
+  padding-bottom: 0 !important;
+}
+#omnichannel-inbox-root .crm-rp-kv-label {
+  color: #64748b !important;
+  font-size: 0.78rem !important;
+}
+html.dark #omnichannel-inbox-root .crm-rp-kv-label {
+  color: #94a3b8 !important;
+}
+#omnichannel-inbox-root .crm-rp-kv-val {
+  color: #0f172a !important;
+  font-size: 0.8rem !important;
+  font-weight: 700 !important;
+}
+html.dark #omnichannel-inbox-root .crm-rp-kv-val {
+  color: #f1f5f9 !important;
+}
+#omnichannel-inbox-root .crm-rp-empty {
+  border-radius: 14px !important;
+  padding: 14px 12px !important;
+  background: var(--bg-light, #f7f8fa) !important;
+  border: 1.5px dashed rgba(15, 23, 42, 0.12) !important;
+  color: #64748b !important;
+  font-size: 0.76rem !important;
+  text-align: center !important;
+}
+html.dark #omnichannel-inbox-root .crm-rp-empty {
+  background: var(--bg-dark, #0e1015) !important;
+  border-color: rgba(255, 255, 255, 0.10) !important;
+  color: #94a3b8 !important;
+}
+
+/* 3. Rediseño M3 de Tickets y Notas + Contraste perfecto en Claro y Oscuro */
+#omnichannel-inbox-root .crm-rp-ticket-form,
+#omnichannel-inbox-root .crm-rp-note-form {
+  background: var(--bg-light, #f7f8fa) !important;
+  border: 1px solid rgba(15, 23, 42, 0.08) !important;
+  border-radius: 16px !important;
+  padding: 12px !important;
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 9px !important;
+  margin-bottom: 10px !important;
+}
+html.dark #omnichannel-inbox-root .crm-rp-ticket-form,
+html.dark #omnichannel-inbox-root .crm-rp-note-form {
+  background: var(--bg-dark, #0e1015) !important;
+  border-color: rgba(255, 255, 255, 0.08) !important;
+}
+
+/* Campos de formulario M3 en Tickets y Notas (contraste WCAG alto en ambos modos) */
+#omnichannel-inbox-root #crm-right-panel input[type="text"],
+#omnichannel-inbox-root #crm-right-panel input[type="search"],
+#omnichannel-inbox-root #crm-right-panel select,
+#omnichannel-inbox-root #crm-right-panel textarea {
+  background: var(--surface-light, #ffffff) !important;
+  color: #0f172a !important;
+  border: 1.5px solid rgba(15, 23, 42, 0.14) !important;
+  border-radius: 13px !important;
+  padding: 8px 12px !important;
+  font-size: 0.8rem !important;
+  transition: border-color 160ms ease, box-shadow 160ms ease !important;
+}
+#omnichannel-inbox-root #crm-right-panel input::placeholder,
+#omnichannel-inbox-root #crm-right-panel textarea::placeholder {
+  color: #64748b !important;
+}
+html.dark #omnichannel-inbox-root #crm-right-panel input[type="text"],
+html.dark #omnichannel-inbox-root #crm-right-panel input[type="search"],
+html.dark #omnichannel-inbox-root #crm-right-panel select,
+html.dark #omnichannel-inbox-root #crm-right-panel textarea {
+  background: var(--surface-dark-subtle, #1c202b) !important;
+  color: #f1f5f9 !important;
+  border-color: rgba(255, 255, 255, 0.13) !important;
+}
+html.dark #omnichannel-inbox-root #crm-right-panel input::placeholder,
+html.dark #omnichannel-inbox-root #crm-right-panel textarea::placeholder {
+  color: #94a3b8 !important;
+}
+html.dark #omnichannel-inbox-root #crm-right-panel select option {
+  background: #14171f !important;
+  color: #f1f5f9 !important;
+}
+html:not(.dark) #omnichannel-inbox-root #crm-right-panel select option {
+  background: #ffffff !important;
+  color: #0f172a !important;
+}
+#omnichannel-inbox-root #crm-right-panel input:focus,
+#omnichannel-inbox-root #crm-right-panel select:focus,
+#omnichannel-inbox-root #crm-right-panel textarea:focus {
+  outline: none !important;
+  border-color: var(--brand-primary, #2563eb) !important;
+  box-shadow: 0 0 0 3px rgba(var(--brand-primary-rgb, 37, 99, 235), 0.18) !important;
+}
+
+/* Botones de Tickets y Notas */
+#omnichannel-inbox-root #crm-right-panel .btn-primary,
+#omnichannel-inbox-root #crm-right-panel #btn-crm-rp-new-ticket,
+#omnichannel-inbox-root #crm-right-panel #btn-crm-rp-save-note {
+  border-radius: 9999px !important;
+  background: var(--brand-primary, #2563eb) !important;
+  color: #ffffff !important;
+  border: none !important;
+  font-weight: 700 !important;
+  box-shadow: 0 3px 12px -3px rgba(var(--brand-primary-rgb, 37, 99, 235), 0.48) !important;
+}
+#omnichannel-inbox-root #crm-right-panel .btn-secondary {
+  border-radius: 9999px !important;
+  background: var(--surface-light-subtle, #eef1f5) !important;
+  color: #1e293b !important;
+  border: 1px solid rgba(15, 23, 42, 0.12) !important;
+  font-weight: 600 !important;
+}
+html.dark #omnichannel-inbox-root #crm-right-panel .btn-secondary {
+  background: rgba(255, 255, 255, 0.08) !important;
+  color: #e2e8f0 !important;
+  border-color: rgba(255, 255, 255, 0.14) !important;
+}
+#omnichannel-inbox-root .crm-rp-ticket-check,
+#omnichannel-inbox-root .crm-rp-ticket-check span {
+  color: #334155 !important;
+  font-size: 0.78rem !important;
+}
+html.dark #omnichannel-inbox-root .crm-rp-ticket-check,
+html.dark #omnichannel-inbox-root .crm-rp-ticket-check span {
+  color: #cbd5e1 !important;
+}
+
+/* Tarjetas individuales de Ticket y Nota */
+#omnichannel-inbox-root .crm-rp-ticket-card,
+#omnichannel-inbox-root .crm-rp-note-item {
+  background: var(--bg-light, #f7f8fa) !important;
+  border: 1px solid rgba(15, 23, 42, 0.08) !important;
+  border-radius: 16px !important;
+  padding: 11px 12px !important;
+  color: #0f172a !important;
+}
+html.dark #omnichannel-inbox-root .crm-rp-ticket-card,
+html.dark #omnichannel-inbox-root .crm-rp-note-item {
+  background: var(--bg-dark, #0e1015) !important;
+  border-color: rgba(255, 255, 255, 0.09) !important;
+  color: #f1f5f9 !important;
+}
+#omnichannel-inbox-root .crm-rp-note-body,
+#omnichannel-inbox-root .crm-rp-ticket-subj {
+  color: #0f172a !important;
+}
+html.dark #omnichannel-inbox-root .crm-rp-note-body,
+html.dark #omnichannel-inbox-root .crm-rp-ticket-subj {
+  color: #f1f5f9 !important;
+}
+#omnichannel-inbox-root .crm-rp-note-meta,
+#omnichannel-inbox-root .crm-rp-ticket-meta {
+  color: #64748b !important;
+}
+html.dark #omnichannel-inbox-root .crm-rp-note-meta,
+html.dark #omnichannel-inbox-root .crm-rp-ticket-meta {
+  color: #94a3b8 !important;
+}
+
+/* Etiquetas interactivas en la pestaña Notas */
+#omnichannel-inbox-root .crm-rp-tag-btn {
+  border-radius: 9999px !important;
+  background: var(--bg-light, #f7f8fa) !important;
+  border: 1px solid rgba(15, 23, 42, 0.10) !important;
+  color: #1e293b !important;
+  font-weight: 600 !important;
+}
+html.dark #omnichannel-inbox-root .crm-rp-tag-btn {
+  background: var(--bg-dark, #0e1015) !important;
+  border-color: rgba(255, 255, 255, 0.11) !important;
+  color: #e2e8f0 !important;
+}
+#omnichannel-inbox-root .crm-rp-tag-btn.is-active {
+  background: rgba(var(--brand-primary-rgb, 37, 99, 235), 0.14) !important;
+  border-color: var(--brand-primary, #2563eb) !important;
+  color: var(--brand-primary, #2563eb) !important;
+}
+html.dark #omnichannel-inbox-root .crm-rp-tag-btn.is-active {
+  background: rgba(var(--brand-primary-rgb, 37, 99, 235), 0.25) !important;
+  color: #93c5fd !important;
+}
+
+/* ============================================================================
+   CHAT A PANTALLA COMPLETA + CÁPSULA FLOTANTE DEL COMPOSITOR (PC Y MÓVIL)
+   + CÁPSULA FLOTANTE DE CABECERA EN MÓVIL
+   ============================================================================ */
+#omnichannel-inbox-root .chat-main-column,
+#omnichannel-inbox-root #chat-main-column {
+  position: relative !important;
+  overflow: hidden !important;
+}
+
+/* El lienzo de mensajes abarca el 100% hasta el borde inferior detrás de la cápsula */
+#omnichannel-inbox-root .chat-messages-scroller,
+#omnichannel-inbox-root #chat-messages-scroller {
+  flex: 1 1 auto !important;
+  height: 100% !important;
+  padding-bottom: calc(96px + env(safe-area-inset-bottom, 0px)) !important;
+}
+
+/* El área del compositor es completamente transparente y flotante sobre los mensajes */
+html:not(.dark) #omnichannel-inbox-root .chat-composer-area,
+html.dark #omnichannel-inbox-root .chat-composer-area,
+#omnichannel-inbox-root .chat-composer-area {
+  position: absolute !important;
+  left: 0 !important;
+  right: 0 !important;
+  bottom: 0 !important;
+  z-index: 25 !important;
+  background: transparent !important;
+  background-color: transparent !important;
+  border-top: none !important;
+  box-shadow: none !important;
+  pointer-events: none !important;
+  padding: 0 14px calc(14px + env(safe-area-inset-bottom, 0px)) !important;
+}
+
+/* Solo los controles interactivos dentro del área flotante capturan clics/toques */
+#omnichannel-inbox-root .chat-composer-area > * {
+  pointer-events: auto !important;
+}
+
+/* Cápsula flotante M3 del compositor con glassmorphism sutil */
+html:not(.dark) #omnichannel-inbox-root .chat-composer-pill.chat-composer-card {
+  background: color-mix(in srgb, var(--surface-light, #ffffff) 90%, transparent) !important;
+  backdrop-filter: blur(18px) saturate(160%) !important;
+  -webkit-backdrop-filter: blur(18px) saturate(160%) !important;
+  border: 1px solid rgba(15, 23, 42, 0.10) !important;
+  box-shadow: 0 10px 28px -8px rgba(15, 23, 42, 0.18), 0 2px 6px rgba(15, 23, 42, 0.06) !important;
+}
+html.dark #omnichannel-inbox-root .chat-composer-pill.chat-composer-card {
+  background: color-mix(in srgb, var(--surface-dark-subtle, #1c202b) 88%, transparent) !important;
+  backdrop-filter: blur(18px) saturate(160%) !important;
+  -webkit-backdrop-filter: blur(18px) saturate(160%) !important;
+  border: 1px solid rgba(255, 255, 255, 0.12) !important;
+  box-shadow: 0 12px 32px -8px rgba(0, 0, 0, 0.65), 0 2px 8px rgba(0, 0, 0, 0.35) !important;
+}
+
+/* Botón flotante de volver al último mensaje ligeramente elevado sobre la cápsula */
+#omnichannel-inbox-root .chat-jump-bottom {
+  bottom: calc(82px + env(safe-area-inset-bottom, 0px)) !important;
+}
+
+/* En móvil: la cabecera del chat también es una cápsula flotante y el lienzo abarca 100% de arriba a abajo */
+@media (max-width: 1023px) {
+  #omnichannel-inbox-root .chat-pane {
+    position: relative !important;
+  }
+  html:not(.dark) body:has(#tab-messages:not(.hidden)) #omnichannel-inbox-root .chat-contact-bar,
+  html.dark body:has(#tab-messages:not(.hidden)) #omnichannel-inbox-root .chat-contact-bar {
+    position: absolute !important;
+    top: calc(22px + env(safe-area-inset-top, 0px)) !important;
+    left: 10px !important;
+    right: 10px !important;
+    z-index: 30 !important;
+    min-height: 54px !important;
+    padding: 6px 10px !important;
+    border-radius: 9999px !important;
+    backdrop-filter: blur(18px) saturate(160%) !important;
+    -webkit-backdrop-filter: blur(18px) saturate(160%) !important;
+  }
+  html:not(.dark) body:has(#tab-messages:not(.hidden)) #omnichannel-inbox-root .chat-contact-bar {
+    background: color-mix(in srgb, var(--surface-light, #ffffff) 90%, transparent) !important;
+    border: 1px solid rgba(15, 23, 42, 0.09) !important;
+    box-shadow: 0 8px 24px -8px rgba(15, 23, 42, 0.16) !important;
+  }
+  html.dark body:has(#tab-messages:not(.hidden)) #omnichannel-inbox-root .chat-contact-bar {
+    background: color-mix(in srgb, var(--surface-dark-subtle, #1c202b) 88%, transparent) !important;
+    border: 1px solid rgba(255, 255, 255, 0.11) !important;
+    box-shadow: 0 10px 28px -8px rgba(0, 0, 0, 0.60) !important;
+  }
+  body:has(#tab-messages:not(.hidden)) #omnichannel-inbox-root .chat-messages-scroller,
+  body:has(#tab-messages:not(.hidden)) #omnichannel-inbox-root #chat-messages-scroller {
+    padding-top: calc(88px + env(safe-area-inset-top, 0px)) !important;
+    padding-bottom: calc(92px + env(safe-area-inset-bottom, 0px)) !important;
+  }
+  body:has(#tab-messages:not(.hidden)) #omnichannel-inbox-root .chat-pinned-banner {
+    position: absolute !important;
+    top: calc(84px + env(safe-area-inset-top, 0px)) !important;
+    left: 12px !important;
+    right: 12px !important;
+    margin: 0 !important;
+    z-index: 24 !important;
+    backdrop-filter: blur(14px) !important;
+    -webkit-backdrop-filter: blur(14px) !important;
+  }
+  body:has(#tab-messages:not(.hidden)) #omnichannel-inbox-root .chat-composer-area {
+    padding: 0 10px calc(12px + env(safe-area-inset-bottom, 0px)) !important;
+  }
+}
+
+/* ============================================================================
+   CONTRASTE M3 SUBMENÚ ADJUNTOS + COLAPSABLE DE ESTADOS + MODAL ESTADOS M3
+   ============================================================================ */
+
+/* 1. Submenú de adjuntos (Galería, Cámara, Ubicación, Documentos...) con contraste M3 real */
+html.dark #omnichannel-inbox-root #chat-attach-submenu,
+html.dark #omnichannel-inbox-root .chat-attach-submenu,
+html.dark #omnichannel-inbox-root #slash-command-popover,
+html.dark #omnichannel-inbox-root .slash-command-popover,
+html.dark #omnichannel-inbox-root #chat-emoji-picker-popover,
+html.dark #omnichannel-inbox-root .chat-emoji-picker-popover {
+  background: var(--surface-dark, #14171f) !important;
+  border: 1px solid rgba(255, 255, 255, 0.12) !important;
+  box-shadow: 0 20px 50px -10px rgba(0, 0, 0, 0.78) !important;
+}
+html:not(.dark) #omnichannel-inbox-root #chat-attach-submenu,
+html:not(.dark) #omnichannel-inbox-root .chat-attach-submenu {
+  background: var(--surface-light, #ffffff) !important;
+  border: 1px solid rgba(15, 23, 42, 0.10) !important;
+  box-shadow: 0 16px 40px -10px rgba(15, 23, 42, 0.18) !important;
+}
+html.dark #omnichannel-inbox-root .chat-attach-submenu-item {
+  background: var(--surface-dark-subtle, #1c202b) !important;
+  border: 1px solid rgba(255, 255, 255, 0.08) !important;
+}
+html.dark #omnichannel-inbox-root .chat-attach-submenu-item:hover {
+  background: color-mix(in srgb, var(--surface-dark-subtle, #1c202b) 84%, var(--brand-primary, #2563eb) 16%) !important;
+  border-color: rgba(var(--brand-primary-rgb, 37, 99, 235), 0.38) !important;
+}
+html.dark #omnichannel-inbox-root .chat-attach-submenu-item .chat-sub-txt strong {
+  color: #f8fafc !important;
+}
+html.dark #omnichannel-inbox-root .chat-attach-submenu-item .chat-sub-txt small {
+  color: #94a3b8 !important;
+}
+html:not(.dark) #omnichannel-inbox-root .chat-attach-submenu-item {
+  background: var(--bg-light, #f7f8fa) !important;
+  border: 1px solid rgba(15, 23, 42, 0.07) !important;
+}
+html:not(.dark) #omnichannel-inbox-root .chat-attach-submenu-item:hover {
+  background: rgba(var(--brand-primary-rgb, 37, 99, 235), 0.08) !important;
+  border-color: rgba(var(--brand-primary-rgb, 37, 99, 235), 0.28) !important;
+}
+html:not(.dark) #omnichannel-inbox-root .chat-attach-submenu-item .chat-sub-txt strong {
+  color: #0f172a !important;
+}
+html:not(.dark) #omnichannel-inbox-root .chat-attach-submenu-item .chat-sub-txt small {
+  color: #64748b !important;
+}
+
+/* 2. Panel colapsable M3 de Estados + Buscador + Botón de Estados */
+#omnichannel-inbox-root .m3-inbox-filters-collapsible {
+  display: grid;
+  grid-template-rows: 1fr;
+  opacity: 1;
+  transition: grid-template-rows 240ms cubic-bezier(0.05, 0.7, 0.1, 1), opacity 200ms ease;
+}
+#omnichannel-inbox-root .m3-inbox-filters-collapsible.is-collapsed {
+  grid-template-rows: 0fr;
+  opacity: 0;
+  pointer-events: none;
+}
+#omnichannel-inbox-root .m3-inbox-filters-collapsible-inner {
+  overflow: hidden;
+  min-height: 0;
+}
+#omnichannel-inbox-root .m3-filters-toggle-wrap {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 4px 0 0;
+}
+#omnichannel-inbox-root .m3-filters-toggle-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  height: 18px;
+  padding: 0 12px;
+  border-radius: 9999px;
+  border: 1px solid rgba(15, 23, 42, 0.09);
+  background: var(--surface-light, #ffffff);
+  color: #64748b;
+  cursor: pointer;
+  transition: transform 140ms var(--m3-emphasized), background-color 150ms ease, color 150ms ease;
+}
+html.dark #omnichannel-inbox-root .m3-filters-toggle-btn {
+  background: var(--surface-dark-subtle, #1c202b);
+  border-color: rgba(255, 255, 255, 0.10);
+  color: #94a3b8;
+}
+#omnichannel-inbox-root .m3-filters-toggle-btn:hover {
+  color: var(--brand-primary, #2563eb);
+  border-color: rgba(var(--brand-primary-rgb, 37, 99, 235), 0.35);
+}
+#omnichannel-inbox-root .m3-filters-toggle-btn:active {
+  transform: scale(0.92);
+}
+#omnichannel-inbox-root .m3-filters-toggle-bar {
+  width: 22px;
+  height: 3px;
+  border-radius: 9999px;
+  background: currentColor;
+  opacity: 0.65;
+}
+#omnichannel-inbox-root .m3-filters-toggle-btn i {
+  font-size: 0.85rem;
+  line-height: 1;
+  transition: transform 220ms cubic-bezier(0.05, 0.7, 0.1, 1);
+}
+#omnichannel-inbox-root .m3-filters-toggle-btn.is-collapsed i {
+  transform: rotate(180deg);
+}
+
+/* 3. Modal Organizar Estados M3: campos uniformes, cuadrícula 6x2 y contraste WCAG */
+.m3-status-fields-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+  gap: 10px;
+}
+@media (max-width: 520px) {
+  .m3-status-fields-grid {
+    grid-template-columns: 1fr;
+  }
+}
+.m3-st-field {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+}
+.m3-st-label {
+  font-size: 0.74rem;
+  font-weight: 700;
+  color: #334155;
+}
+html.dark .m3-st-label {
+  color: #cbd5e1;
+}
+.m3-st-input,
+.m3-st-select {
+  width: 100%;
+  height: 40px;
+  padding: 0 12px;
+  border-radius: 13px;
+  font-size: 0.82rem;
+  font-weight: 500;
+  background: var(--surface-light, #ffffff);
+  color: #0f172a;
+  border: 1.5px solid rgba(15, 23, 42, 0.14);
+  outline: none;
+  box-sizing: border-box;
+  transition: border-color 160ms ease, box-shadow 160ms ease;
+}
+html.dark .m3-st-input,
+html.dark .m3-st-select {
+  background: var(--bg-dark, #0e1015);
+  color: #f8fafc;
+  border-color: rgba(255, 255, 255, 0.14);
+}
+.m3-st-input::placeholder {
+  color: #64748b;
+}
+html.dark .m3-st-input::placeholder {
+  color: #94a3b8;
+}
+.m3-st-input:focus,
+.m3-st-select:focus {
+  border-color: var(--brand-primary, #2563eb);
+  box-shadow: 0 0 0 3px rgba(var(--brand-primary-rgb, 37, 99, 235), 0.20);
+}
+html.dark .m3-st-select option {
+  background: #14171f;
+  color: #f8fafc;
+}
+html:not(.dark) .m3-st-select option {
+  background: #ffffff;
+  color: #0f172a;
+}
+
+.m3-status-picker-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 14px;
+}
+.m3-st-color-box {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.m3-st-color-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 38px;
+  padding: 0 10px 0 6px;
+  border-radius: 12px;
+  background: var(--surface-light, #ffffff);
+  border: 1.5px solid rgba(15, 23, 42, 0.14);
+  cursor: pointer;
+  font-size: 0.74rem;
+  font-weight: 700;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  color: #1e293b;
+}
+html.dark .m3-st-color-pill {
+  background: var(--bg-dark, #0e1015);
+  border-color: rgba(255, 255, 255, 0.14);
+  color: #e2e8f0;
+}
+.m3-st-color-pill .m3-status-color-input {
+  width: 26px;
+  height: 26px;
+  border-radius: 8px;
+}
+.m3-st-icons-box {
+  flex: 1;
+  min-width: 210px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.m3-status-icon-grid {
+  display: grid !important;
+  grid-template-columns: repeat(6, minmax(0, 1fr)) !important;
+  gap: 6px !important;
+}
+.m3-status-icon-opt {
+  width: 100% !important;
+  height: 34px !important;
+  background: var(--surface-light, #ffffff) !important;
+  border: 1.5px solid rgba(15, 23, 42, 0.12) !important;
+  color: #334155 !important;
+}
+html.dark .m3-status-icon-opt {
+  background: var(--bg-dark, #0e1015) !important;
+  border-color: rgba(255, 255, 255, 0.12) !important;
+  color: #cbd5e1 !important;
+}
+.m3-status-icon-opt.is-selected {
+  background: var(--brand-primary, #2563eb) !important;
+  border-color: transparent !important;
+  color: #ffffff !important;
+  box-shadow: 0 3px 10px -2px rgba(var(--brand-primary-rgb, 37, 99, 235), 0.50);
+}
+html.dark .m3-status-list-item {
+  background: var(--bg-dark, #0e1015) !important;
+  border-color: rgba(255, 255, 255, 0.09) !important;
+}
+html.dark .m3-st-act-btn {
+  background: var(--surface-dark-subtle, #1c202b);
+  border-color: rgba(255, 255, 255, 0.12);
+  color: #e2e8f0;
+}
+html:not(.dark) .m3-st-act-btn {
+  background: #ffffff;
+  border-color: rgba(15, 23, 42, 0.12);
+  color: #334155;
+}
+.m3-st-act-btn.is-danger {
+  color: #ef4444 !important;
+  border-color: rgba(239, 68, 68, 0.30) !important;
+}
+
+/* ============================================================================
+   CRM PANEL DERECHO: MÁRGENES COMPACTOS + ALTO COMPLETO DEL DISPOSITIVO (100dvh)
+   ============================================================================ */
+#omnichannel-inbox-root #crm-right-panel,
+#omnichannel-inbox-root .chat-side-drawer.crm-right-panel,
+#omnichannel-inbox-root .chat-side-drawer.open.crm-right-panel {
+  display: flex !important;
+  flex-direction: column !important;
+  height: 100% !important;
+  min-height: 0 !important;
+}
+#omnichannel-inbox-root #crm-right-panel .crm-rp-header {
+  padding: 12px 12px !important;
+  flex-shrink: 0 !important;
+}
+#omnichannel-inbox-root #crm-right-panel .crm-rp-tabs {
+  margin: 8px 10px 6px !important;
+  flex-shrink: 0 !important;
+}
+#omnichannel-inbox-root #crm-right-panel .crm-rp-tab.active,
+html.dark #omnichannel-inbox-root #crm-right-panel .crm-rp-tab.active {
+  background: var(--brand-primary, #2563eb) !important;
+  color: #ffffff !important;
+  box-shadow: 0 3px 10px -2px rgba(var(--brand-primary-rgb, 37, 99, 235), 0.45) !important;
+}
+#omnichannel-inbox-root #crm-right-panel .crm-rp-body {
+  flex: 1 1 auto !important;
+  min-height: 0 !important;
+  height: auto !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  overflow-y: auto !important;
+  background: transparent !important;
+}
+#omnichannel-inbox-root #crm-right-panel .crm-rp-section {
+  padding: 4px 10px calc(18px + env(safe-area-inset-bottom, 0px)) !important;
+  margin: 0 !important;
+  gap: 10px !important;
+  min-height: 100% !important;
+  box-sizing: border-box !important;
+}
+#omnichannel-inbox-root #crm-right-panel .crm-rp-hero-card.m3-crm-hero-horizontal {
+  padding: 12px !important;
+}
+#omnichannel-inbox-root #crm-right-panel .crm-rp-block {
+  padding: 12px 13px !important;
+}
+
+@media (max-width: 1100px) {
+  #omnichannel-inbox-root #crm-right-panel,
+  #omnichannel-inbox-root .chat-side-drawer.crm-right-panel,
+  #omnichannel-inbox-root .chat-side-drawer.open.crm-right-panel {
+    position: fixed !important;
+    top: 0 !important;
+    right: 0 !important;
+    bottom: 0 !important;
+    height: 100dvh !important;
+    min-height: 100dvh !important;
+    max-height: 100dvh !important;
+    padding-top: env(safe-area-inset-top, 0px) !important;
+    padding-bottom: 0 !important;
+  }
 }

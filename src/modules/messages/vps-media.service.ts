@@ -143,8 +143,8 @@ function extFromMimeOrUrl(mimeType: string, fallbackUrl = "", fallbackFilename =
 }
 
 /**
- * Comprime imágenes y videos usando ffmpeg-static sin pérdida visible de calidad.
- * Siempre conserva el archivo original si la versión comprimida falla o resulta más grande.
+ * Comprime imágenes, videos, audios y documentos en el VPS para ahorrar almacenamiento
+ * sin pérdida perceptible de calidad. Siempre conserva el original si falla o no ahorra espacio.
  */
 export async function compressMediaFileInPlace(
   filePath: string,
@@ -153,13 +153,12 @@ export async function compressMediaFileInPlace(
   const origStat = fs.statSync(filePath);
   const originalBytes = origStat.size;
 
-  // Omitir archivos muy pequeños (< 35 KB) o si ffmpeg no está disponible
-  if (!ffmpegPath || originalBytes < 35 * 1024) {
+  // Omitir archivos muy pequeños (< 30 KB)
+  if (originalBytes < 30 * 1024) {
     return { compressed: false, originalBytes, finalBytes: originalBytes, finalPath: filePath };
   }
 
-  // Documentos binarios (PDF/Office/ZIP) se preservan íntegros sin riesgo de corrupción
-  if (category === "document" || category === "sticker" || category === "other") {
+  if (category === "sticker" || category === "other") {
     return { compressed: false, originalBytes, finalBytes: originalBytes, finalPath: filePath };
   }
 
@@ -167,39 +166,130 @@ export async function compressMediaFileInPlace(
   const baseNoExt = filePath.slice(0, -ext.length);
 
   try {
-    if (category === "image" && (ext === ".jpg" || ext === ".jpeg" || ext === ".png")) {
-      const tmpOut = `${baseNoExt}.opt${ext}`;
-      const args =
-        ext === ".png"
-          ? [
-              "-y",
-              "-i",
+    if (category === "document") {
+      // 1. PDF: optimizar con Ghostscript (gs / gswin64c) si está instalado en el servidor
+      if (ext === ".pdf" && originalBytes > 120 * 1024) {
+        const tmpPdf = `${baseNoExt}.opt.pdf`;
+        const gsBin = process.platform === "win32" ? "gswin64c" : "gs";
+        try {
+          await execFileAsync(
+            gsBin,
+            [
+              "-sDEVICE=pdfwrite",
+              "-dCompatibilityLevel=1.4",
+              "-dPDFSETTINGS=/ebook",
+              "-dNOPAUSE",
+              "-dQUIET",
+              "-dBATCH",
+              `-sOutputFile=${tmpPdf}`,
               filePath,
-              "-vf",
-              "scale='min(1920,iw)':'min(1920,ih)':force_original_aspect_ratio=decrease",
-              "-compression_level",
-              "9",
-              tmpOut,
-            ]
-          : [
-              "-y",
-              "-i",
-              filePath,
-              "-vf",
-              "scale='min(1920,iw)':'min(1920,ih)':force_original_aspect_ratio=decrease",
-              "-q:v",
-              "4",
-              tmpOut,
-            ];
-
-      await execFileAsync(ffmpegPath, args, { timeout: 25000 });
-      if (fs.existsSync(tmpOut)) {
-        const newSize = fs.statSync(tmpOut).size;
-        if (newSize > 0 && newSize < originalBytes * 0.96) {
-          fs.renameSync(tmpOut, filePath);
-          return { compressed: true, originalBytes, finalBytes: newSize, finalPath: filePath };
+            ],
+            { timeout: 35000 }
+          );
+          if (fs.existsSync(tmpPdf)) {
+            const newSize = fs.statSync(tmpPdf).size;
+            if (newSize > 0 && newSize < originalBytes * 0.94) {
+              fs.renameSync(tmpPdf, filePath);
+              return { compressed: true, originalBytes, finalBytes: newSize, finalPath: filePath };
+            }
+            fs.unlinkSync(tmpPdf);
+          }
+        } catch {
+          if (fs.existsSync(tmpPdf)) fs.unlinkSync(tmpPdf);
         }
-        fs.unlinkSync(tmpOut);
+      }
+
+      // 2. Documentos de texto estructurado (JSON / SVG / XML / HTML): minificar sin alterar datos
+      if (ext === ".json") {
+        const raw = fs.readFileSync(filePath, "utf8");
+        const minified = JSON.stringify(JSON.parse(raw));
+        const newBytes = Buffer.byteLength(minified, "utf8");
+        if (newBytes > 0 && newBytes < originalBytes * 0.95) {
+          fs.writeFileSync(filePath, minified, "utf8");
+          return { compressed: true, originalBytes, finalBytes: newBytes, finalPath: filePath };
+        }
+      } else if ([".svg", ".xml", ".html"].includes(ext)) {
+        const raw = fs.readFileSync(filePath, "utf8");
+        const minified = raw
+          .replace(/<!--[\s\S]*?-->/g, "")
+          .replace(/>\s+</g, "><")
+          .replace(/\s{2,}/g, " ")
+          .trim();
+        const newBytes = Buffer.byteLength(minified, "utf8");
+        if (newBytes > 0 && newBytes < originalBytes * 0.94) {
+          fs.writeFileSync(filePath, minified, "utf8");
+          return { compressed: true, originalBytes, finalBytes: newBytes, finalPath: filePath };
+        }
+      }
+
+      return { compressed: false, originalBytes, finalBytes: originalBytes, finalPath: filePath };
+    }
+
+    if (!ffmpegPath) {
+      return { compressed: false, originalBytes, finalBytes: originalBytes, finalPath: filePath };
+    }
+
+    if (category === "image" && [".jpg", ".jpeg", ".png", ".webp", ".bmp"].includes(ext)) {
+      // Convertir a WebP optimizado (máx 1440px, calidad 78) — reduce hasta 80-90% el peso
+      const tmpWebp = `${baseNoExt}.opt.webp`;
+      try {
+        await execFileAsync(
+          ffmpegPath,
+          [
+            "-y",
+            "-i",
+            filePath,
+            "-vf",
+            "scale='min(1440,iw)':'min(1440,ih)':force_original_aspect_ratio=decrease",
+            "-c:v",
+            "libwebp",
+            "-quality",
+            "78",
+            "-compression_level",
+            "5",
+            tmpWebp,
+          ],
+          { timeout: 25000 }
+        );
+        if (fs.existsSync(tmpWebp)) {
+          const newSize = fs.statSync(tmpWebp).size;
+          if (newSize > 0 && newSize < originalBytes * 0.94) {
+            const finalWebp = `${baseNoExt}.webp`;
+            if (finalWebp !== filePath && fs.existsSync(filePath)) fs.unlinkSync(filePath);
+            fs.renameSync(tmpWebp, finalWebp);
+            return { compressed: true, originalBytes, finalBytes: newSize, finalPath: finalWebp };
+          }
+          fs.unlinkSync(tmpWebp);
+        }
+      } catch {
+        if (fs.existsSync(tmpWebp)) fs.unlinkSync(tmpWebp);
+      }
+
+      // Fallback a JPEG optimizado si libwebp no está disponible
+      const tmpJpg = `${baseNoExt}.opt.jpg`;
+      await execFileAsync(
+        ffmpegPath,
+        [
+          "-y",
+          "-i",
+          filePath,
+          "-vf",
+          "scale='min(1440,iw)':'min(1440,ih)':force_original_aspect_ratio=decrease",
+          "-q:v",
+          "6",
+          tmpJpg,
+        ],
+        { timeout: 25000 }
+      );
+      if (fs.existsSync(tmpJpg)) {
+        const newSize = fs.statSync(tmpJpg).size;
+        if (newSize > 0 && newSize < originalBytes * 0.94) {
+          const finalJpg = `${baseNoExt}.jpg`;
+          if (finalJpg !== filePath && fs.existsSync(filePath)) fs.unlinkSync(filePath);
+          fs.renameSync(tmpJpg, finalJpg);
+          return { compressed: true, originalBytes, finalBytes: newSize, finalPath: finalJpg };
+        }
+        fs.unlinkSync(tmpJpg);
       }
     } else if (category === "video" && [".mp4", ".mov", ".webm", ".mkv", ".avi"].includes(ext)) {
       const tmpOut = `${baseNoExt}.opt.mp4`;
@@ -208,11 +298,11 @@ export async function compressMediaFileInPlace(
         "-i",
         filePath,
         "-vf",
-        "scale='min(1280,iw)':-2",
+        "scale='min(960,iw)':-2",
         "-c:v",
         "libx264",
         "-crf",
-        "24",
+        "28",
         "-preset",
         "veryfast",
         "-movflags",
@@ -220,14 +310,14 @@ export async function compressMediaFileInPlace(
         "-c:a",
         "aac",
         "-b:a",
-        "128k",
+        "96k",
         tmpOut,
       ];
 
       await execFileAsync(ffmpegPath, args, { timeout: 90000 });
       if (fs.existsSync(tmpOut)) {
         const newSize = fs.statSync(tmpOut).size;
-        if (newSize > 0 && newSize < originalBytes * 0.95) {
+        if (newSize > 0 && newSize < originalBytes * 0.94) {
           const finalMp4 = ext === ".mp4" ? filePath : `${baseNoExt}.mp4`;
           if (finalMp4 !== filePath && fs.existsSync(filePath)) {
             fs.unlinkSync(filePath);
@@ -237,9 +327,9 @@ export async function compressMediaFileInPlace(
         }
         fs.unlinkSync(tmpOut);
       }
-    } else if (category === "audio" && originalBytes > 500 * 1024 && [".wav", ".mp3", ".m4a"].includes(ext)) {
+    } else if (category === "audio" && originalBytes > 300 * 1024 && [".wav", ".mp3", ".m4a"].includes(ext)) {
       const tmpOut = `${baseNoExt}.opt.m4a`;
-      const args = ["-y", "-i", filePath, "-c:a", "aac", "-b:a", "96k", tmpOut];
+      const args = ["-y", "-i", filePath, "-c:a", "aac", "-b:a", "80k", tmpOut];
       await execFileAsync(ffmpegPath, args, { timeout: 30000 });
       if (fs.existsSync(tmpOut)) {
         const newSize = fs.statSync(tmpOut).size;

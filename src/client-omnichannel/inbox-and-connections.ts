@@ -186,10 +186,9 @@ function findSmartOltOnuForConv(conv: any): any | null {
   return null;
 }
 
-function getOltStatusBadgeHtml(conv: any): string {
+function getOltStatusKeyForConv(conv: any): 'ok' | 'los' | 'power' | 'critical' | null {
   const onu = findSmartOltOnuForConv(conv);
-  if (!onu) return '';
-
+  if (!onu) return null;
   const st = String(onu.status || '').toLowerCase();
   const rxNum = parseFloat(String(onu.rxPower || '').replace(/[^\d.-]/g, ''));
   const isPowerFail = st.includes('power') || st.includes('dying');
@@ -198,37 +197,376 @@ function getOltStatusBadgeHtml(conv: any): string {
     !isLos &&
     !isPowerFail &&
     (onu.signalQuality === 'critical' || (Number.isFinite(rxNum) && rxNum <= -27.5));
+  if (isLos) return 'los';
+  if (isPowerFail) return 'power';
+  if (isCritical) return 'critical';
+  return 'ok';
+}
 
-  // 1. Fibra rota -> Círculo rojo + ícono de fibra rota
-  if (isLos) {
-    return `<span class="m3-olt-dot is-los" title="OLT: Fibra rota / LOS (${escapeHtml(onu.sn || onu.status)})">
-      <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+interface InboxStatusChipConfig {
+  id: string;
+  label: string;
+  icon: string;
+  color: string;
+  kind: 'olt' | 'tag';
+  matchValue: string;
+}
+
+const INBOX_STATUS_STORAGE_KEY = 'tn_inbox_status_chips_v1';
+const INBOX_FILTERS_COLLAPSED_KEY = 'tn_inbox_filters_collapsed_v1';
+
+function isInboxFiltersCollapsed(): boolean {
+  try {
+    return localStorage.getItem(INBOX_FILTERS_COLLAPSED_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
+function setInboxFiltersCollapsed(collapsed: boolean): void {
+  try {
+    localStorage.setItem(INBOX_FILTERS_COLLAPSED_KEY, collapsed ? '1' : '0');
+  } catch {}
+}
+
+const DEFAULT_INBOX_STATUS_CHIPS: InboxStatusChipConfig[] = [
+  { id: 'olt-ok', label: 'Online', icon: 'ri-checkbox-circle-fill', color: '#10b981', kind: 'olt', matchValue: 'ok' },
+  { id: 'olt-los', label: 'Fibra rota', icon: 'ri-link-unlink-m', color: '#ef4444', kind: 'olt', matchValue: 'los' },
+  { id: 'olt-power', label: 'Energía', icon: 'ri-flashlight-fill', color: '#f59e0b', kind: 'olt', matchValue: 'power' },
+  { id: 'olt-critical', label: 'Crítica', icon: 'ri-prohibited-line', color: '#f43f5e', kind: 'olt', matchValue: 'critical' },
+];
+
+const INBOX_STATUS_ICON_OPTIONS = [
+  'ri-checkbox-circle-fill',
+  'ri-link-unlink-m',
+  'ri-flashlight-fill',
+  'ri-prohibited-line',
+  'ri-star-fill',
+  'ri-user-follow-fill',
+  'ri-customer-service-2-fill',
+  'ri-money-dollar-circle-fill',
+  'ri-tools-fill',
+  'ri-alarm-warning-fill',
+  'ri-shield-check-fill',
+  'ri-bookmark-fill',
+];
+
+function loadInboxStatusChips(): InboxStatusChipConfig[] {
+  try {
+    const raw = localStorage.getItem(INBOX_STATUS_STORAGE_KEY);
+    if (!raw) return DEFAULT_INBOX_STATUS_CHIPS.map((x) => ({ ...x }));
+    const parsed = JSON.parse(raw);
+    if (Array.isArray(parsed) && parsed.length > 0) {
+      return parsed.filter((x) => x && typeof x.id === 'string' && typeof x.label === 'string');
+    }
+  } catch {}
+  return DEFAULT_INBOX_STATUS_CHIPS.map((x) => ({ ...x }));
+}
+
+function saveInboxStatusChips(items: InboxStatusChipConfig[]): void {
+  try {
+    localStorage.setItem(INBOX_STATUS_STORAGE_KEY, JSON.stringify(items));
+  } catch {}
+}
+
+function openInboxStatusManagerModal(callbacks: {
+  sub: OmnichannelSubState;
+  apiFetch: <T = any>(url: string, options?: RequestInit) => Promise<T>;
+  refreshInbox: () => Promise<void>;
+  rerender: () => void;
+  editingId?: string;
+}): void {
+  const { sub, apiFetch, refreshInbox, rerender, editingId } = callbacks;
+  let dialog = document.getElementById('global-form-dialog') as HTMLDialogElement | null;
+  if (!dialog) {
+    dialog = document.createElement('dialog');
+    dialog.id = 'global-form-dialog';
+    dialog.className = 'm3-global-form-dialog';
+    dialog.addEventListener('click', (ev) => {
+      if (ev.target === dialog) dialog?.close();
+    });
+    document.body.appendChild(dialog);
+  }
+
+  const items = loadInboxStatusChips();
+  const editing = editingId ? items.find((it) => it.id === editingId) : undefined;
+  let selectedIcon = editing?.icon || 'ri-bookmark-fill';
+  let selectedColor = editing?.color || '#2563eb';
+  let selectedKind: 'olt' | 'tag' = editing?.kind || 'tag';
+  let selectedOltKey = editing?.kind === 'olt' ? editing.matchValue : 'ok';
+
+  const renderModal = () => {
+    const currentList = loadInboxStatusChips();
+    dialog.innerHTML = `
+      <div class="crm-form-modal-surface m3-status-modal">
+        <div class="m3-status-modal-head">
+          <div class="m3-status-modal-title-wrap">
+            <span class="m3-status-modal-ico"><i class="ri-equalizer-line"></i></span>
+            <div>
+              <h3>Organizar estados</h3>
+              <p>Crea, edita, ordena o elimina los estados visibles en tu bandeja.</p>
+            </div>
+          </div>
+          <button type="button" class="m3-status-close-btn" id="close-status-manager" aria-label="Cerrar">
+            <i class="ri-close-line"></i>
+          </button>
+        </div>
+
+        <form id="m3-status-crud-form" class="m3-status-form-card">
+          <div class="m3-status-fields-grid">
+            <div class="m3-st-field">
+              <label class="m3-st-label" for="m3-st-label">Nombre del estado *</label>
+              <input type="text" id="m3-st-label" class="m3-st-input" placeholder="Ej. Pendiente pago, VIP..." value="${escapeHtml(editing?.label || '')}" required maxlength="28" />
+            </div>
+            <div class="m3-st-field">
+              <label class="m3-st-label" for="m3-st-kind">Tipo de filtro</label>
+              <select id="m3-st-kind" class="m3-st-select">
+                <option value="tag" ${selectedKind === 'tag' ? 'selected' : ''}>Etiqueta de chat</option>
+                <option value="olt" ${selectedKind === 'olt' ? 'selected' : ''}>Estado OLT</option>
+              </select>
+            </div>
+            <div class="m3-st-field" id="m3-st-olt-wrap" style="display:${selectedKind === 'olt' ? 'flex' : 'none'};">
+              <label class="m3-st-label" for="m3-st-olt-key">Evento OLT</label>
+              <select id="m3-st-olt-key" class="m3-st-select">
+                <option value="ok" ${selectedOltKey === 'ok' ? 'selected' : ''}>Online OK</option>
+                <option value="los" ${selectedOltKey === 'los' ? 'selected' : ''}>Fibra rota (LOS)</option>
+                <option value="power" ${selectedOltKey === 'power' ? 'selected' : ''}>Sin energía</option>
+                <option value="critical" ${selectedOltKey === 'critical' ? 'selected' : ''}>Señal crítica</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="m3-status-picker-row">
+            <div class="m3-st-color-box">
+              <label class="m3-st-label" for="m3-st-color">Color</label>
+              <label class="m3-st-color-pill" for="m3-st-color">
+                <input type="color" id="m3-st-color" value="${selectedColor}" class="m3-status-color-input" />
+                <span id="m3-st-color-hex">${selectedColor.toUpperCase()}</span>
+              </label>
+            </div>
+            <div class="m3-st-icons-box">
+              <span class="m3-st-label">Ícono</span>
+              <div class="m3-status-icon-grid" id="m3-status-icon-grid" role="radiogroup" aria-label="Elegir icono">
+                ${INBOX_STATUS_ICON_OPTIONS.map(
+                  (ico) => `
+                  <button type="button" class="m3-status-icon-opt ${ico === selectedIcon ? 'is-selected' : ''}" data-icon="${ico}" title="${ico}">
+                    <i class="${ico}"></i>
+                  </button>
+                `
+                ).join('')}
+              </div>
+            </div>
+          </div>
+
+          <div class="m3-status-form-actions">
+            ${
+              editing
+                ? `<button type="button" class="m3-status-btn-ghost" id="btn-cancel-edit-status">Cancelar edición</button>`
+                : `<button type="button" class="m3-status-btn-ghost" id="btn-reset-default-statuses"><i class="ri-refresh-line"></i> Restaurar OLT</button>`
+            }
+            <button type="submit" class="m3-status-btn-primary">
+              <i class="${editing ? 'ri-save-3-line' : 'ri-add-line'}"></i>
+              <span>${editing ? 'Guardar cambios' : 'Crear estado'}</span>
+            </button>
+          </div>
+        </form>
+
+        <div class="m3-status-list">
+          ${currentList
+            .map(
+              (st, idx) => `
+            <div class="m3-status-list-item">
+              <div class="m3-status-item-preview" style="--chip-color:${st.color};">
+                <i class="${st.icon}"></i>
+                <span>${escapeHtml(st.label)}</span>
+                <small>${st.kind === 'olt' ? 'OLT' : 'Etiqueta'}</small>
+              </div>
+              <div class="m3-status-item-actions">
+                <button type="button" class="m3-st-act-btn js-st-up" data-idx="${idx}" ${idx === 0 ? 'disabled' : ''} title="Subir">
+                  <i class="ri-arrow-up-s-line"></i>
+                </button>
+                <button type="button" class="m3-st-act-btn js-st-down" data-idx="${idx}" ${idx === currentList.length - 1 ? 'disabled' : ''} title="Bajar">
+                  <i class="ri-arrow-down-s-line"></i>
+                </button>
+                <button type="button" class="m3-st-act-btn js-st-edit" data-id="${st.id}" title="Editar">
+                  <i class="ri-pencil-line"></i>
+                </button>
+                <button type="button" class="m3-st-act-btn is-danger js-st-del" data-id="${st.id}" title="Eliminar">
+                  <i class="ri-delete-bin-6-line"></i>
+                </button>
+              </div>
+            </div>
+          `
+            )
+            .join('')}
+        </div>
+      </div>
+    `;
+
+    dialog.querySelector('#close-status-manager')?.addEventListener('click', () => dialog.close());
+    dialog.querySelector('#btn-cancel-edit-status')?.addEventListener('click', () => {
+      openInboxStatusManagerModal({ sub, apiFetch, refreshInbox, rerender });
+    });
+    dialog.querySelector('#btn-reset-default-statuses')?.addEventListener('click', () => {
+      saveInboxStatusChips(DEFAULT_INBOX_STATUS_CHIPS.map((x) => ({ ...x })));
+      sub.tagFilter = '';
+      rerender();
+      openInboxStatusManagerModal({ sub, apiFetch, refreshInbox, rerender });
+      showSystemToast('Estados restaurados', 'Se restauraron los 4 estados OLT predeterminados.', 'info');
+    });
+
+    const kindSel = dialog.querySelector('#m3-st-kind') as HTMLSelectElement | null;
+    const oltWrap = dialog.querySelector('#m3-st-olt-wrap') as HTMLElement | null;
+    kindSel?.addEventListener('change', () => {
+      selectedKind = kindSel.value === 'olt' ? 'olt' : 'tag';
+      if (oltWrap) oltWrap.style.display = selectedKind === 'olt' ? 'flex' : 'none';
+    });
+
+    const colorInput = dialog.querySelector('#m3-st-color') as HTMLInputElement | null;
+    const colorHex = dialog.querySelector('#m3-st-color-hex') as HTMLElement | null;
+    colorInput?.addEventListener('input', () => {
+      selectedColor = colorInput.value;
+      if (colorHex) colorHex.textContent = selectedColor.toUpperCase();
+    });
+
+    dialog.querySelectorAll('.m3-status-icon-opt').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        selectedIcon = btn.getAttribute('data-icon') || 'ri-bookmark-fill';
+        dialog.querySelectorAll('.m3-status-icon-opt').forEach((b) => b.classList.remove('is-selected'));
+        btn.classList.add('is-selected');
+      });
+    });
+
+    dialog.querySelector('#m3-status-crud-form')?.addEventListener('submit', async (ev) => {
+      ev.preventDefault();
+      const label = ((dialog.querySelector('#m3-st-label') as HTMLInputElement)?.value || '').trim();
+      const color = (dialog.querySelector('#m3-st-color') as HTMLInputElement)?.value || '#2563eb';
+      const kind: 'olt' | 'tag' =
+        (dialog.querySelector('#m3-st-kind') as HTMLSelectElement)?.value === 'olt' ? 'olt' : 'tag';
+      const oltKey = (dialog.querySelector('#m3-st-olt-key') as HTMLSelectElement)?.value || 'ok';
+      if (!label) return;
+
+      const list = loadInboxStatusChips();
+      const matchValue = kind === 'olt' ? oltKey : label;
+      if (editing) {
+        const targetIdx = list.findIndex((x) => x.id === editing.id);
+        if (targetIdx >= 0) {
+          list[targetIdx] = { ...list[targetIdx], label, color, icon: selectedIcon, kind, matchValue };
+        }
+      } else {
+        list.push({
+          id: `st-${Date.now()}`,
+          label,
+          color,
+          icon: selectedIcon,
+          kind,
+          matchValue,
+        });
+      }
+      saveInboxStatusChips(list);
+
+      // Si es una etiqueta personalizada nueva, sincronizarla con el backend de etiquetas CRM
+      if (kind === 'tag' && !sub.tags.some((t) => t.name.toLowerCase() === label.toLowerCase())) {
+        try {
+          await apiFetch('/api/inbox/tags', {
+            method: 'POST',
+            body: JSON.stringify({ name: label, color, scope: 'both' }),
+          });
+          await refreshInbox();
+        } catch {}
+      }
+
+      rerender();
+      openInboxStatusManagerModal({ sub, apiFetch, refreshInbox, rerender });
+      showSystemToast(
+        editing ? 'Estado actualizado' : 'Estado creado',
+        `"${label}" ya está disponible en tu bandeja.`,
+        'success'
+      );
+    });
+
+    dialog.querySelectorAll('.js-st-up').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const idx = Number(btn.getAttribute('data-idx'));
+        const list = loadInboxStatusChips();
+        if (idx > 0 && idx < list.length) {
+          [list[idx - 1], list[idx]] = [list[idx], list[idx - 1]];
+          saveInboxStatusChips(list);
+          rerender();
+          renderModal();
+        }
+      });
+    });
+
+    dialog.querySelectorAll('.js-st-down').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const idx = Number(btn.getAttribute('data-idx'));
+        const list = loadInboxStatusChips();
+        if (idx >= 0 && idx < list.length - 1) {
+          [list[idx + 1], list[idx]] = [list[idx], list[idx + 1]];
+          saveInboxStatusChips(list);
+          rerender();
+          renderModal();
+        }
+      });
+    });
+
+    dialog.querySelectorAll('.js-st-edit').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const id = btn.getAttribute('data-id') || '';
+        openInboxStatusManagerModal({ sub, apiFetch, refreshInbox, rerender, editingId: id });
+      });
+    });
+
+    dialog.querySelectorAll('.js-st-del').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const id = btn.getAttribute('data-id') || '';
+        const list = loadInboxStatusChips().filter((x) => x.id !== id);
+        saveInboxStatusChips(list);
+        sub.tagFilter = '';
+        rerender();
+        renderModal();
+        showSystemToast('Estado eliminado', 'Se quitó el estado de la bandeja.', 'info');
+      });
+    });
+  };
+
+  renderModal();
+  if (!dialog.open) dialog.showModal();
+}
+
+function getOltStatusBadgeHtml(conv: any, placement: 'avatar' | 'inline' = 'avatar'): string {
+  const onu = findSmartOltOnuForConv(conv);
+  const key = getOltStatusKeyForConv(conv);
+  if (!onu || !key) return '';
+  const posCls = placement === 'avatar' ? 'm3-olt-avatar-badge' : 'm3-olt-dot';
+
+  if (key === 'los') {
+    return `<span class="${posCls} is-los" title="OLT: Fibra rota / LOS (${escapeHtml(onu.sn || onu.status)})">
+      <svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
         <path d="M3 12h4l2-3 1 6"/>
         <path d="M14 9l2 6 2-3h3"/>
         <path d="M10 5l4 14"/>
       </svg>
     </span>`;
   }
-  // 2. Falta energía -> Círculo naranja/amarillo + ícono de rayito
-  if (isPowerFail) {
-    return `<span class="m3-olt-dot is-power" title="OLT: Falta de energía / Power Fail (${escapeHtml(onu.sn || onu.status)})">
-      <svg viewBox="0 0 24 24" width="12" height="12" fill="currentColor" aria-hidden="true">
+  if (key === 'power') {
+    return `<span class="${posCls} is-power" title="OLT: Falta de energía / Power Fail (${escapeHtml(onu.sn || onu.status)})">
+      <svg viewBox="0 0 24 24" width="11" height="11" fill="currentColor" aria-hidden="true">
         <path d="M13 2L4 14h7l-1 8 9-12h-7l1-8z"/>
       </svg>
     </span>`;
   }
-  // 3. Señal crítica -> Círculo rojo + ícono de prohibido
-  if (isCritical) {
-    return `<span class="m3-olt-dot is-critical" title="OLT: Señal crítica (${escapeHtml(onu.rxPower || 'Baja')})">
-      <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+  if (key === 'critical') {
+    return `<span class="${posCls} is-critical" title="OLT: Señal crítica (${escapeHtml(onu.rxPower || 'Baja')})">
+      <svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
         <circle cx="12" cy="12" r="8"/>
         <path d="M6.34 6.34l11.32 11.32"/>
       </svg>
     </span>`;
   }
-  // 4. OK / Online -> Círculo verde + check
-  return `<span class="m3-olt-dot is-ok" title="OLT: Online OK (${escapeHtml(onu.rxPower || 'Óptima')})">
-    <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+  return `<span class="${posCls} is-ok" title="OLT: Online OK (${escapeHtml(onu.rxPower || 'Óptima')})">
+    <svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
       <path d="M5 13l4 4L19 7"/>
     </svg>
   </span>`;
@@ -797,10 +1135,15 @@ export function renderOmnichannelInboxModuleHtml(
       if (c.channel !== activeChannelTab) return false;
     }
     if (sub.tagFilter && sub.tagFilter !== 'all') {
-      const convTags = parseTagsJson(c.tags_json);
-      const legacyMatch = c.tag && c.tag.toLowerCase() === sub.tagFilter.toLowerCase();
-      if (!convTags.some((t) => t.toLowerCase() === sub.tagFilter.toLowerCase()) && !legacyMatch) {
-        return false;
+      if (sub.tagFilter.startsWith('__olt:')) {
+        const wantOlt = sub.tagFilter.slice(6);
+        if (getOltStatusKeyForConv(c) !== wantOlt) return false;
+      } else {
+        const convTags = parseTagsJson(c.tags_json);
+        const legacyMatch = c.tag && c.tag.toLowerCase() === sub.tagFilter.toLowerCase();
+        if (!convTags.some((t) => t.toLowerCase() === sub.tagFilter.toLowerCase()) && !legacyMatch) {
+          return false;
+        }
       }
     }
     if (sub.searchQuery.trim()) {
@@ -838,6 +1181,7 @@ export function renderOmnichannelInboxModuleHtml(
     .map((c) => {
       const isSelected = activeConv?.id === c.id;
       const initials = computeCleanInitials(c.contact_name, 'WA');
+      const oltStatusKey = getOltStatusKeyForConv(c);
       const oltBadgeHtml = getOltStatusBadgeHtml(c);
 
       const itemTags = parseTagsJson(c.tags_json);
@@ -853,17 +1197,14 @@ export function renderOmnichannelInboxModuleHtml(
 
       return `
         <button type="button" class="conv-item ${isSelected ? 'active' : ''} js-select-conv" data-conv-id="${c.id}">
-          <div class="conv-avatar" style="background:${c.avatar_color};">
+          <div class="conv-avatar ${oltStatusKey ? `is-olt-${oltStatusKey}` : ''}" style="background:${c.avatar_color};">
             ${c.avatar_url ? `<img src="${escapeHtml(c.avatar_url)}" alt="" class="chat-avatar-img" />` : `<span>${initials || 'WA'}</span>`}
-            <span class="conv-channel-badge ch-${c.channel}" title="${channelLabel(c.channel)}">
-              ${filledBrandIcon(c.channel, 11)}
-            </span>
+            ${oltBadgeHtml}
           </div>
           <div style="flex:1;overflow:hidden;min-width:0;">
             <div style="display:flex;align-items:center;justify-content:space-between;gap:0.4rem;">
               <strong style="font-size:0.86rem;color:var(--text-primary);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:inline-flex;align-items:center;gap:0.35rem;">
                 <span>${c.contact_name}</span>
-                ${oltBadgeHtml}
                 ${waLineLabel ? `<span class="conv-line-badge" title="Línea: ${escapeHtml(waLineLabel)}">${escapeHtml(waLineLabel)}</span>` : ''}
               </strong>
               <span style="font-size:0.7rem;color:var(--text-muted);flex:none;">${c.last_message_time}</span>
@@ -1457,40 +1798,93 @@ export function renderOmnichannelInboxModuleHtml(
                 : ''
             }
 
-            <!-- Etiquetas en UNA sola línea scrollable + Botón redondo para desplegar buscador -->
-            <div class="inbox-tags-search-row">
-              <div class="inbox-tags-single-line" role="tablist" aria-label="Filtrar por etiquetas">
-                <button
-                  type="button"
-                  class="tag-pill-minimal interactive ${!sub.tagFilter || sub.tagFilter === 'all' ? 'active-filter' : ''} js-filter-tag"
-                  data-tag=""
-                  style="--tag-color:var(--widget-accent);"
-                >
-                  <span>Todas (${sub.conversations.length})</span>
-                </button>
-                ${sub.tags
-                  .map((t) =>
-                    renderMinimalTagPill(
-                      t.name,
-                      sub.tags,
-                      `interactive ${sub.tagFilter.toLowerCase() === t.name.toLowerCase() ? 'active-filter' : ''} js-filter-tag`,
-                      `data-tag="${t.name}" role="button" tabindex="0"`
-                    )
-                  )
-                  .join('')}
-              </div>
+            ${(() => {
+              const filtersCollapsed = isInboxFiltersCollapsed();
+              const statusChips = loadInboxStatusChips();
+              return `
+            <!-- Bloque colapsable M3: Estados + Buscar + Botón Estados -->
+            <div id="m3-inbox-filters-collapsible" class="m3-inbox-filters-collapsible ${filtersCollapsed ? 'is-collapsed' : ''}">
+              <div class="m3-inbox-filters-collapsible-inner">
+                <div class="m3-olt-filter-strip" role="group" aria-label="Filtrar por estado">
+                  ${statusChips
+                    .map((d) => {
+                      const cnt =
+                        d.kind === 'olt'
+                          ? sub.conversations.filter((c) => getOltStatusKeyForConv(c) === d.matchValue).length
+                          : sub.conversations.filter(
+                              (c) =>
+                                parseTagsJson(c.tags_json).some((t) => t.toLowerCase() === d.matchValue.toLowerCase()) ||
+                                (c.tag && c.tag.toLowerCase() === d.matchValue.toLowerCase())
+                            ).length;
+                      const tagVal = d.kind === 'olt' ? `__olt:${d.matchValue}` : d.matchValue;
+                      const isAct = sub.tagFilter.toLowerCase() === tagVal.toLowerCase();
+                      return `
+                        <button
+                          type="button"
+                          class="m3-olt-chip ${d.kind === 'olt' ? `is-${d.matchValue}` : 'is-custom'} ${isAct ? 'active-filter' : ''} js-filter-tag"
+                          data-tag="${isAct ? '' : escapeHtml(tagVal)}"
+                          style="--chip-color:${d.color};"
+                          title="Filtrar chats: ${escapeHtml(d.label)} (${cnt})"
+                        >
+                          <i class="${d.icon}" aria-hidden="true"></i>
+                          <span class="m3-olt-chip-label">${escapeHtml(d.label)}</span>
+                          <span class="m3-olt-chip-count">${cnt}</span>
+                        </button>
+                      `;
+                    })
+                    .join('')}
+                </div>
 
+                <!-- Barra compacta M3: Buscar + Limpiar filtro activo + Botón Organizar Estados -->
+                <div class="m3-status-footer-bar">
+                  <button
+                    type="button"
+                    id="btn-toggle-inbox-search"
+                    class="m3-status-tool-btn ${sub.searchOpen || sub.searchQuery ? 'is-open' : ''}"
+                    title="${sub.searchOpen || sub.searchQuery ? 'Cerrar buscador' : 'Buscar chats'}"
+                    aria-expanded="${sub.searchOpen || sub.searchQuery ? 'true' : 'false'}"
+                  >
+                    <i class="${sub.searchOpen || sub.searchQuery ? 'ri-close-line' : 'ri-search-line'}"></i>
+                    <span>${sub.searchOpen || sub.searchQuery ? 'Cerrar' : 'Buscar'}</span>
+                  </button>
+
+                  <div style="display:flex;align-items:center;gap:6px;">
+                    ${
+                      sub.tagFilter && sub.tagFilter !== 'all'
+                        ? `<button type="button" class="m3-status-tool-btn is-clear js-filter-tag" data-tag="" title="Mostrar todos los chats">
+                            <i class="ri-filter-off-line"></i>
+                            <span>Todos (${sub.conversations.length})</span>
+                          </button>`
+                        : ''
+                    }
+                    <button
+                      type="button"
+                      id="btn-open-status-manager"
+                      class="m3-status-tool-btn is-primary"
+                      title="Organizar, crear, editar o eliminar estados"
+                    >
+                      <i class="ri-equalizer-line"></i>
+                      <span>Estados</span>
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Botón central M3 para ocultar / mostrar estados y buscador -->
+            <div class="m3-filters-toggle-wrap">
               <button
                 type="button"
-                id="btn-toggle-inbox-search"
-                class="inbox-round-search-btn ${sub.searchOpen || sub.searchQuery ? 'is-open' : ''}"
-                title="${sub.searchOpen || sub.searchQuery ? 'Cerrar buscador' : 'Buscar chats'}"
-                aria-label="${sub.searchOpen || sub.searchQuery ? 'Cerrar buscador' : 'Buscar chats'}"
-                aria-expanded="${sub.searchOpen || sub.searchQuery ? 'true' : 'false'}"
+                id="btn-toggle-inbox-filters-panel"
+                class="m3-filters-toggle-btn ${filtersCollapsed ? 'is-collapsed' : ''}"
+                aria-expanded="${filtersCollapsed ? 'false' : 'true'}"
+                title="${filtersCollapsed ? 'Mostrar estados y buscador' : 'Ocultar estados y buscador'}"
               >
-                <i class="${sub.searchOpen || sub.searchQuery ? 'ri-close-line' : 'ri-search-line'}"></i>
+                <span class="m3-filters-toggle-bar"></span>
+                <i class="ri-arrow-up-s-line"></i>
               </button>
-            </div>
+            </div>`;
+            })()}
 
             <!-- Buscador desplegable con animación -->
             <div id="inbox-search-collapse" class="inbox-search-collapse ${sub.searchOpen || sub.searchQuery ? 'is-open' : ''}">
@@ -1664,16 +2058,13 @@ export function renderOmnichannelInboxModuleHtml(
                 <button type="button" class="chat-mobile-back-btn js-chat-back-to-list" title="Regresar a la lista de chats">
                   ${svgIcon('arrowLeft', 18)}
                 </button>
-                <div class="conv-avatar" style="background:${activeConv.avatar_color};width:36px;height:36px;font-size:0.82rem;">
+                <div class="conv-avatar ${(() => { const k = getOltStatusKeyForConv(activeConv); return k ? `is-olt-${k}` : ''; })()}" style="background:${activeConv.avatar_color};width:38px;height:38px;font-size:0.82rem;">
                   ${activeConv.avatar_url ? `<img src="${escapeHtml(activeConv.avatar_url)}" alt="" class="chat-avatar-img" />` : `<span>${computeCleanInitials(activeConv.contact_name, 'WA')}</span>`}
-                  <span class="conv-channel-badge ch-${activeConv.channel}">
-                    ${svgIcon(channelIconName(activeConv.channel), 10)}
-                  </span>
+                  ${getOltStatusBadgeHtml(activeConv, 'avatar')}
                 </div>
                 <div style="min-width:0;">
                   <div style="display:flex;align-items:center;gap:0.45rem;flex-wrap:wrap;">
                     <strong style="font-size:0.92rem;">${activeConv.contact_name}</strong>
-                    ${getOltStatusBadgeHtml(activeConv)}
                     <span style="font-size:0.74rem;color:var(--text-muted);">(${activeConv.contact_handle})</span>
                     ${
                       assignedUser
@@ -1770,24 +2161,24 @@ export function renderOmnichannelInboxModuleHtml(
               `;
             })()}
 
-            <!-- Banner de mensaje fijado si existe -->
-            ${
-              activeConv.pinned_message_id
-                ? `
-              <div class="chat-pinned-banner" id="chat-pinned-banner" data-msg-id="${activeConv.pinned_message_id}">
-                <i class="ri-pushpin-2-fill" style="color:var(--ui-accent);flex-shrink:0;"></i>
-                <span class="chat-pinned-banner-text">${escapeHtml(activeConv.pinned_message_body || 'Mensaje fijado')}</span>
-                <button type="button" class="btn-icon-ghost" id="btn-unpin-conv-msg" title="Desfijar mensaje" style="width:26px;height:26px;">
-                  <i class="ri-close-line"></i>
-                </button>
-              </div>
-            `
-                : ''
-            }
-
             <!-- Cuerpo dividido: Mensajes + Panel CRM Derecho (Perfil/Recibos · Tickets · Etiquetas y Notas) -->
             <div class="chat-body-split">
               <div class="chat-main-column" id="chat-main-column">
+                <!-- Banner de mensaje fijado (solo en la columna central del chat) -->
+                ${
+                  activeConv.pinned_message_id
+                    ? `
+                  <div class="chat-pinned-banner" id="chat-pinned-banner" data-msg-id="${activeConv.pinned_message_id}">
+                    <i class="ri-pushpin-2-fill" style="color:var(--brand-primary, var(--ui-accent));flex-shrink:0;"></i>
+                    <span class="chat-pinned-banner-text">${escapeHtml(activeConv.pinned_message_body || 'Mensaje fijado')}</span>
+                    <button type="button" class="btn-icon-ghost" id="btn-unpin-conv-msg" title="Desfijar mensaje" style="width:26px;height:26px;">
+                      <i class="ri-close-line"></i>
+                    </button>
+                  </div>
+                `
+                    : ''
+                }
+
                 <!-- Dropzone Overlay para Arrastrar y Soltar Archivos (Fotos, Videos, Audios, Docs) -->
                 <div class="chat-dropzone-overlay" id="chat-dropzone-overlay" style="display:none;">
                   <div class="chat-dropzone-inner">
@@ -1821,13 +2212,16 @@ export function renderOmnichannelInboxModuleHtml(
                     ${svgIcon('chevronDown', 16)}
                     <span class="chat-jump-bottom-count" style="display:none;"></span>
                   </button>
-                  <!-- Menú flotante de Respuestas Rápidas al escribir / -->
+                  <!-- Menú flotante M3 de Respuestas Rápidas al escribir / -->
                   <div class="slash-command-popover" id="slash-command-popover" style="display:none;">
                     <div class="slash-command-header">
-                      <span><strong>Respuestas Automáticas / Rápidas</strong> — Clic o Enter para usar</span>
-                      <button type="button" class="btn btn-secondary btn-sm" id="btn-popover-manage-qr" style="padding:0.15rem 0.5rem;font-size:0.7rem;">
-                        ${svgIcon('plus', 11)}
-                        <span>Gestionar / Crear</span>
+                      <span class="slash-header-title">
+                        <i class="ri-flashlight-fill"></i>
+                        <strong>Respuestas rápidas</strong>
+                      </span>
+                      <button type="button" class="m3-slash-manage-btn" id="btn-popover-manage-qr">
+                        <i class="ri-settings-3-line"></i>
+                        <span>Gestionar</span>
                       </button>
                     </div>
                     <div class="slash-command-list" id="slash-command-list"></div>
@@ -1865,29 +2259,45 @@ export function renderOmnichannelInboxModuleHtml(
 
                   ${
                     sub.pendingAttachment
-                      ? `
-                    <div class="composer-media-preview-bar">
+                      ? sub.pendingAttachment.media_type === 'audio'
+                        ? `
+                    <div class="composer-media-preview-bar m3-audio-preview-card">
+                      <audio id="m3-pending-audio-el" preload="metadata" src="${sub.pendingAttachment.media_url}" style="display:none;"></audio>
+                      <button type="button" class="m3-audio-play-btn" id="btn-m3-audio-toggle" title="Reproducir nota de voz" aria-label="Reproducir nota de voz">
+                        <i class="ri-play-fill"></i>
+                      </button>
+                      <div class="m3-audio-track-col">
+                        <div class="m3-audio-track-head">
+                          <span class="m3-audio-badge-lbl"><i class="ri-mic-fill"></i> Nota de voz lista</span>
+                          <span class="m3-audio-duration" id="m3-audio-time">0:00</span>
+                        </div>
+                        <div class="m3-audio-seek-bar" id="m3-audio-seek-bar" role="slider" aria-label="Progreso del audio" tabindex="0">
+                          <div class="m3-audio-progress-fill" id="m3-audio-progress-fill"></div>
+                        </div>
+                      </div>
+                      <button type="button" class="m3-audio-discard-btn" id="btn-clear-pending-media" title="Eliminar nota de voz" aria-label="Eliminar nota de voz">
+                        <i class="ri-delete-bin-6-line"></i>
+                      </button>
+                    </div>
+                  `
+                        : `
+                    <div class="composer-media-preview-bar m3-media-preview-card">
                       ${
-                        sub.pendingAttachment.media_type === 'audio'
-                          ? `<audio class="composer-attach-audio" controls preload="metadata" src="${sub.pendingAttachment.media_url}"></audio>`
-                          : sub.pendingAttachment.media_type === 'video'
+                        sub.pendingAttachment.media_type === 'video'
                           ? `<video class="composer-attach-thumb" muted playsinline preload="metadata" src="${sub.pendingAttachment.media_url}"></video>`
                           : sub.pendingAttachment.media_type === 'image' || sub.pendingAttachment.media_type === 'sticker'
                           ? `<img class="composer-attach-thumb" alt="" src="${sub.pendingAttachment.media_url}" />`
-                          : ''
+                          : `<span class="m3-media-doc-ico"><i class="ri-file-text-line"></i></span>`
                       }
-                      <div style="display:flex;align-items:center;gap:0.5rem;overflow:hidden;">
-                        <span class="tag-pill-minimal" style="--tag-color:var(--widget-accent);">
+                      <div class="m3-media-meta-col">
+                        <span class="m3-media-type-chip">
                           ${svgIcon(mediaTypeIcon(sub.pendingAttachment.media_type), 12)}
-                          <span>${mediaTypeLabel(sub.pendingAttachment.media_type)} listo para enviar</span>
+                          <span>${mediaTypeLabel(sub.pendingAttachment.media_type)} listo</span>
                         </span>
-                        <strong style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">
-                          ${sub.pendingAttachment.media_filename}
-                        </strong>
+                        <strong class="m3-media-filename">${escapeHtml(sub.pendingAttachment.media_filename)}</strong>
                       </div>
-                      <button type="button" class="btn btn-secondary btn-sm" id="btn-clear-pending-media" style="padding:0.15rem 0.45rem;">
-                        ${svgIcon('close', 13)}
-                        <span>Quitar</span>
+                      <button type="button" class="m3-audio-discard-btn" id="btn-clear-pending-media" title="Quitar adjunto" aria-label="Quitar adjunto">
+                        <i class="ri-close-line"></i>
                       </button>
                     </div>
                   `
@@ -2067,6 +2477,8 @@ export function renderOmnichannelInboxModuleHtml(
                   tags: sub.tags,
                   notes: convNotes,
                   messages: activeMessages,
+                  oltBadgeHtml: getOltStatusBadgeHtml(activeConv, 'avatar'),
+                  oltStatusKey: getOltStatusKeyForConv(activeConv),
                   draftNote: sub.crmNoteDraft || '',
                 });
               })()}
@@ -4913,6 +5325,29 @@ export function bindOmnichannelInboxEvents(callbacks: {
     });
   });
 
+  // Modal M3 para organizar, crear, editar o eliminar estados
+  document.getElementById('btn-open-status-manager')?.addEventListener('click', () => {
+    openInboxStatusManagerModal({ sub, apiFetch, refreshInbox, rerender });
+  });
+
+  // Botón colapsable M3 para ocultar/mostrar estados + buscador
+  document.getElementById('btn-toggle-inbox-filters-panel')?.addEventListener('click', () => {
+    const next = !isInboxFiltersCollapsed();
+    setInboxFiltersCollapsed(next);
+    const wrap = document.getElementById('m3-inbox-filters-collapsible');
+    const btn = document.getElementById('btn-toggle-inbox-filters-panel');
+    if (wrap && btn) {
+      wrap.classList.toggle('is-collapsed', next);
+      btn.classList.toggle('is-collapsed', next);
+      btn.setAttribute('aria-expanded', next ? 'false' : 'true');
+      btn.setAttribute('title', next ? 'Mostrar estados y buscador' : 'Ocultar estados y buscador');
+    }
+    if (next && sub.searchOpen) {
+      sub.searchOpen = false;
+      document.getElementById('inbox-search-collapse')?.classList.remove('is-open');
+    }
+  });
+
   // Búsqueda
   const searchInput = document.getElementById('inbox-search-input') as HTMLInputElement | null;
   document.getElementById('btn-toggle-inbox-search')?.addEventListener('click', () => {
@@ -4931,7 +5366,7 @@ export function bindOmnichannelInboxEvents(callbacks: {
         box.classList.add('is-open');
         btn.classList.add('is-open');
         btn.setAttribute('aria-expanded', 'true');
-        btn.innerHTML = '<i class="ri-close-line"></i>';
+        btn.innerHTML = '<i class="ri-close-line"></i><span>Cerrar</span>';
         setTimeout(() => {
           (document.getElementById('inbox-search-input') as HTMLInputElement | null)?.focus();
         }, 160);
@@ -5068,6 +5503,8 @@ export function bindOmnichannelInboxEvents(callbacks: {
               tags: sub.tags,
               notes: convNotes,
               messages: convMsgsForCrm,
+              oltBadgeHtml: getOltStatusBadgeHtml(activeConvForCrm, 'avatar'),
+              oltStatusKey: getOltStatusKeyForConv(activeConvForCrm),
               draftNote: sub.crmNoteDraft || '',
             });
             const tpl = document.createElement('template');
@@ -6225,9 +6662,59 @@ export function bindOmnichannelInboxEvents(callbacks: {
   });
 
   document.getElementById('btn-clear-pending-media')?.addEventListener('click', () => {
+    const audioEl = document.getElementById('m3-pending-audio-el') as HTMLAudioElement | null;
+    if (audioEl) {
+      try { audioEl.pause(); } catch {}
+    }
     sub.pendingAttachment = null;
     rerender();
   });
+
+  // Reproductor Material Design 3 para nota de voz pendiente
+  const pendingAudioEl = document.getElementById('m3-pending-audio-el') as HTMLAudioElement | null;
+  const pendingAudioToggle = document.getElementById('btn-m3-audio-toggle') as HTMLButtonElement | null;
+  const pendingAudioSeek = document.getElementById('m3-audio-seek-bar') as HTMLElement | null;
+  const pendingAudioFill = document.getElementById('m3-audio-progress-fill') as HTMLElement | null;
+  const pendingAudioTime = document.getElementById('m3-audio-time') as HTMLElement | null;
+  if (pendingAudioEl && pendingAudioToggle) {
+    const fmtAudioSec = (sec: number): string => {
+      if (!Number.isFinite(sec) || sec < 0) return '0:00';
+      const m = Math.floor(sec / 60);
+      const s = Math.floor(sec % 60);
+      return `${m}:${s < 10 ? '0' : ''}${s}`;
+    };
+    const syncAudioUi = () => {
+      const dur = Number.isFinite(pendingAudioEl.duration) && pendingAudioEl.duration > 0 ? pendingAudioEl.duration : 0;
+      const cur = pendingAudioEl.currentTime || 0;
+      const pct = dur > 0 ? Math.min(100, (cur / dur) * 100) : 0;
+      if (pendingAudioFill) pendingAudioFill.style.width = `${pct}%`;
+      if (pendingAudioTime) pendingAudioTime.textContent = pendingAudioEl.paused && cur === 0 ? fmtAudioSec(dur) : fmtAudioSec(cur);
+      const ico = pendingAudioToggle.querySelector('i');
+      if (ico) ico.className = pendingAudioEl.paused ? 'ri-play-fill' : 'ri-pause-fill';
+    };
+    pendingAudioEl.addEventListener('loadedmetadata', syncAudioUi);
+    pendingAudioEl.addEventListener('timeupdate', syncAudioUi);
+    pendingAudioEl.addEventListener('ended', () => {
+      pendingAudioEl.currentTime = 0;
+      syncAudioUi();
+    });
+    pendingAudioToggle.addEventListener('click', () => {
+      if (pendingAudioEl.paused) {
+        pendingAudioEl.play().then(syncAudioUi).catch(() => {});
+      } else {
+        pendingAudioEl.pause();
+        syncAudioUi();
+      }
+    });
+    pendingAudioSeek?.addEventListener('click', (ev) => {
+      const rect = pendingAudioSeek.getBoundingClientRect();
+      const dur = pendingAudioEl.duration;
+      if (!Number.isFinite(dur) || dur <= 0 || rect.width <= 0) return;
+      const ratio = Math.max(0, Math.min(1, (ev.clientX - rect.left) / rect.width));
+      pendingAudioEl.currentTime = ratio * dur;
+      syncAudioUi();
+    });
+  }
 
   document.getElementById('btn-popover-manage-qr')?.addEventListener('click', () => {
     openQuickRepliesManagerModal({ sub, apiFetch, refreshInbox, onSelect: applyQuickReplyToComposer });
@@ -6382,16 +6869,24 @@ export function bindOmnichannelInboxEvents(callbacks: {
 
       const recordingIndicator = document.createElement('div');
       recordingIndicator.id = 'live-recording-indicator';
-      recordingIndicator.className = 'live-voice-recording-bar';
+      recordingIndicator.className = 'live-voice-recording-bar m3-voice-recording-bar';
       recordingIndicator.innerHTML = `
-        <div style="display:flex;align-items:center;gap:0.6rem;color:#ef4444;font-size:0.85rem;font-weight:600;">
+        <div class="m3-rec-left">
           <span class="recording-pulse-dot"></span>
-          <span>Grabando nota de voz... <strong id="recording-timer-text">0:00</strong></span>
+          <strong class="m3-rec-timer" id="recording-timer-text">0:00</strong>
+          <div class="m3-rec-waveform" aria-hidden="true">
+            <span></span><span></span><span></span><span></span><span></span><span></span><span></span>
+          </div>
         </div>
-        <button type="button" class="btn btn-secondary btn-sm" id="btn-cancel-recording" style="padding:0.2rem 0.5rem;font-size:0.75rem;">
-          ${svgIcon('close', 12)}
-          <span>Cancelar</span>
-        </button>
+        <div class="m3-rec-actions">
+          <button type="button" class="m3-rec-cancel-btn" id="btn-cancel-recording" title="Descartar grabación" aria-label="Descartar grabación">
+            <i class="ri-delete-bin-6-line"></i>
+          </button>
+          <button type="button" class="m3-rec-stop-btn" id="btn-stop-recording" title="Detener y preparar audio">
+            <i class="ri-stop-circle-fill"></i>
+            <span>Listo</span>
+          </button>
+        </div>
       `;
       const composerArea = document.querySelector('.chat-composer-area');
       composerArea?.prepend(recordingIndicator);
@@ -6408,6 +6903,13 @@ export function bindOmnichannelInboxEvents(callbacks: {
         ev.stopPropagation();
         cleanupRecording(true);
         stream.getTracks().forEach((track) => track.stop());
+      });
+
+      recordingIndicator.querySelector('#btn-stop-recording')?.addEventListener('click', (ev) => {
+        ev.stopPropagation();
+        if (activeMediaRecorder && activeMediaRecorder.state !== 'inactive') {
+          activeMediaRecorder.stop();
+        }
       });
 
       activeMediaRecorder.ondataavailable = (ev) => {

@@ -48,6 +48,8 @@ export interface CrmPanelRenderInput {
   tags: CrmTagItem[];
   notes: ConversationNoteItem[];
   messages?: OmnichannelMessage[];
+  oltBadgeHtml?: string;
+  oltStatusKey?: 'ok' | 'los' | 'power' | 'critical' | null;
   draftNote?: string;
 }
 
@@ -58,7 +60,7 @@ export interface CrmPanelRenderInput {
  * 3) Etiquetas y Notas (gestión de etiquetas CRM + notas internas del chat)
  */
 export function renderCrmRightPanelHtml(input: CrmPanelRenderInput): string {
-  const { conv, customer, activeTab, tags, notes, messages = [], draftNote = '' } = input;
+  const { conv, customer, activeTab, tags, notes, messages = [], oltBadgeHtml = '', oltStatusKey = null, draftNote = '' } = input;
   const convTags = new Set<string>(Array.isArray(conv.tags) ? conv.tags : []);
   const chatTags = tags.filter((t) => t.scope === 'chat' || t.scope === 'both');
   const monthsActive = customer ? calcMonthsActive(customer) : 0;
@@ -194,40 +196,44 @@ export function renderCrmRightPanelHtml(input: CrmPanelRenderInput): string {
 
   const profileTabHtml = `
     <div class="crm-rp-section">
-      <div class="crm-rp-hero-card">
-        <div class="crm-rp-hero-cover" aria-hidden="true"></div>
+      <div class="crm-rp-hero-card m3-crm-hero-horizontal">
         <div class="crm-rp-hero-body">
           <input type="file" id="crm-rp-avatar-input" accept="image/*" style="display:none;" />
-          <button
-            type="button"
-            id="btn-crm-rp-upload-avatar"
-            class="crm-rp-avatar crm-rp-avatar-btn crm-rp-hero-avatar"
-            style="background:${esc(conv.avatar_color || '#2563eb')};"
-            title="Cambiar foto del contacto"
-            aria-label="Cambiar foto del contacto"
-          >
-            ${
-              conv.avatar_url
-                ? `<img src="${esc(conv.avatar_url)}" alt="" class="crm-rp-avatar-img" />`
-                : `<span>${esc((customer?.fullName || conv.contact_name || '?').slice(0, 2).toUpperCase())}</span>`
-            }
-            <span class="crm-rp-avatar-cam" aria-hidden="true"><i class="ri-camera-line"></i></span>
-          </button>
-          <strong class="crm-rp-name">${esc(customer?.fullName || conv.contact_name)}</strong>
-          <div class="crm-rp-sub">
-            <span>${esc(customer?.phone || conv.contact_handle || '--')}</span>
-          </div>
-          <div class="crm-rp-hero-badges">
-            ${statusBadge}
-            ${
-              customer?.customerCode
-                ? `<span class="crm-rp-code-pill">${esc(customer.customerCode)}</span>`
-                : ''
-            }
-          </div>
-          <div class="crm-rp-hero-loc">
-            <i class="ri-map-pin-2-line"></i>
-            <span>${esc(customer?.address || 'Sin dirección registrada')}</span>
+          <div class="m3-crm-hero-row">
+            <button
+              type="button"
+              id="btn-crm-rp-upload-avatar"
+              class="crm-rp-avatar crm-rp-avatar-btn crm-rp-hero-avatar ${oltStatusKey ? `is-olt-${oltStatusKey}` : ''}"
+              style="background:${esc(conv.avatar_color || '#2563eb')};"
+              title="Cambiar foto del contacto"
+              aria-label="Cambiar foto del contacto"
+            >
+              ${
+                conv.avatar_url
+                  ? `<img src="${esc(conv.avatar_url)}" alt="" class="crm-rp-avatar-img" />`
+                  : `<span>${esc((customer?.fullName || conv.contact_name || '?').slice(0, 2).toUpperCase())}</span>`
+              }
+              <span class="crm-rp-avatar-cam" aria-hidden="true"><i class="ri-camera-line"></i></span>
+              ${oltBadgeHtml}
+            </button>
+            <div class="m3-crm-hero-info">
+              <strong class="crm-rp-name">${esc(customer?.fullName || conv.contact_name)}</strong>
+              <div class="crm-rp-sub">
+                <span>${esc(customer?.phone || conv.contact_handle || '--')}</span>
+              </div>
+              <div class="crm-rp-hero-badges">
+                ${statusBadge}
+                ${
+                  customer?.customerCode
+                    ? `<span class="crm-rp-code-pill">${esc(customer.customerCode)}</span>`
+                    : ''
+                }
+              </div>
+              <div class="crm-rp-hero-loc">
+                <i class="ri-map-pin-2-line"></i>
+                <span>${esc(customer?.address || 'Sin dirección registrada')}</span>
+              </div>
+            </div>
           </div>
           <div class="crm-rp-hero-cta">
             ${

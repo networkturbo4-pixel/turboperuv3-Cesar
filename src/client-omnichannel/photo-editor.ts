@@ -1130,9 +1130,31 @@ export function openWhatsAppPhotoEditor(options: {
       selectedObjectId = null;
       renderAll();
 
-      const finalDataUrl = canvas.toDataURL('image/jpeg', 0.9);
+      // Redimensionar a máx. 1440px y comprimir en WebP (o JPEG fallback) antes de subir
+      const maxDim = 1440;
+      let exportCanvas: HTMLCanvasElement = canvas;
+      if (canvas.width > maxDim || canvas.height > maxDim) {
+        const scale = Math.min(maxDim / canvas.width, maxDim / canvas.height);
+        const resized = document.createElement('canvas');
+        resized.width = Math.max(1, Math.round(canvas.width * scale));
+        resized.height = Math.max(1, Math.round(canvas.height * scale));
+        const rCtx = resized.getContext('2d');
+        if (rCtx) {
+          rCtx.imageSmoothingEnabled = true;
+          rCtx.imageSmoothingQuality = 'high';
+          rCtx.drawImage(canvas, 0, 0, resized.width, resized.height);
+          exportCanvas = resized;
+        }
+      }
+
+      let finalDataUrl = exportCanvas.toDataURL('image/webp', 0.8);
+      let finalExt = 'webp';
+      if (!finalDataUrl.startsWith('data:image/webp')) {
+        finalDataUrl = exportCanvas.toDataURL('image/jpeg', 0.8);
+        finalExt = 'jpg';
+      }
       const caption = captionInput.value.trim();
-      const finalFilename = imageFile.name.replace(/\.[^/.]+$/, '') + '-editada.jpg';
+      const finalFilename = imageFile.name.replace(/\.[^/.]+$/, '') + `-opt.${finalExt}`;
 
       cleanup();
       onSend({

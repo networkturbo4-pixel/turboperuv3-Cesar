@@ -1086,15 +1086,22 @@ export const omnichannelRoutes: FastifyPluginAsync = async (fastify) => {
           let finalDiskPath = path.join(mediaDir, savedFile);
           fs.writeFileSync(finalDiskPath, buf);
 
-          // Comprimir automáticamente imágenes, videos y audios grandes en el VPS sin pérdida visible
+          // Comprimir automáticamente imágenes, videos, audios y documentos en el VPS
           try {
             const storageCfg = await getMediaStorageSettings(convTenantId);
             if (
               storageCfg.compressEnabled &&
-              ["image", "video", "audio"].includes(String(media_type))
+              ["image", "video", "audio", "document"].includes(String(media_type))
             ) {
               const comp = await compressMediaFileInPlace(finalDiskPath, media_type as MediaCategory);
               finalDiskPath = comp.finalPath;
+              if (comp.compressed) {
+                const newExt = path.extname(finalDiskPath).toLowerCase();
+                if (newExt === ".webp") persistedMediaMimetype = "image/webp";
+                else if (newExt === ".jpg" || newExt === ".jpeg") persistedMediaMimetype = "image/jpeg";
+                else if (newExt === ".mp4") persistedMediaMimetype = "video/mp4";
+                else if (newExt === ".m4a") persistedMediaMimetype = "audio/mp4";
+              }
             }
           } catch {
             // mantener archivo original si falla la compresión
