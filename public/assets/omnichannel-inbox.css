@@ -46,7 +46,7 @@ html.dark {
 }
 
 
-:is(#omnichannel-inbox-root, #omnichannel-connections-root, .inbox-modal-overlay, .wa-editor-overlay, .wa-photo-editor-overlay, .crm-modal-surface, .system-confirm-overlay, .chat-media-lightbox-overlay) .btn {
+:is(#omnichannel-inbox-root, #omnichannel-connections-root, #api-operations-cards-root, .inbox-modal-overlay, .wa-editor-overlay, .wa-photo-editor-overlay, .crm-modal-surface, .system-confirm-overlay, .chat-media-lightbox-overlay) .btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -65,7 +65,7 @@ html.dark {
 /* ============================================================================
    BOTONES Y CONTROLES GLOBALES (Siguen --btn-bg y --btn-text)
    ============================================================================ */
-:is(#omnichannel-inbox-root, #omnichannel-connections-root, .inbox-modal-overlay, .wa-editor-overlay, .wa-photo-editor-overlay, .crm-modal-surface, .system-confirm-overlay, .chat-media-lightbox-overlay) .btn {
+:is(#omnichannel-inbox-root, #omnichannel-connections-root, #api-operations-cards-root, .inbox-modal-overlay, .wa-editor-overlay, .wa-photo-editor-overlay, .crm-modal-surface, .system-confirm-overlay, .chat-media-lightbox-overlay) .btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -82,49 +82,49 @@ html.dark {
   white-space: nowrap;
 }
 
-:is(#omnichannel-inbox-root, #omnichannel-connections-root, .inbox-modal-overlay, .wa-editor-overlay, .wa-photo-editor-overlay, .crm-modal-surface, .system-confirm-overlay, .chat-media-lightbox-overlay) .btn:active {
+:is(#omnichannel-inbox-root, #omnichannel-connections-root, #api-operations-cards-root, .inbox-modal-overlay, .wa-editor-overlay, .wa-photo-editor-overlay, .crm-modal-surface, .system-confirm-overlay, .chat-media-lightbox-overlay) .btn:active {
   transform: scale(0.98);
 }
 
-:is(#omnichannel-inbox-root, #omnichannel-connections-root, .inbox-modal-overlay, .wa-editor-overlay, .wa-photo-editor-overlay, .crm-modal-surface, .system-confirm-overlay, .chat-media-lightbox-overlay) .btn-primary {
+:is(#omnichannel-inbox-root, #omnichannel-connections-root, #api-operations-cards-root, .inbox-modal-overlay, .wa-editor-overlay, .wa-photo-editor-overlay, .crm-modal-surface, .system-confirm-overlay, .chat-media-lightbox-overlay) .btn-primary {
   background-color: var(--btn-bg);
   color: var(--btn-text);
   box-shadow: 0 4px 14px -3px color-mix(in srgb, var(--btn-bg) 48%, transparent);
 }
 
-:is(#omnichannel-inbox-root, #omnichannel-connections-root, .inbox-modal-overlay, .wa-editor-overlay, .wa-photo-editor-overlay, .crm-modal-surface, .system-confirm-overlay, .chat-media-lightbox-overlay) .btn-primary:hover {
+:is(#omnichannel-inbox-root, #omnichannel-connections-root, #api-operations-cards-root, .inbox-modal-overlay, .wa-editor-overlay, .wa-photo-editor-overlay, .crm-modal-surface, .system-confirm-overlay, .chat-media-lightbox-overlay) .btn-primary:hover {
   filter: brightness(1.08);
 }
 
-:is(#omnichannel-inbox-root, #omnichannel-connections-root, .inbox-modal-overlay, .wa-editor-overlay, .wa-photo-editor-overlay, .crm-modal-surface, .system-confirm-overlay, .chat-media-lightbox-overlay) .btn-secondary {
+:is(#omnichannel-inbox-root, #omnichannel-connections-root, #api-operations-cards-root, .inbox-modal-overlay, .wa-editor-overlay, .wa-photo-editor-overlay, .crm-modal-surface, .system-confirm-overlay, .chat-media-lightbox-overlay) .btn-secondary {
   background-color: var(--surface-subtle);
   color: var(--text-primary);
   border-color: var(--widget-border);
 }
 
-:is(#omnichannel-inbox-root, #omnichannel-connections-root, .inbox-modal-overlay, .wa-editor-overlay, .wa-photo-editor-overlay, .crm-modal-surface, .system-confirm-overlay, .chat-media-lightbox-overlay) .btn-secondary:hover {
+:is(#omnichannel-inbox-root, #omnichannel-connections-root, #api-operations-cards-root, .inbox-modal-overlay, .wa-editor-overlay, .wa-photo-editor-overlay, .crm-modal-surface, .system-confirm-overlay, .chat-media-lightbox-overlay) .btn-secondary:hover {
   border-color: var(--widget-accent);
   color: var(--widget-accent);
 }
 
-:is(#omnichannel-inbox-root, #omnichannel-connections-root, .inbox-modal-overlay, .wa-editor-overlay, .wa-photo-editor-overlay, .crm-modal-surface, .system-confirm-overlay, .chat-media-lightbox-overlay) .btn-danger {
+:is(#omnichannel-inbox-root, #omnichannel-connections-root, #api-operations-cards-root, .inbox-modal-overlay, .wa-editor-overlay, .wa-photo-editor-overlay, .crm-modal-surface, .system-confirm-overlay, .chat-media-lightbox-overlay) .btn-danger {
   background-color: light-dark(#fee2e2, rgba(239, 68, 68, 0.16));
   color: light-dark(#dc2626, #f87171);
   border-color: light-dark(#fecaca, rgba(239, 68, 68, 0.3));
 }
 
-:is(#omnichannel-inbox-root, #omnichannel-connections-root, .inbox-modal-overlay, .wa-editor-overlay, .wa-photo-editor-overlay, .crm-modal-surface, .system-confirm-overlay, .chat-media-lightbox-overlay) .btn-danger:hover {
+:is(#omnichannel-inbox-root, #omnichannel-connections-root, #api-operations-cards-root, .inbox-modal-overlay, .wa-editor-overlay, .wa-photo-editor-overlay, .crm-modal-surface, .system-confirm-overlay, .chat-media-lightbox-overlay) .btn-danger:hover {
   background-color: #ef4444;
   color: #ffffff;
 }
 
-:is(#omnichannel-inbox-root, #omnichannel-connections-root, .inbox-modal-overlay, .wa-editor-overlay, .wa-photo-editor-overlay, .crm-modal-surface, .system-confirm-overlay, .chat-media-lightbox-overlay) .btn-sm {
+:is(#omnichannel-inbox-root, #omnichannel-connections-root, #api-operations-cards-root, .inbox-modal-overlay, .wa-editor-overlay, .wa-photo-editor-overlay, .crm-modal-surface, .system-confirm-overlay, .chat-media-lightbox-overlay) .btn-sm {
   padding: 0.4rem 0.75rem;
   font-size: 0.82rem;
   border-radius: 0.5rem;
 }
 
-:is(#omnichannel-inbox-root, #omnichannel-connections-root, .inbox-modal-overlay, .wa-editor-overlay, .wa-photo-editor-overlay, .crm-modal-surface, .system-confirm-overlay, .chat-media-lightbox-overlay) .btn-icon {
+:is(#omnichannel-inbox-root, #omnichannel-connections-root, #api-operations-cards-root, .inbox-modal-overlay, .wa-editor-overlay, .wa-photo-editor-overlay, .crm-modal-surface, .system-confirm-overlay, .chat-media-lightbox-overlay) .btn-icon {
   padding: 0.5rem;
   border-radius: 0.55rem;
 }
@@ -132,13 +132,13 @@ html.dark {
 /* ============================================================================
    INPUTS Y FORMULARIOS GLOBALES
    ============================================================================ */
-:is(#omnichannel-inbox-root, #omnichannel-connections-root, .inbox-modal-overlay, .wa-editor-overlay, .wa-photo-editor-overlay, .crm-modal-surface, .system-confirm-overlay, .chat-media-lightbox-overlay) .form-group {
+:is(#omnichannel-inbox-root, #omnichannel-connections-root, #api-operations-cards-root, .inbox-modal-overlay, .wa-editor-overlay, .wa-photo-editor-overlay, .crm-modal-surface, .system-confirm-overlay, .chat-media-lightbox-overlay) .form-group {
   display: flex;
   flex-direction: column;
   gap: 0.4rem;
 }
 
-:is(#omnichannel-inbox-root, #omnichannel-connections-root, .inbox-modal-overlay, .wa-editor-overlay, .wa-photo-editor-overlay, .crm-modal-surface, .system-confirm-overlay, .chat-media-lightbox-overlay) .form-label {
+:is(#omnichannel-inbox-root, #omnichannel-connections-root, #api-operations-cards-root, .inbox-modal-overlay, .wa-editor-overlay, .wa-photo-editor-overlay, .crm-modal-surface, .system-confirm-overlay, .chat-media-lightbox-overlay) .form-label {
   font-size: 0.85rem;
   font-weight: 600;
   color: var(--text-secondary);
@@ -147,7 +147,7 @@ html.dark {
   justify-content: space-between;
 }
 
-:is(#omnichannel-inbox-root, #omnichannel-connections-root, .inbox-modal-overlay, .wa-editor-overlay, .wa-photo-editor-overlay, .crm-modal-surface, .system-confirm-overlay, .chat-media-lightbox-overlay) .form-control, .form-select {
+:is(#omnichannel-inbox-root, #omnichannel-connections-root, #api-operations-cards-root, .inbox-modal-overlay, .wa-editor-overlay, .wa-photo-editor-overlay, .crm-modal-surface, .system-confirm-overlay, .chat-media-lightbox-overlay) .form-control, .form-select {
   width: 100%;
   padding: 0.65rem 0.85rem;
   font-family: var(--font-body);
@@ -160,12 +160,12 @@ html.dark {
   transition: border-color 0.16s ease, box-shadow 0.16s ease;
 }
 
-:is(#omnichannel-inbox-root, #omnichannel-connections-root, .inbox-modal-overlay, .wa-editor-overlay, .wa-photo-editor-overlay, .crm-modal-surface, .system-confirm-overlay, .chat-media-lightbox-overlay) .form-control:focus, .form-select:focus {
+:is(#omnichannel-inbox-root, #omnichannel-connections-root, #api-operations-cards-root, .inbox-modal-overlay, .wa-editor-overlay, .wa-photo-editor-overlay, .crm-modal-surface, .system-confirm-overlay, .chat-media-lightbox-overlay) .form-control:focus, .form-select:focus {
   border-color: var(--widget-accent);
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--widget-accent) 22%, transparent);
 }
 
-:is(#omnichannel-inbox-root, #omnichannel-connections-root, .inbox-modal-overlay, .wa-editor-overlay, .wa-photo-editor-overlay, .crm-modal-surface, .system-confirm-overlay, .chat-media-lightbox-overlay) .form-hint {
+:is(#omnichannel-inbox-root, #omnichannel-connections-root, #api-operations-cards-root, .inbox-modal-overlay, .wa-editor-overlay, .wa-photo-editor-overlay, .crm-modal-surface, .system-confirm-overlay, .chat-media-lightbox-overlay) .form-hint {
   font-size: 0.78rem;
   color: var(--text-muted);
 }
@@ -173,7 +173,7 @@ html.dark {
 /* ============================================================================
    WIDGETS Y SUPERFICIES GLOBALES (Siguen --widget-bg, --widget-border, --widget-accent)
    ============================================================================ */
-:is(#omnichannel-inbox-root, #omnichannel-connections-root, .inbox-modal-overlay, .wa-editor-overlay, .wa-photo-editor-overlay, .crm-modal-surface, .system-confirm-overlay, .chat-media-lightbox-overlay) .crm-widget {
+:is(#omnichannel-inbox-root, #omnichannel-connections-root, #api-operations-cards-root, .inbox-modal-overlay, .wa-editor-overlay, .wa-photo-editor-overlay, .crm-modal-surface, .system-confirm-overlay, .chat-media-lightbox-overlay) .crm-widget {
   background-color: var(--widget-bg);
   border: 1px solid var(--widget-border);
   border-radius: 1rem;
@@ -183,11 +183,11 @@ html.dark {
   transition: background-color 0.2s ease, border-color 0.2s ease;
 }
 
-:is(#omnichannel-inbox-root, #omnichannel-connections-root, .inbox-modal-overlay, .wa-editor-overlay, .wa-photo-editor-overlay, .crm-modal-surface, .system-confirm-overlay, .chat-media-lightbox-overlay) .crm-widget-accent-top {
+:is(#omnichannel-inbox-root, #omnichannel-connections-root, #api-operations-cards-root, .inbox-modal-overlay, .wa-editor-overlay, .wa-photo-editor-overlay, .crm-modal-surface, .system-confirm-overlay, .chat-media-lightbox-overlay) .crm-widget-accent-top {
   border-top: 3px solid var(--widget-accent);
 }
 
-:is(#omnichannel-inbox-root, #omnichannel-connections-root, .inbox-modal-overlay, .wa-editor-overlay, .wa-photo-editor-overlay, .crm-modal-surface, .system-confirm-overlay, .chat-media-lightbox-overlay) .badge {
+:is(#omnichannel-inbox-root, #omnichannel-connections-root, #api-operations-cards-root, .inbox-modal-overlay, .wa-editor-overlay, .wa-photo-editor-overlay, .crm-modal-surface, .system-confirm-overlay, .chat-media-lightbox-overlay) .badge {
   display: inline-flex;
   align-items: center;
   gap: 0.35rem;
@@ -4325,61 +4325,61 @@ html:not(.dark) .inbox-mobile-sheet {
 }
 
 /* 2. Inputs, Textareas y Selects con Contraste Garantizado */
-html.dark :is(#omnichannel-inbox-root, #omnichannel-connections-root, .system-confirm-overlay, .inbox-modal-overlay, .wa-photo-editor-overlay) :is(input[type="text"], input[type="tel"], input[type="email"], input[type="password"], input[type="url"], input[type="search"], textarea, select, .form-control, .form-select) {
+html.dark :is(#omnichannel-inbox-root, #omnichannel-connections-root, #api-operations-cards-root, .system-confirm-overlay, .inbox-modal-overlay, .wa-photo-editor-overlay) :is(input[type="text"], input[type="tel"], input[type="email"], input[type="password"], input[type="url"], input[type="search"], textarea, select, .form-control, .form-select) {
   background-color: #0b1120 !important;
   color: #f8fafc !important;
   border: 1.5px solid rgba(148, 163, 184, 0.28) !important;
 }
 
-html.dark :is(#omnichannel-inbox-root, #omnichannel-connections-root, .system-confirm-overlay, .inbox-modal-overlay, .wa-photo-editor-overlay) :is(input, textarea)::placeholder {
+html.dark :is(#omnichannel-inbox-root, #omnichannel-connections-root, #api-operations-cards-root, .system-confirm-overlay, .inbox-modal-overlay, .wa-photo-editor-overlay) :is(input, textarea)::placeholder {
   color: #94a3b8 !important;
   opacity: 1 !important;
 }
 
-html:not(.dark) :is(#omnichannel-inbox-root, #omnichannel-connections-root, .system-confirm-overlay, .inbox-modal-overlay, .wa-photo-editor-overlay) :is(input[type="text"], input[type="tel"], input[type="email"], input[type="password"], input[type="url"], input[type="search"], textarea, select, .form-control, .form-select) {
+html:not(.dark) :is(#omnichannel-inbox-root, #omnichannel-connections-root, #api-operations-cards-root, .system-confirm-overlay, .inbox-modal-overlay, .wa-photo-editor-overlay) :is(input[type="text"], input[type="tel"], input[type="email"], input[type="password"], input[type="url"], input[type="search"], textarea, select, .form-control, .form-select) {
   background-color: #ffffff !important;
   color: #0f172a !important;
   border: 1.5px solid #cbd5e1 !important;
 }
 
-html:not(.dark) :is(#omnichannel-inbox-root, #omnichannel-connections-root, .system-confirm-overlay, .inbox-modal-overlay, .wa-photo-editor-overlay) :is(input, textarea)::placeholder {
+html:not(.dark) :is(#omnichannel-inbox-root, #omnichannel-connections-root, #api-operations-cards-root, .system-confirm-overlay, .inbox-modal-overlay, .wa-photo-editor-overlay) :is(input, textarea)::placeholder {
   color: #64748b !important;
   opacity: 1 !important;
 }
 
-:is(#omnichannel-inbox-root, #omnichannel-connections-root, .system-confirm-overlay, .inbox-modal-overlay) :is(input, textarea, select, .form-control):focus {
+:is(#omnichannel-inbox-root, #omnichannel-connections-root, #api-operations-cards-root, .system-confirm-overlay, .inbox-modal-overlay) :is(input, textarea, select, .form-control):focus {
   border-color: #6366f1 !important;
   box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.22) !important;
   outline: none !important;
 }
 
 /* 3. Botones Primarios, Secundarios y Peligro (evita reset transparente de Tailwind) */
-:is(#omnichannel-inbox-root, #omnichannel-connections-root, .system-confirm-overlay, .inbox-modal-overlay, .wa-photo-editor-overlay) .btn-primary {
+:is(#omnichannel-inbox-root, #omnichannel-connections-root, #api-operations-cards-root, .system-confirm-overlay, .inbox-modal-overlay, .wa-photo-editor-overlay) .btn-primary {
   background-color: #4f46e5 !important;
   color: #ffffff !important;
   border-color: #4f46e5 !important;
   box-shadow: 0 1px 2px rgba(0, 0, 0, 0.25) !important;
 }
-:is(#omnichannel-inbox-root, #omnichannel-connections-root, .system-confirm-overlay, .inbox-modal-overlay, .wa-photo-editor-overlay) .btn-primary:hover {
+:is(#omnichannel-inbox-root, #omnichannel-connections-root, #api-operations-cards-root, .system-confirm-overlay, .inbox-modal-overlay, .wa-photo-editor-overlay) .btn-primary:hover {
   background-color: #4338ca !important;
 }
 
-html.dark :is(#omnichannel-inbox-root, #omnichannel-connections-root, .system-confirm-overlay, .inbox-modal-overlay, .wa-photo-editor-overlay) .btn-secondary {
+html.dark :is(#omnichannel-inbox-root, #omnichannel-connections-root, #api-operations-cards-root, .system-confirm-overlay, .inbox-modal-overlay, .wa-photo-editor-overlay) .btn-secondary {
   background-color: #1e293b !important;
   color: #f1f5f9 !important;
   border: 1px solid rgba(148, 163, 184, 0.3) !important;
 }
-html.dark :is(#omnichannel-inbox-root, #omnichannel-connections-root, .system-confirm-overlay, .inbox-modal-overlay, .wa-photo-editor-overlay) .btn-secondary:hover {
+html.dark :is(#omnichannel-inbox-root, #omnichannel-connections-root, #api-operations-cards-root, .system-confirm-overlay, .inbox-modal-overlay, .wa-photo-editor-overlay) .btn-secondary:hover {
   background-color: #334155 !important;
   border-color: #818cf8 !important;
 }
 
-html:not(.dark) :is(#omnichannel-inbox-root, #omnichannel-connections-root, .system-confirm-overlay, .inbox-modal-overlay, .wa-photo-editor-overlay) .btn-secondary {
+html:not(.dark) :is(#omnichannel-inbox-root, #omnichannel-connections-root, #api-operations-cards-root, .system-confirm-overlay, .inbox-modal-overlay, .wa-photo-editor-overlay) .btn-secondary {
   background-color: #f1f5f9 !important;
   color: #0f172a !important;
   border: 1px solid #cbd5e1 !important;
 }
-html:not(.dark) :is(#omnichannel-inbox-root, #omnichannel-connections-root, .system-confirm-overlay, .inbox-modal-overlay, .wa-photo-editor-overlay) .btn-secondary:hover {
+html:not(.dark) :is(#omnichannel-inbox-root, #omnichannel-connections-root, #api-operations-cards-root, .system-confirm-overlay, .inbox-modal-overlay, .wa-photo-editor-overlay) .btn-secondary:hover {
   background-color: #e2e8f0 !important;
   border-color: #4f46e5 !important;
 }
@@ -4506,20 +4506,20 @@ html:not(.dark) #omnichannel-inbox-root .channel-tab.active {
 /* ============================================================================
    LAYOUT DE CONEXIONES OMNICANAL (MAX-WIDTH + GRID 2 Y 3 COLUMNAS EN PC)
    ============================================================================ */
-#omnichannel-connections-root {
+:is(#omnichannel-connections-root, #api-operations-cards-root) {
   max-width: 1280px;
   width: 100%;
   margin-inline: auto;
 }
 
-#omnichannel-connections-root .config-grid-2 {
+:is(#omnichannel-connections-root, #api-operations-cards-root) .config-grid-2 {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: 1rem;
   align-items: start;
 }
 
-#omnichannel-connections-root .config-grid-3 {
+:is(#omnichannel-connections-root, #api-operations-cards-root) .config-grid-3 {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: 1rem;
@@ -4527,16 +4527,16 @@ html:not(.dark) #omnichannel-inbox-root .channel-tab.active {
 }
 
 @media (min-width: 768px) {
-  #omnichannel-connections-root .config-grid-2 {
+  :is(#omnichannel-connections-root, #api-operations-cards-root) .config-grid-2 {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
-  #omnichannel-connections-root .config-grid-3 {
+  :is(#omnichannel-connections-root, #api-operations-cards-root) .config-grid-3 {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 
 @media (min-width: 1024px) {
-  #omnichannel-connections-root .config-grid-3 {
+  :is(#omnichannel-connections-root, #api-operations-cards-root) .config-grid-3 {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }
@@ -5440,7 +5440,7 @@ html.dark {
    1. CAPA NATIVA MÓVIL Y FEEDBACK TÁCTIL
    ============================================================================ */
 #omnichannel-inbox-root,
-#omnichannel-connections-root {
+:is(#omnichannel-connections-root, #api-operations-cards-root) {
   -webkit-tap-highlight-color: transparent;
   color: var(--ui-text-1);
 }
@@ -5448,14 +5448,14 @@ html.dark {
 #omnichannel-inbox-root button,
 #omnichannel-inbox-root a,
 #omnichannel-inbox-root [role="button"],
-#omnichannel-connections-root button {
+:is(#omnichannel-connections-root, #api-operations-cards-root) button {
   touch-action: manipulation;
   user-select: none;
   -webkit-user-select: none;
 }
 
 #omnichannel-inbox-root button:active:not(:disabled),
-#omnichannel-connections-root button:active:not(:disabled) {
+:is(#omnichannel-connections-root, #api-operations-cards-root) button:active:not(:disabled) {
   transform: scale(0.965);
   transition: transform 110ms var(--ease-out);
 }
@@ -5463,7 +5463,7 @@ html.dark {
 /* ============================================================================
    2. BOTONES GLOBALES (PRIMARIO, SECUNDARIO, PELIGRO) CON CONTRASTE GARANTIZADO
    ============================================================================ */
-:is(#omnichannel-inbox-root, #omnichannel-connections-root, .inbox-modal-overlay, .crm-modal-surface, #octuvia-rich-modal, #octuvia-hub-modal) .btn {
+:is(#omnichannel-inbox-root, #omnichannel-connections-root, #api-operations-cards-root, .inbox-modal-overlay, .crm-modal-surface, #octuvia-rich-modal, #octuvia-hub-modal) .btn {
   border-radius: 10px !important;
   font-weight: 600 !important;
   font-size: 0.83rem !important;
@@ -5471,7 +5471,7 @@ html.dark {
   transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease, transform 110ms var(--ease-out), box-shadow 140ms ease;
 }
 
-:is(#omnichannel-inbox-root, #omnichannel-connections-root, .inbox-modal-overlay, .crm-modal-surface, #octuvia-rich-modal, #octuvia-hub-modal) .btn-primary {
+:is(#omnichannel-inbox-root, #omnichannel-connections-root, #api-operations-cards-root, .inbox-modal-overlay, .crm-modal-surface, #octuvia-rich-modal, #octuvia-hub-modal) .btn-primary {
   background: var(--ui-accent) !important;
   color: var(--ui-accent-text) !important;
   border: 1px solid transparent !important;
@@ -5479,19 +5479,19 @@ html.dark {
 }
 
 @media (hover: hover) and (pointer: fine) {
-  :is(#omnichannel-inbox-root, #omnichannel-connections-root, .inbox-modal-overlay, .crm-modal-surface, #octuvia-rich-modal, #octuvia-hub-modal) .btn-primary:hover {
+  :is(#omnichannel-inbox-root, #omnichannel-connections-root, #api-operations-cards-root, .inbox-modal-overlay, .crm-modal-surface, #octuvia-rich-modal, #octuvia-hub-modal) .btn-primary:hover {
     background: var(--ui-accent-hover) !important;
   }
 }
 
-:is(#omnichannel-inbox-root, #omnichannel-connections-root, .inbox-modal-overlay, .crm-modal-surface, #octuvia-rich-modal, #octuvia-hub-modal) .btn-secondary {
+:is(#omnichannel-inbox-root, #omnichannel-connections-root, #api-operations-cards-root, .inbox-modal-overlay, .crm-modal-surface, #octuvia-rich-modal, #octuvia-hub-modal) .btn-secondary {
   background: var(--ui-panel) !important;
   color: var(--ui-text-1) !important;
   border: 1px solid var(--ui-border-strong) !important;
 }
 
 @media (hover: hover) and (pointer: fine) {
-  :is(#omnichannel-inbox-root, #omnichannel-connections-root, .inbox-modal-overlay, .crm-modal-surface, #octuvia-rich-modal, #octuvia-hub-modal) .btn-secondary:hover {
+  :is(#omnichannel-inbox-root, #omnichannel-connections-root, #api-operations-cards-root, .inbox-modal-overlay, .crm-modal-surface, #octuvia-rich-modal, #octuvia-hub-modal) .btn-secondary:hover {
     background: var(--ui-hover) !important;
   }
 }
@@ -6145,18 +6145,18 @@ dialog.crm-modal-surface::backdrop {
   to { opacity: 1; transform: scale(1) translateY(0); }
 }
 
-:is(dialog.crm-modal-surface, #octuvia-rich-modal, #octuvia-hub-modal, #omnichannel-connections-root) .form-control,
-:is(dialog.crm-modal-surface, #octuvia-rich-modal, #octuvia-hub-modal, #omnichannel-connections-root) input:not([type="checkbox"]):not([type="radio"]),
-:is(dialog.crm-modal-surface, #octuvia-rich-modal, #octuvia-hub-modal, #omnichannel-connections-root) select,
-:is(dialog.crm-modal-surface, #octuvia-rich-modal, #octuvia-hub-modal, #omnichannel-connections-root) textarea {
+:is(dialog.crm-modal-surface, #octuvia-rich-modal, #octuvia-hub-modal, #omnichannel-connections-root, #api-operations-cards-root) .form-control,
+:is(dialog.crm-modal-surface, #octuvia-rich-modal, #octuvia-hub-modal, #omnichannel-connections-root, #api-operations-cards-root) input:not([type="checkbox"]):not([type="radio"]),
+:is(dialog.crm-modal-surface, #octuvia-rich-modal, #octuvia-hub-modal, #omnichannel-connections-root, #api-operations-cards-root) select,
+:is(dialog.crm-modal-surface, #octuvia-rich-modal, #octuvia-hub-modal, #omnichannel-connections-root, #api-operations-cards-root) textarea {
   background: var(--ui-input-bg) !important;
   color: var(--ui-text-1) !important;
   border: 1px solid var(--ui-border-strong) !important;
   border-radius: 10px !important;
 }
 
-:is(dialog.crm-modal-surface, #octuvia-rich-modal, #octuvia-hub-modal, #omnichannel-connections-root) .form-label,
-:is(dialog.crm-modal-surface, #octuvia-rich-modal, #octuvia-hub-modal, #omnichannel-connections-root) label {
+:is(dialog.crm-modal-surface, #octuvia-rich-modal, #octuvia-hub-modal, #omnichannel-connections-root, #api-operations-cards-root) .form-label,
+:is(dialog.crm-modal-surface, #octuvia-rich-modal, #octuvia-hub-modal, #omnichannel-connections-root, #api-operations-cards-root) label {
   color: var(--ui-text-2) !important;
 }
 
@@ -6167,9 +6167,9 @@ dialog.crm-modal-surface::backdrop {
   #omnichannel-inbox-root input,
   #omnichannel-inbox-root textarea,
   #omnichannel-inbox-root select,
-  #omnichannel-connections-root input,
-  #omnichannel-connections-root textarea,
-  #omnichannel-connections-root select {
+  :is(#omnichannel-connections-root, #api-operations-cards-root) input,
+  :is(#omnichannel-connections-root, #api-operations-cards-root) textarea,
+  :is(#omnichannel-connections-root, #api-operations-cards-root) select {
     font-size: 16px !important;
   }
 }
@@ -6223,7 +6223,7 @@ dialog.crm-modal-surface::backdrop {
 
 @media (prefers-reduced-motion: reduce) {
   #omnichannel-inbox-root *,
-  #omnichannel-connections-root * {
+  :is(#omnichannel-connections-root, #api-operations-cards-root) * {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
@@ -6436,19 +6436,19 @@ dialog.crm-modal-surface::backdrop {
   border-radius: 12px !important;
 }
 
-#omnichannel-connections-root .crm-widget {
+:is(#omnichannel-connections-root, #api-operations-cards-root) .crm-widget {
   background: var(--ui-panel) !important;
   color: var(--ui-text-1) !important;
   border: 1px solid var(--ui-border) !important;
   border-radius: 16px !important;
 }
 
-#omnichannel-connections-root .crm-widget h3,
-#omnichannel-connections-root .crm-widget h4 {
+:is(#omnichannel-connections-root, #api-operations-cards-root) .crm-widget h3,
+:is(#omnichannel-connections-root, #api-operations-cards-root) .crm-widget h4 {
   color: var(--ui-text-1) !important;
 }
 
-#omnichannel-connections-root .crm-widget p {
+:is(#omnichannel-connections-root, #api-operations-cards-root) .crm-widget p {
   color: var(--ui-text-3) !important;
 }
 
@@ -10907,37 +10907,37 @@ html.dark #omnichannel-inbox-root .inbox-filter-pill.active {
 /* ============================================================================
    LAYOUT CONEXIONES: TODOS LOS CARDS EN 2 COLUMNAS (OCTUVIA + VPS ARRIBA, CANALES ABAJO)
    ============================================================================ */
-#omnichannel-connections-root {
+:is(#omnichannel-connections-root, #api-operations-cards-root) {
   display: block !important;
   width: 100% !important;
 }
-#omnichannel-connections-root > div {
+:is(#omnichannel-connections-root, #api-operations-cards-root) > div {
   display: grid !important;
   grid-template-columns: 1fr !important;
   gap: 1.25rem !important;
   width: 100% !important;
   align-items: stretch !important;
 }
-#omnichannel-connections-root > div > .config-grid-3 {
+:is(#omnichannel-connections-root, #api-operations-cards-root) > div > .config-grid-3 {
   display: contents !important;
 }
-#omnichannel-connections-root > div > #vps-media-storage-card,
-#omnichannel-connections-root > div > #octuvia-connections-card {
+:is(#omnichannel-connections-root, #api-operations-cards-root) > div > #vps-media-storage-card,
+:is(#omnichannel-connections-root, #api-operations-cards-root) > div > #octuvia-connections-card {
   margin-top: 0 !important;
   margin-bottom: 0 !important;
 }
-#omnichannel-connections-root > div > div:last-child {
+:is(#omnichannel-connections-root, #api-operations-cards-root) > div > div:last-child {
   grid-column: 1 / -1 !important;
 }
 @media (min-width: 1024px) {
-  #omnichannel-connections-root > div {
+  :is(#omnichannel-connections-root, #api-operations-cards-root) > div {
     grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
   }
-  #omnichannel-connections-root > div > #octuvia-connections-card {
+  :is(#omnichannel-connections-root, #api-operations-cards-root) > div > #octuvia-connections-card {
     grid-column: 1 / 2 !important;
     grid-row: 1 !important;
   }
-  #omnichannel-connections-root > div > #vps-media-storage-card {
+  :is(#omnichannel-connections-root, #api-operations-cards-root) > div > #vps-media-storage-card {
     grid-column: 2 / 3 !important;
     grid-row: 1 !important;
   }

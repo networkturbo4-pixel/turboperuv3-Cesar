@@ -218,6 +218,22 @@ function renderConnectionsIntoContainer(): void {
     apiFetch,
     rerender: () => renderConnectionsIntoContainer(),
   });
+
+  // Mover tarjetas operativas (SmartOLT y Almacenamiento VPS) hacia el apartado "API Operaciones"
+  const opsContainer = document.getElementById('api-operations-cards-root');
+  if (opsContainer) {
+    opsContainer.innerHTML = '';
+    const smartOltCard = container.querySelector('#smartolt-config-card') as HTMLElement | null;
+    const vpsCard = container.querySelector('#vps-media-storage-card') as HTMLElement | null;
+    if (smartOltCard) {
+      smartOltCard.style.marginTop = '0';
+      opsContainer.appendChild(smartOltCard);
+    }
+    if (vpsCard) {
+      vpsCard.style.marginTop = '0';
+      opsContainer.appendChild(vpsCard);
+    }
+  }
 }
 
 let inboxLoadedOnce = false;
