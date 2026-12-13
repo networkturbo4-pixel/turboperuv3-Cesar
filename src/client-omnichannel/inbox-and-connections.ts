@@ -115,6 +115,125 @@ function findRegisteredCustomerForConv(conv: any): any | null {
   return null;
 }
 
+// Caché ligero de ONUs SmartOLT para mostrar indicador circular de estado en la lista de chats
+let smartOltOnusCache: any[] = [];
+let smartOltOnusLoadedAt = 0;
+let smartOltOnusPromise: Promise<void> | null = null;
+
+function ensureSmartOltOnusLoaded(onReady?: () => void): void {
+  const now = Date.now();
+  if (smartOltOnusLoadedAt > 0 && now - smartOltOnusLoadedAt < 60_000) return;
+  if (smartOltOnusPromise) return;
+  const activeTenant = localStorage.getItem('turbonetwork_active_tenant') || 'turbonetwork';
+  smartOltOnusPromise = fetch('/api/smartolt/onus', {
+    credentials: 'include',
+    headers: { 'x-tenant-id': activeTenant },
+  })
+    .then((r) => (r.ok ? r.json() : null))
+    .then((d) => {
+      const list = Array.isArray(d?.onus) ? d.onus : Array.isArray(d?.data) ? d.data : [];
+      smartOltOnusCache = list;
+      smartOltOnusLoadedAt = Date.now();
+      if (list.length > 0 && onReady) onReady();
+    })
+    .catch(() => {
+      smartOltOnusLoadedAt = Date.now();
+    })
+    .finally(() => {
+      smartOltOnusPromise = null;
+    });
+}
+
+function findSmartOltOnuForConv(conv: any): any | null {
+  if (!conv) return null;
+  if (smartOltOnusCache.length > 0) {
+    const cust = findRegisteredCustomerForConv(conv);
+    const serial = String(cust?.equipmentSerial || '').trim().toLowerCase();
+    const code = String(cust?.customerCode || '').trim().toLowerCase();
+    const fullName = String(cust?.fullName || conv.contact_name || '').trim().toLowerCase();
+
+    if (serial) {
+      const bySn = smartOltOnusCache.find(
+        (o) =>
+          String(o.sn || '').trim().toLowerCase() === serial ||
+          String(o.externalId || '').trim().toLowerCase() === serial
+      );
+      if (bySn) return bySn;
+    }
+    if (code) {
+      const byCode = smartOltOnusCache.find(
+        (o) =>
+          String(o.externalId || '').trim().toLowerCase() === code ||
+          String(o.name || '').trim().toLowerCase().includes(code)
+      );
+      if (byCode) return byCode;
+    }
+    if (fullName.length >= 5) {
+      const byName = smartOltOnusCache.find((o) => {
+        const on = String(o.name || '').trim().toLowerCase();
+        return on && (on === fullName || on.includes(fullName) || fullName.includes(on));
+      });
+      if (byName) return byName;
+    }
+  }
+
+  // Estados OLT de vista previa exclusivamente para los 4 chats de prueba (+51900000101..104)
+  const h = String(conv.contact_handle || '').replace(/\D/g, '');
+  if (h === '51900000101') return { status: 'Online', signalQuality: 'critical', rxPower: '-29.4 dBm', sn: 'DEMO-CRIT-01' };
+  if (h === '51900000102') return { status: 'Power fail', signalQuality: 'warning', rxPower: '—', sn: 'DEMO-PWR-02' };
+  if (h === '51900000103') return { status: 'LOS', signalQuality: 'critical', rxPower: '—', sn: 'DEMO-LOS-03' };
+  if (h === '51900000104') return { status: 'Online', signalQuality: 'optimal', rxPower: '-18.6 dBm', sn: 'DEMO-OK-04' };
+  return null;
+}
+
+function getOltStatusBadgeHtml(conv: any): string {
+  const onu = findSmartOltOnuForConv(conv);
+  if (!onu) return '';
+
+  const st = String(onu.status || '').toLowerCase();
+  const rxNum = parseFloat(String(onu.rxPower || '').replace(/[^\d.-]/g, ''));
+  const isPowerFail = st.includes('power') || st.includes('dying');
+  const isLos = st.includes('los') || st.includes('wire') || (st.includes('offline') && !isPowerFail);
+  const isCritical =
+    !isLos &&
+    !isPowerFail &&
+    (onu.signalQuality === 'critical' || (Number.isFinite(rxNum) && rxNum <= -27.5));
+
+  // 1. Fibra rota -> Círculo rojo + ícono de fibra rota
+  if (isLos) {
+    return `<span class="m3-olt-dot is-los" title="OLT: Fibra rota / LOS (${escapeHtml(onu.sn || onu.status)})">
+      <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M3 12h4l2-3 1 6"/>
+        <path d="M14 9l2 6 2-3h3"/>
+        <path d="M10 5l4 14"/>
+      </svg>
+    </span>`;
+  }
+  // 2. Falta energía -> Círculo naranja/amarillo + ícono de rayito
+  if (isPowerFail) {
+    return `<span class="m3-olt-dot is-power" title="OLT: Falta de energía / Power Fail (${escapeHtml(onu.sn || onu.status)})">
+      <svg viewBox="0 0 24 24" width="12" height="12" fill="currentColor" aria-hidden="true">
+        <path d="M13 2L4 14h7l-1 8 9-12h-7l1-8z"/>
+      </svg>
+    </span>`;
+  }
+  // 3. Señal crítica -> Círculo rojo + ícono de prohibido
+  if (isCritical) {
+    return `<span class="m3-olt-dot is-critical" title="OLT: Señal crítica (${escapeHtml(onu.rxPower || 'Baja')})">
+      <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <circle cx="12" cy="12" r="8"/>
+        <path d="M6.34 6.34l11.32 11.32"/>
+      </svg>
+    </span>`;
+  }
+  // 4. OK / Online -> Círculo verde + check
+  return `<span class="m3-olt-dot is-ok" title="OLT: Online OK (${escapeHtml(onu.rxPower || 'Óptima')})">
+    <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <path d="M5 13l4 4L19 7"/>
+    </svg>
+  </span>`;
+}
+
 function applyBotComposerLock(mode: 'bot' | 'human' | 'paused'): void {
   const locked = mode === 'bot';
   const btn = document.getElementById('btn-toggle-conv-bot-mode') as HTMLButtonElement | null;
@@ -719,6 +838,7 @@ export function renderOmnichannelInboxModuleHtml(
     .map((c) => {
       const isSelected = activeConv?.id === c.id;
       const initials = computeCleanInitials(c.contact_name, 'WA');
+      const oltBadgeHtml = getOltStatusBadgeHtml(c);
 
       const itemTags = parseTagsJson(c.tags_json);
       const visibleTags = itemTags.slice(0, 2);
@@ -743,6 +863,7 @@ export function renderOmnichannelInboxModuleHtml(
             <div style="display:flex;align-items:center;justify-content:space-between;gap:0.4rem;">
               <strong style="font-size:0.86rem;color:var(--text-primary);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:inline-flex;align-items:center;gap:0.35rem;">
                 <span>${c.contact_name}</span>
+                ${oltBadgeHtml}
                 ${waLineLabel ? `<span class="conv-line-badge" title="Línea: ${escapeHtml(waLineLabel)}">${escapeHtml(waLineLabel)}</span>` : ''}
               </strong>
               <span style="font-size:0.7rem;color:var(--text-muted);flex:none;">${c.last_message_time}</span>
@@ -1552,6 +1673,7 @@ export function renderOmnichannelInboxModuleHtml(
                 <div style="min-width:0;">
                   <div style="display:flex;align-items:center;gap:0.45rem;flex-wrap:wrap;">
                     <strong style="font-size:0.92rem;">${activeConv.contact_name}</strong>
+                    ${getOltStatusBadgeHtml(activeConv)}
                     <span style="font-size:0.74rem;color:var(--text-muted);">(${activeConv.contact_handle})</span>
                     ${
                       assignedUser
@@ -1944,6 +2066,7 @@ export function renderOmnichannelInboxModuleHtml(
                   activeTab: resolvedTab,
                   tags: sub.tags,
                   notes: convNotes,
+                  messages: activeMessages,
                   draftNote: sub.crmNoteDraft || '',
                 });
               })()}
@@ -4904,28 +5027,69 @@ export function bindOmnichannelInboxEvents(callbacks: {
     rerender();
   });
 
-  // Bind Panel CRM Derecho unificado
+  // Cargar estados OLT en segundo plano para mostrar los indicadores circulares en la lista
+  ensureSmartOltOnusLoaded(() => {
+    if (smartOltOnusCache.length > 0) rerender();
+  });
+
+  // Bind Panel CRM Derecho unificado (con cambio de pestañas AJAX sin recargar todo el chat)
   const activeConvForCrm =
     sub.conversations.find((c) => c.id === sub.selectedConversationId) || sub.conversations[0];
   if (activeConvForCrm) {
-    bindCrmRightPanelEvents({
-      conv: activeConvForCrm,
-      customer: findRegisteredCustomerForConv(activeConvForCrm),
-      users: sub.users,
-      apiFetch,
-      refreshInbox,
-      onSwitchTab: (tab) => {
-        sub.crmRightTab = tab;
-        sub.sideDrawerTab = tab === 'notes' ? 'notes' : 'customer';
-        sub.crmPanelClosedByUser = false;
-        rerender();
-      },
-      onClose: () => {
-        sub.sideDrawerTab = 'none';
-        sub.crmPanelClosedByUser = true;
-        rerender();
-      },
-    });
+    const bindCrmAjaxPanel = () => {
+      const convMsgsForCrm = sub.messages.filter((m) => m.conversation_id === activeConvForCrm.id);
+      bindCrmRightPanelEvents({
+        conv: activeConvForCrm,
+        customer: findRegisteredCustomerForConv(activeConvForCrm),
+        users: sub.users,
+        apiFetch,
+        refreshInbox,
+        onOpenMedia: (opts) => {
+          openMediaLightboxModal({
+            mediaType: opts.mediaType,
+            mediaUrl: opts.mediaUrl,
+            mediaTitle: opts.mediaTitle,
+          });
+        },
+        onSwitchTab: (tab) => {
+          sub.crmRightTab = tab;
+          sub.sideDrawerTab = tab === 'notes' ? 'notes' : 'customer';
+          sub.crmPanelClosedByUser = false;
+          const existingPanel = document.getElementById('crm-right-panel');
+          if (existingPanel) {
+            const matchedCustomer = findRegisteredCustomerForConv(activeConvForCrm);
+            const convNotes = Array.isArray(sub.notes)
+              ? sub.notes.filter((n) => n.conversation_id === activeConvForCrm.id)
+              : [];
+            const nextHtml = renderCrmRightPanelHtml({
+              conv: activeConvForCrm,
+              customer: matchedCustomer,
+              activeTab: tab,
+              tags: sub.tags,
+              notes: convNotes,
+              messages: convMsgsForCrm,
+              draftNote: sub.crmNoteDraft || '',
+            });
+            const tpl = document.createElement('template');
+            tpl.innerHTML = nextHtml.trim();
+            const nextPanel = tpl.content.querySelector('#crm-right-panel') as HTMLElement | null;
+            if (nextPanel) {
+              nextPanel.classList.add('is-ajax-swap');
+              existingPanel.replaceWith(nextPanel);
+              bindCrmAjaxPanel();
+              return;
+            }
+          }
+          rerender();
+        },
+        onClose: () => {
+          sub.sideDrawerTab = 'none';
+          sub.crmPanelClosedByUser = true;
+          rerender();
+        },
+      });
+    };
+    bindCrmAjaxPanel();
   }
 
   // Banner de mensaje fijado: ir al mensaje o desfijar

@@ -2,6 +2,7 @@ import {
   ConversationNoteItem,
   CrmTagItem,
   OmnichannelConversation,
+  OmnichannelMessage,
   UserItem,
 } from './types';
 import { showSystemToast } from './theme-engine';
@@ -46,6 +47,7 @@ export interface CrmPanelRenderInput {
   activeTab: CrmRightTab;
   tags: CrmTagItem[];
   notes: ConversationNoteItem[];
+  messages?: OmnichannelMessage[];
   draftNote?: string;
 }
 
@@ -56,10 +58,131 @@ export interface CrmPanelRenderInput {
  * 3) Etiquetas y Notas (gestión de etiquetas CRM + notas internas del chat)
  */
 export function renderCrmRightPanelHtml(input: CrmPanelRenderInput): string {
-  const { conv, customer, activeTab, tags, notes, draftNote = '' } = input;
+  const { conv, customer, activeTab, tags, notes, messages = [], draftNote = '' } = input;
   const convTags = new Set<string>(Array.isArray(conv.tags) ? conv.tags : []);
   const chatTags = tags.filter((t) => t.scope === 'chat' || t.scope === 'both');
   const monthsActive = customer ? calcMonthsActive(customer) : 0;
+
+  // Extraer galería de imágenes, videos y documentos del historial del chat
+  const mediaVisualItems = messages
+    .filter((m) => (m.media_type === 'image' || m.media_type === 'video') && Boolean(m.media_url))
+    .slice()
+    .reverse();
+  const docItems = messages
+    .filter((m) => m.media_type === 'document' && Boolean(m.media_url))
+    .slice()
+    .reverse();
+  const totalGalleryCount = mediaVisualItems.length + docItems.length;
+
+  const renderGalleryTile = (m: OmnichannelMessage, extraCount = 0) => {
+    const isVideo = m.media_type === 'video';
+    const title = m.media_filename || (isVideo ? 'Video del chat' : 'Imagen del chat');
+    return `
+      <button
+        type="button"
+        class="m3-crm-media-tile js-crm-open-media"
+        data-media-type="${isVideo ? 'video' : 'image'}"
+        data-media-url="${esc(m.media_url)}"
+        data-media-title="${esc(title)}"
+        title="${esc(title)}"
+      >
+        ${
+          isVideo
+            ? `<video src="${esc(m.media_url)}#t=0.1" muted playsinline preload="metadata"></video>
+               <span class="m3-crm-media-play" aria-hidden="true"><i class="ri-play-fill"></i></span>`
+            : `<img src="${esc(m.media_url)}" alt="${esc(title)}" loading="lazy" />`
+        }
+        ${extraCount > 0 ? `<span class="m3-crm-media-more">+${extraCount}</span>` : ''}
+      </button>
+    `;
+  };
+
+  const renderDocRow = (m: OmnichannelMessage) => {
+    const fname = m.media_filename || 'Documento adjunto';
+    const ext = fname.includes('.') ? fname.split('.').pop()?.toUpperCase() || 'DOC' : 'DOC';
+    const isPdf = ext === 'PDF' || String(m.media_mimetype || '').includes('pdf');
+    const isSheet = ['XLS', 'XLSX', 'CSV'].includes(ext);
+    const toneCls = isPdf ? 'is-pdf' : isSheet ? 'is-sheet' : 'is-doc';
+    const iconCls = isPdf ? 'ri-file-pdf-2-line' : isSheet ? 'ri-file-excel-2-line' : 'ri-file-text-line';
+    return `
+      <button
+        type="button"
+        class="m3-crm-doc-row js-crm-open-media"
+        data-media-type="document"
+        data-media-url="${esc(m.media_url)}"
+        data-media-title="${esc(fname)}"
+      >
+        <span class="m3-crm-doc-ico ${toneCls}"><i class="${iconCls}"></i></span>
+        <span class="m3-crm-doc-info">
+          <strong class="m3-crm-doc-name">${esc(fname)}</strong>
+          <span class="m3-crm-doc-meta">${esc(ext)} · ${esc(m.time_label || '')}</span>
+        </span>
+        <i class="ri-external-link-line m3-crm-doc-arrow"></i>
+      </button>
+    `;
+  };
+
+  const galleryCardHtml = `
+    <div class="crm-rp-block" id="crm-rp-media-block">
+      <div class="crm-rp-block-head">
+        <span style="display:inline-flex;align-items:center;gap:6px;">
+          <i class="ri-gallery-line"></i>
+          <span>Multimedia y archivos</span>
+        </span>
+        <span class="crm-rp-count-pill">${totalGalleryCount}</span>
+      </div>
+
+      ${
+        totalGalleryCount === 0
+          ? `<div class="crm-rp-empty">Sin imágenes, videos ni documentos en este chat.</div>`
+          : `
+            <div class="m3-crm-media-subtabs" role="tablist">
+              <button type="button" class="m3-crm-media-subtab js-crm-media-subtab active" data-subtab="media">
+                Fotos y videos (${mediaVisualItems.length})
+              </button>
+              <button type="button" class="m3-crm-media-subtab js-crm-media-subtab" data-subtab="docs">
+                Documentos (${docItems.length})
+              </button>
+            </div>
+
+            <div class="m3-crm-media-pane" id="crm-rp-media-pane-visual">
+              ${
+                mediaVisualItems.length === 0
+                  ? `<div class="crm-rp-empty">No hay imágenes ni videos compartidos.</div>`
+                  : `<div class="m3-crm-media-grid" id="crm-rp-media-grid">
+                      ${mediaVisualItems
+                        .slice(0, 6)
+                        .map((m, i) =>
+                          renderGalleryTile(m, i === 5 && mediaVisualItems.length > 6 ? mediaVisualItems.length - 6 : 0)
+                        )
+                        .join('')}
+                    </div>
+                    ${
+                      mediaVisualItems.length > 6
+                        ? `<div class="m3-crm-media-grid is-hidden" id="crm-rp-media-grid-extra" style="display:none;margin-top:6px;">
+                            ${mediaVisualItems.slice(6).map((m) => renderGalleryTile(m)).join('')}
+                          </div>
+                          <button type="button" id="btn-crm-media-expand" class="m3-crm-media-expand-btn">
+                            Ver todos (${mediaVisualItems.length})
+                          </button>`
+                        : ''
+                    }`
+              }
+            </div>
+
+            <div class="m3-crm-media-pane" id="crm-rp-media-pane-docs" style="display:none;">
+              ${
+                docItems.length === 0
+                  ? `<div class="crm-rp-empty">No hay documentos compartidos.</div>`
+                  : `<div class="m3-crm-doc-list">
+                      ${docItems.map((m) => renderDocRow(m)).join('')}
+                    </div>`
+              }
+            </div>
+          `
+      }
+    </div>
+  `;
 
   const statusBadge = customer
     ? customer.status === 'suspended'
@@ -179,6 +302,9 @@ export function renderCrmRightPanelHtml(input: CrmPanelRenderInput): string {
           <div class="crm-rp-empty">Consultando ONU en SmartOLT…</div>
         </div>
       </div>
+
+      <!-- Galería Multimedia (Imágenes, Videos y Documentos con Visor) -->
+      ${galleryCardHtml}
 
       <!-- Historial de Recibos Mensuales -->
       <div class="crm-rp-block">
@@ -373,6 +499,7 @@ export interface CrmPanelBindCallbacks {
   apiFetch: <T = any>(url: string, init?: RequestInit) => Promise<T>;
   refreshInbox: () => Promise<void>;
   onSwitchTab: (tab: CrmRightTab) => void;
+  onOpenMedia?: (opts: { mediaType: 'image' | 'video' | 'document'; mediaUrl: string; mediaTitle: string }) => void;
   onClose: () => void;
 }
 
@@ -380,11 +507,47 @@ export interface CrmPanelBindCallbacks {
  * Conecta eventos del Panel CRM Derecho y carga de forma asíncrona los recibos mensuales y tickets reales.
  */
 export function bindCrmRightPanelEvents(cb: CrmPanelBindCallbacks): void {
-  const { conv, customer, users = [], apiFetch, refreshInbox, onSwitchTab, onClose } = cb;
+  const { conv, customer, users = [], apiFetch, refreshInbox, onSwitchTab, onOpenMedia, onClose } = cb;
   const panel = document.getElementById('crm-right-panel');
   if (!panel) return;
 
   panel.querySelector('#btn-close-side-drawer')?.addEventListener('click', onClose);
+
+  // Galería Multimedia y Documentos (sub-pestañas + expandir + visor lightbox)
+  panel.querySelectorAll('.js-crm-media-subtab').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const which = (btn as HTMLElement).dataset.subtab || 'media';
+      panel.querySelectorAll('.js-crm-media-subtab').forEach((b) => b.classList.toggle('active', b === btn));
+      const pVisual = panel.querySelector('#crm-rp-media-pane-visual') as HTMLElement | null;
+      const pDocs = panel.querySelector('#crm-rp-media-pane-docs') as HTMLElement | null;
+      if (pVisual) pVisual.style.display = which === 'media' ? 'block' : 'none';
+      if (pDocs) pDocs.style.display = which === 'docs' ? 'block' : 'none';
+    });
+  });
+
+  panel.querySelector('#btn-crm-media-expand')?.addEventListener('click', (e) => {
+    const extra = panel.querySelector('#crm-rp-media-grid-extra') as HTMLElement | null;
+    const btn = e.currentTarget as HTMLButtonElement;
+    if (!extra) return;
+    const isHidden = extra.style.display === 'none';
+    extra.style.display = isHidden ? 'grid' : 'none';
+    btn.textContent = isHidden ? 'Mostrar menos' : 'Ver todos';
+  });
+
+  panel.querySelectorAll('.js-crm-open-media').forEach((el) => {
+    el.addEventListener('click', () => {
+      const node = el as HTMLElement;
+      const mediaType = (node.dataset.mediaType || 'image') as 'image' | 'video' | 'document';
+      const mediaUrl = node.dataset.mediaUrl || '';
+      const mediaTitle = node.dataset.mediaTitle || 'Archivo adjunto';
+      if (!mediaUrl) return;
+      if (onOpenMedia) {
+        onOpenMedia({ mediaType, mediaUrl, mediaTitle });
+      } else {
+        window.open(mediaUrl, '_blank', 'noopener');
+      }
+    });
+  });
 
   // Subir foto manual del contacto (recorte cuadrado 512x512 + compresión VPS)
   const avatarInput = panel.querySelector('#crm-rp-avatar-input') as HTMLInputElement | null;
@@ -881,6 +1044,30 @@ export function bindCrmRightPanelEvents(cb: CrmPanelBindCallbacks): void {
                 </div>`
               : ''
           }
+          <div class="m3-olt-speed-box" id="crm-smartolt-speed-box">
+            <div class="m3-olt-speed-head">
+              <span class="crm-rp-kv-label" style="display:inline-flex;align-items:center;gap:5px;">
+                <span class="m3-live-pulse"></span>
+                <span>Velocidad en tiempo real</span>
+              </span>
+              <button type="button" id="btn-crm-smartolt-speed-refresh" class="m3-olt-mini-btn" title="Actualizar tráfico en vivo">
+                <i class="ri-pulse-line"></i> Live
+              </button>
+            </div>
+            <div class="m3-olt-speed-grid">
+              <div class="m3-olt-speed-pill is-dl">
+                <span class="m3-olt-speed-lbl">↓ Descarga</span>
+                <strong id="crm-smartolt-dl-val" class="m3-olt-speed-num">${esc(onu.downloadSpeed || onu.downloadProfile || '—')}</strong>
+              </div>
+              <div class="m3-olt-speed-pill is-ul">
+                <span class="m3-olt-speed-lbl">↑ Subida</span>
+                <strong id="crm-smartolt-ul-val" class="m3-olt-speed-num">${esc(onu.uploadSpeed || onu.uploadProfile || '—')}</strong>
+              </div>
+            </div>
+            <div id="crm-smartolt-traffic-graph-wrap" class="m3-olt-graph-wrap" style="display:none;">
+              <img id="crm-smartolt-traffic-graph" alt="Tráfico en tiempo real ONU" />
+            </div>
+          </div>
           ${
             onu.uptime || onu.distance
               ? `<div class="crm-rp-kv-row" style="padding:2px 0;">
@@ -896,21 +1083,57 @@ export function bindCrmRightPanelEvents(cb: CrmPanelBindCallbacks): void {
                 </button>`
               : ''
           }
-          <div style="display:flex;gap:5px;margin-top:3px;">
-            <button type="button" class="btn btn-secondary btn-sm js-smartolt-act" data-act="reboot" style="flex:1;justify-content:center;font-size:0.72rem;padding:5px 6px;">
-              <i class="ri-restart-line"></i> Reiniciar
+          <div class="m3-olt-actions-row">
+            <button type="button" class="m3-olt-act-pill is-reboot js-smartolt-act" data-act="reboot" title="Reiniciar ONU remotamente">
+              <i class="ri-restart-line"></i><span>Reiniciar</span>
             </button>
-            <button type="button" class="btn btn-secondary btn-sm js-smartolt-act" data-act="resync" style="flex:1;justify-content:center;font-size:0.72rem;padding:5px 6px;">
-              <i class="ri-refresh-line"></i> Resync
+            <button type="button" class="m3-olt-act-pill ${isDisabled ? 'is-enable' : 'is-suspend'} js-smartolt-act" data-act="${isDisabled ? 'enable' : 'disable'}" title="${isDisabled ? 'Reactivar servicio en OLT' : 'Suspender servicio en OLT'}">
+              <i class="${isDisabled ? 'ri-wifi-line' : 'ri-wifi-off-line'}"></i><span>${isDisabled ? 'Activar' : 'Suspender'}</span>
             </button>
-            <button type="button" class="btn btn-secondary btn-sm js-smartolt-act" data-act="${isDisabled ? 'enable' : 'disable'}" style="flex:1;justify-content:center;font-size:0.72rem;padding:5px 6px;color:${isDisabled ? '#059669' : '#dc2626'};">
-              <i class="${isDisabled ? 'ri-wifi-line' : 'ri-wifi-off-line'}"></i> ${isDisabled ? 'Activar' : 'Cortar'}
+            <button type="button" class="m3-olt-act-pill is-deauth js-smartolt-act" data-act="delete" title="Desautorizar ONU de la OLT">
+              <i class="ri-delete-bin-6-line"></i><span>Desautorizar</span>
             </button>
           </div>
-          <button type="button" id="btn-crm-smartolt-draft" class="btn btn-secondary btn-sm" style="width:100%;justify-content:center;font-size:0.72rem;padding:6px 8px;margin-top:4px;">
+          <button type="button" id="btn-crm-smartolt-draft" class="btn btn-secondary btn-sm" style="width:100%;justify-content:center;font-size:0.72rem;padding:6px 8px;margin-top:4px;border-radius:9999px;">
             <i class="ri-chat-forward-line"></i> Insertar diagnóstico en el chat
           </button>
         `;
+
+        // Cargar velocidad / tráfico en tiempo real de la ONU
+        const loadOnuRealtimeSpeed = async () => {
+          if (!onu.externalId) return;
+          const dlEl = smartBody.querySelector('#crm-smartolt-dl-val');
+          const ulEl = smartBody.querySelector('#crm-smartolt-ul-val');
+          const graphWrap = smartBody.querySelector('#crm-smartolt-traffic-graph-wrap') as HTMLElement | null;
+          const graphImg = smartBody.querySelector('#crm-smartolt-traffic-graph') as HTMLImageElement | null;
+          try {
+            const adv = await apiFetch<any>(`/api/smartolt/onu/${encodeURIComponent(onu.externalId)}/advanced`);
+            const rxRate = adv?.traffic?.download || adv?.rxRate || adv?.downloadRate || adv?.speedProfiles?.download || onu.downloadProfile;
+            const txRate = adv?.traffic?.upload || adv?.txRate || adv?.uploadRate || adv?.speedProfiles?.upload || onu.uploadProfile;
+            if (dlEl && rxRate) dlEl.textContent = String(rxRate);
+            if (ulEl && txRate) ulEl.textContent = String(txRate);
+          } catch {
+            // mantener perfil si /advanced no responde tasas
+          }
+          if (graphWrap && graphImg) {
+            try {
+              const gRes = await apiFetch<{ dataUrl?: string; image?: string }>(
+                `/api/smartolt/onu/${encodeURIComponent(onu.externalId)}/graph/traffic`
+              );
+              const src = gRes?.dataUrl || gRes?.image || '';
+              if (src) {
+                graphImg.src = src;
+                graphWrap.style.display = 'block';
+              }
+            } catch {
+              // gráfico opcional
+            }
+          }
+        };
+        smartBody.querySelector('#btn-crm-smartolt-speed-refresh')?.addEventListener('click', () => {
+          void loadOnuRealtimeSpeed();
+        });
+        void loadOnuRealtimeSpeed();
 
         smartBody.querySelector('#btn-crm-smartolt-link')?.addEventListener('click', async () => {
           if (!customer?.id) return;
@@ -959,19 +1182,29 @@ export function bindCrmRightPanelEvents(cb: CrmPanelBindCallbacks): void {
 
         smartBody.querySelectorAll('.js-smartolt-act').forEach((btn) => {
           btn.addEventListener('click', async () => {
-            const act = (btn as HTMLElement).dataset.act as 'reboot' | 'enable' | 'disable' | 'resync';
+            const act = (btn as HTMLElement).dataset.act as 'reboot' | 'enable' | 'disable' | 'resync' | 'delete';
             if (act === 'disable' && !window.confirm(`¿Suspender la ONU ${onu.sn || onu.externalId} en SmartOLT?`)) {
               return;
             }
+            if (act === 'delete' && !window.confirm(`⚠️ ¿Desautorizar (eliminar) la ONU ${onu.sn || onu.externalId} de la OLT? Esta acción desconectará al cliente.`)) {
+              return;
+            }
+            const btnEl = btn as HTMLButtonElement;
+            const prevHtml = btnEl.innerHTML;
+            btnEl.disabled = true;
+            btnEl.innerHTML = '<i class="ri-loader-4-line ri-spin"></i>';
             try {
               const r = await apiFetch<{ message?: string }>(
                 `/api/smartolt/onu/${encodeURIComponent(onu.externalId)}/${act}`,
                 { method: 'POST' }
               );
-              showSystemToast('SmartOLT', r?.message || 'Comando enviado.', 'success');
+              showSystemToast('SmartOLT', r?.message || 'Comando ejecutado correctamente.', 'success');
               setTimeout(() => void runSmartOltLookup(onu.sn || onu.externalId, true), 1200);
             } catch (err) {
               showSystemToast('Error SmartOLT', (err as Error).message, 'danger');
+            } finally {
+              btnEl.disabled = false;
+              btnEl.innerHTML = prevHtml;
             }
           });
         });

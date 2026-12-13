@@ -12550,3 +12550,886 @@ html.dark #omnichannel-inbox-root .crm-rp-block {
     transition-duration: 0.01ms !important;
   }
 }
+
+/* ============================================================================
+   LAYOUT PC 3 COLUMNAS SEPARADAS (IMAGEN 3) + CRM MÁS ANCHO + AJAX TABS +
+   MÁRGENES MÓVIL + FIX Z-INDEX DRAWER + BADGES OLT Y VELOCIDADES EN VIVO
+   ============================================================================ */
+
+/* Indicadores circulares de estado OLT (OK, Fibra rota, Energía, Señal crítica) */
+#omnichannel-inbox-root .m3-olt-dot {
+  width: 20px;
+  height: 20px;
+  min-width: 20px;
+  border-radius: 9999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: #ffffff;
+  flex-shrink: 0;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.16);
+}
+#omnichannel-inbox-root .m3-olt-dot.is-ok {
+  background: #10b981;
+}
+#omnichannel-inbox-root .m3-olt-dot.is-los {
+  background: #ef4444;
+}
+#omnichannel-inbox-root .m3-olt-dot.is-power {
+  background: linear-gradient(135deg, #f59e0b 0%, #f97316 100%);
+}
+#omnichannel-inbox-root .m3-olt-dot.is-critical {
+  background: #dc2626;
+}
+
+/* Velocidad en tiempo real ONU + Botones de acceso rápido M3 en CRM */
+#omnichannel-inbox-root .m3-olt-speed-box {
+  background: var(--m3-surface-container-low);
+  border: 1px solid var(--m3-outline-variant);
+  border-radius: 16px;
+  padding: 10px 11px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+html.dark #omnichannel-inbox-root .m3-olt-speed-box {
+  background: var(--m3-surface-container-high);
+}
+#omnichannel-inbox-root .m3-olt-speed-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+#omnichannel-inbox-root .m3-live-pulse {
+  width: 7px;
+  height: 7px;
+  border-radius: 9999px;
+  background: #10b981;
+  box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.22);
+}
+#omnichannel-inbox-root .m3-olt-mini-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 9px;
+  border-radius: 9999px;
+  border: 1px solid var(--m3-outline-variant);
+  background: var(--m3-surface-container-lowest);
+  color: var(--m3-on-surface-variant);
+  font-size: 0.68rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: transform 130ms var(--m3-emphasized), background-color 150ms var(--m3-standard);
+}
+#omnichannel-inbox-root .m3-olt-mini-btn:active {
+  transform: scale(0.93);
+}
+#omnichannel-inbox-root .m3-olt-speed-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+#omnichannel-inbox-root .m3-olt-speed-pill {
+  padding: 7px 10px;
+  border-radius: 14px;
+  background: var(--m3-surface-container-lowest);
+  border: 1px solid var(--m3-outline-variant);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+html.dark #omnichannel-inbox-root .m3-olt-speed-pill {
+  background: var(--m3-surface-container);
+}
+#omnichannel-inbox-root .m3-olt-speed-lbl {
+  font-size: 0.66rem;
+  font-weight: 600;
+  color: var(--m3-on-surface-variant);
+}
+#omnichannel-inbox-root .m3-olt-speed-num {
+  font-family: 'JetBrains Mono', ui-monospace, monospace;
+  font-size: 0.78rem;
+  font-weight: 800;
+  color: var(--m3-on-surface);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#omnichannel-inbox-root .m3-olt-speed-pill.is-dl .m3-olt-speed-num {
+  color: #059669;
+}
+html.dark #omnichannel-inbox-root .m3-olt-speed-pill.is-dl .m3-olt-speed-num {
+  color: #34d399;
+}
+#omnichannel-inbox-root .m3-olt-speed-pill.is-ul .m3-olt-speed-num {
+  color: #2563eb;
+}
+html.dark #omnichannel-inbox-root .m3-olt-speed-pill.is-ul .m3-olt-speed-num {
+  color: #60a5fa;
+}
+#omnichannel-inbox-root .m3-olt-graph-wrap {
+  border-radius: 12px;
+  overflow: hidden;
+  border: 1px solid var(--m3-outline-variant);
+  background: #ffffff;
+}
+#omnichannel-inbox-root .m3-olt-graph-wrap img {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+
+/* Fila de botones rápidos OLT (Reiniciar, Suspender, Desautorizar) */
+#omnichannel-inbox-root .m3-olt-actions-row {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+  margin-top: 4px;
+}
+#omnichannel-inbox-root .m3-olt-act-pill {
+  height: 36px;
+  padding: 0 8px;
+  border-radius: 9999px;
+  border: 1px solid transparent;
+  font-size: 0.72rem;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: transform 140ms var(--m3-emphasized), filter 150ms ease, background-color 160ms ease;
+}
+#omnichannel-inbox-root .m3-olt-act-pill:active:not(:disabled) {
+  transform: scale(0.94);
+}
+#omnichannel-inbox-root .m3-olt-act-pill:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+#omnichannel-inbox-root .m3-olt-act-pill.is-reboot {
+  background: rgba(245, 158, 11, 0.16);
+  color: #b45309;
+  border-color: rgba(245, 158, 11, 0.28);
+}
+html.dark #omnichannel-inbox-root .m3-olt-act-pill.is-reboot {
+  color: #fbbf24;
+}
+#omnichannel-inbox-root .m3-olt-act-pill.is-suspend {
+  background: rgba(244, 63, 94, 0.14);
+  color: #be123c;
+  border-color: rgba(244, 63, 94, 0.25);
+}
+html.dark #omnichannel-inbox-root .m3-olt-act-pill.is-suspend {
+  color: #fda4af;
+}
+#omnichannel-inbox-root .m3-olt-act-pill.is-enable {
+  background: rgba(16, 185, 129, 0.16);
+  color: #047857;
+  border-color: rgba(16, 185, 129, 0.28);
+}
+html.dark #omnichannel-inbox-root .m3-olt-act-pill.is-enable {
+  color: #6ee7b7;
+}
+#omnichannel-inbox-root .m3-olt-act-pill.is-deauth {
+  background: rgba(220, 38, 38, 0.12);
+  color: #b91c1c;
+  border-color: rgba(220, 38, 38, 0.25);
+}
+html.dark #omnichannel-inbox-root .m3-olt-act-pill.is-deauth {
+  color: #fca5a5;
+}
+
+/* Animación suave AJAX al cambiar de pestaña en el CRM sin recargar el panel entero */
+@keyframes m3TabAjaxFade {
+  0% { opacity: 0; transform: translateY(6px); }
+  100% { opacity: 1; transform: translateY(0); }
+}
+#omnichannel-inbox-root #crm-right-panel.is-ajax-swap {
+  animation: none !important;
+}
+#omnichannel-inbox-root #crm-right-panel.is-ajax-swap .crm-rp-section {
+  animation: m3TabAjaxFade 180ms var(--m3-emphasized-decel) both;
+}
+
+/* Tarjetas individuales limpias en la lista de chats (.conv-item) */
+#omnichannel-inbox-root .conv-item {
+  margin: 5px 10px !important;
+  padding: 11px 12px !important;
+  width: calc(100% - 20px) !important;
+  border-radius: 18px !important;
+  background: var(--m3-surface-container-lowest) !important;
+  border: 1px solid var(--m3-outline-variant) !important;
+  box-shadow: var(--m3-elev-1) !important;
+  transition: transform 150ms var(--m3-emphasized), background-color 180ms var(--m3-standard), border-color 180ms var(--m3-standard), box-shadow 180ms var(--m3-standard) !important;
+}
+html.dark #omnichannel-inbox-root .conv-item {
+  background: var(--m3-surface-container) !important;
+}
+#omnichannel-inbox-root .conv-item:active {
+  transform: scale(0.98) !important;
+}
+#omnichannel-inbox-root .conv-item.active {
+  background: var(--m3-primary-container) !important;
+  border-color: rgba(var(--brand-primary-rgb, 37, 99, 235), 0.32) !important;
+  box-shadow: var(--m3-elev-2) !important;
+}
+@media (hover: hover) and (pointer: fine) {
+  #omnichannel-inbox-root .conv-item:hover:not(.active) {
+    border-color: rgba(var(--brand-primary-rgb, 37, 99, 235), 0.25) !important;
+    box-shadow: var(--m3-elev-2) !important;
+  }
+}
+
+/* DESKTOP (>= 1025px): 3 columnas flotantes separadas estilo Imagen 3 + CRM más ancho */
+@media (min-width: 1025px) {
+  #omnichannel-inbox-root .omnichannel-shell {
+    background: transparent !important;
+    border: none !important;
+    box-shadow: none !important;
+    border-radius: 0 !important;
+    gap: 14px !important;
+    padding: 4px !important;
+    overflow: visible !important;
+  }
+  #omnichannel-inbox-root .inbox-sidebar {
+    background: transparent !important;
+    border-right: none !important;
+    border: none !important;
+    gap: 4px !important;
+  }
+  #omnichannel-inbox-root .inbox-filter-bar {
+    background: transparent !important;
+    border-bottom: none !important;
+    padding: 0 0 6px 0 !important;
+  }
+  #omnichannel-inbox-root .chat-pane {
+    gap: 14px !important;
+    background: transparent !important;
+    overflow: visible !important;
+  }
+  #omnichannel-inbox-root .chat-main-column,
+  #omnichannel-inbox-root #chat-main-column {
+    border-radius: 26px !important;
+    border: 1px solid var(--m3-outline-variant) !important;
+    box-shadow: var(--m3-elev-1) !important;
+    overflow: hidden !important;
+  }
+  #omnichannel-inbox-root #crm-right-panel,
+  #omnichannel-inbox-root .chat-side-drawer.crm-right-panel,
+  #omnichannel-inbox-root .chat-side-drawer.open.crm-right-panel {
+    width: 385px !important;
+    min-width: 370px !important;
+    max-width: 410px !important;
+    border-radius: 26px !important;
+    border: 1px solid var(--m3-outline-variant) !important;
+    box-shadow: var(--m3-elev-1) !important;
+    background: var(--m3-surface-container-low) !important;
+    overflow: hidden !important;
+  }
+}
+@media (min-width: 1025px) and (max-width: 1279px) {
+  #omnichannel-inbox-root #crm-right-panel,
+  #omnichannel-inbox-root .chat-side-drawer.crm-right-panel,
+  #omnichannel-inbox-root .chat-side-drawer.open.crm-right-panel {
+    width: 345px !important;
+    min-width: 330px !important;
+  }
+}
+
+/* FIX IMAGEN 2: CRM Drawer en móvil/tablet SIEMPRE encima del backdrop (sin blur encima) */
+@media (max-width: 1024px) {
+  #omnichannel-inbox-root .chat-side-drawer-backdrop {
+    z-index: 990 !important;
+  }
+  #omnichannel-inbox-root #crm-right-panel.open,
+  #omnichannel-inbox-root .chat-side-drawer.open.crm-right-panel {
+    z-index: 1005 !important;
+    width: min(100vw, 410px) !important;
+    max-width: 100vw !important;
+    height: 100dvh !important;
+    max-height: 100dvh !important;
+    top: 0 !important;
+    bottom: 0 !important;
+    right: 0 !important;
+    left: auto !important;
+    border-radius: 24px 0 0 24px !important;
+  }
+}
+
+/* FIX IMAGEN 1: Márgenes cómodos a los costados en móvil + tarjetas de ticket sin desbordar */
+@media (max-width: 768px) {
+  #omnichannel-inbox-root .inbox-conversations-list {
+    padding: 6px 4px 86px 4px !important;
+  }
+  #omnichannel-inbox-root .conv-item {
+    margin: 5px 12px !important;
+    width: calc(100% - 24px) !important;
+  }
+  #omnichannel-inbox-root .chat-messages-scroller,
+  #omnichannel-inbox-root #chat-messages-scroller {
+    padding-left: 14px !important;
+    padding-right: 14px !important;
+    overflow-x: hidden !important;
+  }
+  #omnichannel-inbox-root .chat-msg-row {
+    max-width: 100% !important;
+    box-sizing: border-box !important;
+  }
+  #omnichannel-inbox-root .chat-msg-bubble {
+    max-width: min(88%, calc(100vw - 36px)) !important;
+    box-sizing: border-box !important;
+  }
+  #omnichannel-inbox-root .inchat-ticket-widget {
+    width: 100% !important;
+    min-width: 0 !important;
+    max-width: calc(100vw - 32px) !important;
+    box-sizing: border-box !important;
+  }
+  #omnichannel-inbox-root .chat-composer-area {
+    padding: 8px 14px calc(12px + env(safe-area-inset-bottom, 0px)) !important;
+  }
+  #omnichannel-inbox-root #crm-right-panel.open,
+  #omnichannel-inbox-root .chat-side-drawer.open.crm-right-panel {
+    width: 100vw !important;
+    border-radius: 0 !important;
+  }
+}
+
+/* ============================================================================
+   REDISEÑO WHATSAPP WEB MODERNO × MATERIAL DESIGN 3 (REFERENCIA @SIREN.UIX)
+   Panel izquierdo con cabecera tonal suave + lista limpia sin cajas pesadas,
+   chat central con patrón sutil + burbujas limpias + botón enviar redondeado,
+   y panel derecho CRM tipo Community Info con hero tonal suave y divisores.
+   ============================================================================ */
+
+/* Fondo principal unificado limpio en PC (blanco puro con bordes suaves 24px) */
+@media (min-width: 1025px) {
+  #omnichannel-inbox-root .omnichannel-shell {
+    background: #ffffff !important;
+    border: 1px solid rgba(15, 23, 42, 0.07) !important;
+    border-radius: 24px !important;
+    box-shadow: 0 12px 36px -14px rgba(15, 23, 42, 0.10), 0 1px 3px rgba(15, 23, 42, 0.04) !important;
+    gap: 0 !important;
+    padding: 0 !important;
+    overflow: hidden !important;
+  }
+  html.dark #omnichannel-inbox-root .omnichannel-shell {
+    background: #141820 !important;
+    border-color: rgba(255, 255, 255, 0.08) !important;
+    box-shadow: 0 16px 44px -14px rgba(0, 0, 0, 0.65) !important;
+  }
+
+  /* 1. Sidebar izquierdo: columna blanca con cabecera tonal suave */
+  #omnichannel-inbox-root .inbox-sidebar {
+    background: #ffffff !important;
+    border-right: 1px solid rgba(15, 23, 42, 0.07) !important;
+    padding: 12px 10px 8px 10px !important;
+    gap: 8px !important;
+  }
+  html.dark #omnichannel-inbox-root .inbox-sidebar {
+    background: #141820 !important;
+    border-right-color: rgba(255, 255, 255, 0.07) !important;
+  }
+
+  #omnichannel-inbox-root .inbox-filter-bar {
+    background: linear-gradient(180deg, rgba(var(--brand-primary-rgb, 37, 99, 235), 0.10) 0%, rgba(var(--brand-primary-rgb, 37, 99, 235), 0.03) 100%) !important;
+    border: 1px solid rgba(var(--brand-primary-rgb, 37, 99, 235), 0.10) !important;
+    border-radius: 20px !important;
+    padding: 10px 10px 8px 10px !important;
+    margin: 0 !important;
+  }
+  html.dark #omnichannel-inbox-root .inbox-filter-bar {
+    background: linear-gradient(180deg, rgba(var(--brand-primary-rgb, 37, 99, 235), 0.16) 0%, rgba(var(--brand-primary-rgb, 37, 99, 235), 0.05) 100%) !important;
+    border-color: rgba(255, 255, 255, 0.07) !important;
+  }
+
+  /* Píldora de canales dentro de la cabecera tonal (estilo All Chats | Personal | Team) */
+  html:not(.dark) #omnichannel-inbox-root .channel-pills-row,
+  #omnichannel-inbox-root .channel-pills-row {
+    width: 100% !important;
+    max-width: 100% !important;
+    margin: 0 0 8px 0 !important;
+    padding: 4px !important;
+    border-radius: 9999px !important;
+    background: rgba(255, 255, 255, 0.72) !important;
+    border: 1px solid rgba(15, 23, 42, 0.05) !important;
+  }
+  html.dark #omnichannel-inbox-root .channel-pills-row {
+    background: rgba(15, 18, 26, 0.55) !important;
+    border-color: rgba(255, 255, 255, 0.08) !important;
+  }
+  html:not(.dark) #omnichannel-inbox-root .channel-pills-row .channel-filter-pill.active {
+    background: #ffffff !important;
+    color: var(--brand-primary, #2563eb) !important;
+    box-shadow: 0 2px 8px rgba(15, 23, 42, 0.09) !important;
+  }
+  html:not(.dark) #omnichannel-inbox-root .channel-pills-row .channel-filter-pill.active svg,
+  html:not(.dark) #omnichannel-inbox-root .channel-pills-row .channel-filter-pill.active i {
+    color: var(--brand-primary, #2563eb) !important;
+    stroke: var(--brand-primary, #2563eb) !important;
+  }
+  html:not(.dark) #omnichannel-inbox-root .channel-pills-row .channel-filter-pill.active .channel-slot-badge {
+    background: var(--brand-primary, #2563eb) !important;
+    color: #ffffff !important;
+  }
+
+  /* 2. Panel Central de Chat: limpio con borde suave y separación natural */
+  #omnichannel-inbox-root .chat-pane {
+    gap: 0 !important;
+    background: #ffffff !important;
+  }
+  html.dark #omnichannel-inbox-root .chat-pane {
+    background: #141820 !important;
+  }
+  #omnichannel-inbox-root .chat-main-column,
+  #omnichannel-inbox-root #chat-main-column {
+    border-radius: 0 !important;
+    border: none !important;
+    box-shadow: none !important;
+  }
+
+  /* 3. Panel Derecho CRM: estilo Community Info ancho y limpio */
+  #omnichannel-inbox-root #crm-right-panel,
+  #omnichannel-inbox-root .chat-side-drawer.crm-right-panel,
+  #omnichannel-inbox-root .chat-side-drawer.open.crm-right-panel {
+    width: 390px !important;
+    min-width: 375px !important;
+    max-width: 410px !important;
+    border-radius: 0 !important;
+    border: none !important;
+    border-left: 1px solid rgba(15, 23, 42, 0.07) !important;
+    box-shadow: none !important;
+    background: #ffffff !important;
+  }
+  html.dark #omnichannel-inbox-root #crm-right-panel,
+  html.dark #omnichannel-inbox-root .chat-side-drawer.crm-right-panel,
+  html.dark #omnichannel-inbox-root .chat-side-drawer.open.crm-right-panel {
+    background: #141820 !important;
+    border-left-color: rgba(255, 255, 255, 0.07) !important;
+  }
+}
+
+/* Filas de conversación limpias (sin bordes duros, selección tonal suave como referencia) */
+#omnichannel-inbox-root .conv-item {
+  margin: 2px 4px !important;
+  padding: 10px 12px !important;
+  width: calc(100% - 8px) !important;
+  border-radius: 16px !important;
+  background: transparent !important;
+  border: 1px solid transparent !important;
+  box-shadow: none !important;
+}
+#omnichannel-inbox-root .conv-item.active {
+  background: rgba(var(--brand-primary-rgb, 37, 99, 235), 0.11) !important;
+  border-color: transparent !important;
+  box-shadow: none !important;
+}
+html.dark #omnichannel-inbox-root .conv-item.active {
+  background: rgba(var(--brand-primary-rgb, 37, 99, 235), 0.22) !important;
+}
+@media (hover: hover) and (pointer: fine) {
+  #omnichannel-inbox-root .conv-item:hover:not(.active) {
+    background: rgba(15, 23, 42, 0.035) !important;
+    border-color: transparent !important;
+    box-shadow: none !important;
+  }
+  html.dark #omnichannel-inbox-root .conv-item:hover:not(.active) {
+    background: rgba(255, 255, 255, 0.05) !important;
+  }
+}
+
+/* Lienzo del chat con patrón geométrico sutil estilo WhatsApp Web moderno */
+#omnichannel-inbox-root .chat-messages-scroller,
+#omnichannel-inbox-root #chat-messages-scroller {
+  background-color: #f6f7f9 !important;
+  background-image: radial-gradient(rgba(15, 23, 42, 0.055) 1px, transparent 1px) !important;
+  background-size: 22px 22px !important;
+}
+html.dark #omnichannel-inbox-root .chat-messages-scroller,
+html.dark #omnichannel-inbox-root #chat-messages-scroller {
+  background-color: #0e1117 !important;
+  background-image: radial-gradient(rgba(255, 255, 255, 0.045) 1px, transparent 1px) !important;
+  background-size: 22px 22px !important;
+}
+
+/* Burbujas estilo referencia: contraste WCAG alto en MODO CLARO y MODO OSCURO */
+html:not(.dark) #omnichannel-inbox-root .chat-msg-row.incoming .chat-msg-bubble {
+  background: #ffffff !important;
+  background-color: #ffffff !important;
+  color: #0f172a !important;
+  border: 1px solid rgba(15, 23, 42, 0.08) !important;
+  border-radius: 18px 18px 18px 4px !important;
+  box-shadow: 0 2px 8px -2px rgba(15, 23, 42, 0.07) !important;
+}
+html.dark #omnichannel-inbox-root .chat-msg-row.incoming .chat-msg-bubble {
+  background: #1f2532 !important;
+  background-color: #1f2532 !important;
+  color: #f1f5f9 !important;
+  border: 1px solid rgba(255, 255, 255, 0.09) !important;
+  border-radius: 18px 18px 18px 4px !important;
+  box-shadow: 0 2px 10px -2px rgba(0, 0, 0, 0.45) !important;
+}
+html.dark #omnichannel-inbox-root .chat-msg-row.incoming .chat-msg-bubble .chat-msg-meta,
+html.dark #omnichannel-inbox-root .chat-msg-row.incoming .chat-msg-bubble .chat-msg-time {
+  color: #94a3b8 !important;
+}
+
+/* Burbujas salientes (humano y bot): máxima especificidad para vencer legacy :not(.is-chatbot) */
+html:not(.dark) #omnichannel-inbox-root .chat-msg-row.outgoing .chat-msg-bubble,
+html:not(.dark) #omnichannel-inbox-root .chat-msg-row.outgoing:not(.is-chatbot) .chat-msg-bubble,
+html:not(.dark) #omnichannel-inbox-root .chat-msg-row.outgoing.is-chatbot .chat-msg-bubble,
+html.dark #omnichannel-inbox-root .chat-msg-row.outgoing .chat-msg-bubble,
+html.dark #omnichannel-inbox-root .chat-msg-row.outgoing:not(.is-chatbot) .chat-msg-bubble,
+html.dark #omnichannel-inbox-root .chat-msg-row.outgoing.is-chatbot .chat-msg-bubble {
+  background: var(--brand-primary, #2563eb) !important;
+  background-color: var(--brand-primary, #2563eb) !important;
+  background-image: none !important;
+  color: #ffffff !important;
+  border: none !important;
+  border-radius: 18px 18px 4px 18px !important;
+  box-shadow: 0 4px 14px -4px rgba(var(--brand-primary-rgb, 37, 99, 235), 0.42) !important;
+}
+#omnichannel-inbox-root .chat-msg-row.outgoing .chat-msg-bubble .chat-msg-body,
+#omnichannel-inbox-root .chat-msg-row.outgoing .chat-msg-bubble .chat-msg-text,
+#omnichannel-inbox-root .chat-msg-row.outgoing .chat-msg-bubble .chat-msg-sender,
+#omnichannel-inbox-root .chat-msg-row.outgoing .chat-msg-bubble p,
+#omnichannel-inbox-root .chat-msg-row.outgoing .chat-msg-bubble a {
+  color: #ffffff !important;
+}
+#omnichannel-inbox-root .chat-msg-row.outgoing .chat-msg-bubble .chat-msg-meta,
+#omnichannel-inbox-root .chat-msg-row.outgoing .chat-msg-bubble .chat-msg-time,
+#omnichannel-inbox-root .chat-msg-row.outgoing .chat-msg-bubble .chat-msg-channel-label,
+#omnichannel-inbox-root .chat-msg-row.outgoing .chat-msg-bubble .msg-time {
+  color: rgba(255, 255, 255, 0.85) !important;
+}
+#omnichannel-inbox-root .chat-msg-row.outgoing .chat-msg-bubble .msg-ticks svg,
+#omnichannel-inbox-root .chat-msg-row.outgoing .chat-msg-bubble .chat-read-ticks {
+  color: #bae6fd !important;
+}
+
+/* Botones circulares de acción rápida al lado de cada mensaje (contraste nítido en claro y oscuro) */
+html:not(.dark) #omnichannel-inbox-root .chat-msg-actions-group button,
+html:not(.dark) #omnichannel-inbox-root .chat-msg-action-btn {
+  background: #ffffff !important;
+  color: #334155 !important;
+  border: 1px solid rgba(15, 23, 42, 0.10) !important;
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.08) !important;
+}
+html:not(.dark) #omnichannel-inbox-root .chat-msg-actions-group button svg,
+html:not(.dark) #omnichannel-inbox-root .chat-msg-actions-group button i {
+  color: #334155 !important;
+  stroke: #334155 !important;
+}
+html.dark #omnichannel-inbox-root .chat-msg-actions-group button,
+html.dark #omnichannel-inbox-root .chat-msg-action-btn {
+  background: #242a38 !important;
+  color: #e2e8f0 !important;
+  border: 1px solid rgba(255, 255, 255, 0.12) !important;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.45) !important;
+}
+html.dark #omnichannel-inbox-root .chat-msg-actions-group button svg,
+html.dark #omnichannel-inbox-root .chat-msg-actions-group button i {
+  color: #e2e8f0 !important;
+  stroke: #e2e8f0 !important;
+}
+
+/* Contraste reforzado en modo oscuro para cabecera, lista y CRM */
+html.dark #omnichannel-inbox-root .chat-contact-bar strong,
+html.dark #omnichannel-inbox-root .conv-item strong,
+html.dark #omnichannel-inbox-root .crm-rp-name,
+html.dark #omnichannel-inbox-root .crm-rp-kv-val,
+html.dark #omnichannel-inbox-root .crm-rp-block-head span {
+  color: #f8fafc !important;
+}
+html.dark #omnichannel-inbox-root .conv-item p,
+html.dark #omnichannel-inbox-root .crm-rp-sub,
+html.dark #omnichannel-inbox-root .crm-rp-kv-label,
+html.dark #omnichannel-inbox-root .crm-rp-hero-loc {
+  color: #cbd5e1 !important;
+}
+html.dark #omnichannel-inbox-root .chat-header-action-btn {
+  color: #f1f5f9 !important;
+}
+html.dark #omnichannel-inbox-root .chat-header-action-btn.active {
+  background: rgba(var(--brand-primary-rgb, 37, 99, 235), 0.28) !important;
+  color: #bfdbfe !important;
+  border-color: rgba(var(--brand-primary-rgb, 37, 99, 235), 0.45) !important;
+}
+html:not(.dark) #omnichannel-inbox-root .chat-header-action-btn {
+  color: #1e293b !important;
+}
+html:not(.dark) #omnichannel-inbox-root .chat-header-action-btn.active {
+  background: rgba(var(--brand-primary-rgb, 37, 99, 235), 0.12) !important;
+  color: var(--brand-primary, #2563eb) !important;
+  border-color: rgba(var(--brand-primary-rgb, 37, 99, 235), 0.25) !important;
+}
+
+/* Botones de cabecera del chat circulares limpios (estilo Imagen 1) */
+#omnichannel-inbox-root .chat-contact-bar {
+  background: #ffffff !important;
+  border-bottom: 1px solid rgba(15, 23, 42, 0.06) !important;
+  box-shadow: none !important;
+}
+html.dark #omnichannel-inbox-root .chat-contact-bar {
+  background: #141820 !important;
+  border-bottom-color: rgba(255, 255, 255, 0.07) !important;
+}
+#omnichannel-inbox-root .chat-header-action-btn {
+  background: #ffffff !important;
+  border: 1px solid rgba(15, 23, 42, 0.09) !important;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04) !important;
+}
+html.dark #omnichannel-inbox-root .chat-header-action-btn {
+  background: #1d222c !important;
+  border-color: rgba(255, 255, 255, 0.09) !important;
+}
+
+/* Compositor moderno limpio (estilo Imagen 1 y 4: barra blanca + botón enviar cuadrado redondeado) */
+#omnichannel-inbox-root .chat-composer-pill.chat-composer-card {
+  border-radius: 20px !important;
+  background: #ffffff !important;
+  border: 1px solid rgba(15, 23, 42, 0.09) !important;
+  box-shadow: 0 6px 22px -8px rgba(15, 23, 42, 0.12), 0 1px 3px rgba(15, 23, 42, 0.04) !important;
+  padding: 6px 8px !important;
+}
+html.dark #omnichannel-inbox-root .chat-composer-pill.chat-composer-card {
+  background: #1b202a !important;
+  border-color: rgba(255, 255, 255, 0.10) !important;
+}
+#omnichannel-inbox-root .chat-action-btn.is-send {
+  border-radius: 14px !important;
+}
+
+/* Panel CRM Derecho: Hero tonal suave (Community Info) + secciones separadas por línea sutil */
+#omnichannel-inbox-root .crm-rp-hero-card {
+  background: linear-gradient(180deg, rgba(var(--brand-primary-rgb, 37, 99, 235), 0.10) 0%, rgba(var(--brand-primary-rgb, 37, 99, 235), 0.03) 100%) !important;
+  border: 1px solid rgba(var(--brand-primary-rgb, 37, 99, 235), 0.10) !important;
+  border-radius: 22px !important;
+  box-shadow: none !important;
+  padding: 20px 16px !important;
+}
+html.dark #omnichannel-inbox-root .crm-rp-hero-card {
+  background: linear-gradient(180deg, rgba(var(--brand-primary-rgb, 37, 99, 235), 0.18) 0%, rgba(var(--brand-primary-rgb, 37, 99, 235), 0.05) 100%) !important;
+  border-color: rgba(255, 255, 255, 0.08) !important;
+}
+#omnichannel-inbox-root .crm-rp-hero-avatar {
+  width: 66px !important;
+  height: 66px !important;
+  border: 3px solid #ffffff !important;
+  box-shadow: 0 6px 18px -4px rgba(15, 23, 42, 0.16) !important;
+}
+html.dark #omnichannel-inbox-root .crm-rp-hero-avatar {
+  border-color: #141820 !important;
+}
+#omnichannel-inbox-root .crm-rp-block {
+  background: transparent !important;
+  border: none !important;
+  border-top: 1px solid rgba(15, 23, 42, 0.07) !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  padding: 14px 4px 6px 4px !important;
+}
+html.dark #omnichannel-inbox-root .crm-rp-block {
+  border-top-color: rgba(255, 255, 255, 0.07) !important;
+}
+
+/* Mantener márgenes en móvil + tarjetas limpias */
+@media (max-width: 768px) {
+  #omnichannel-inbox-root .inbox-filter-bar {
+    padding: 0 !important;
+    background: transparent !important;
+    border: none !important;
+  }
+  #omnichannel-inbox-root .conv-item {
+    margin: 3px 12px !important;
+    width: calc(100% - 24px) !important;
+  }
+}
+
+/* ============================================================================
+   GALERÍA MULTIMEDIA Y DOCUMENTOS EN PERFIL DEL CLIENTE (M3 + VISOR LIGHTBOX)
+   ============================================================================ */
+#omnichannel-inbox-root .m3-crm-media-subtabs {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px;
+  padding: 3px;
+  border-radius: 9999px;
+  background: var(--m3-surface-container);
+  border: 1px solid var(--m3-outline-variant);
+  margin-bottom: 10px;
+}
+#omnichannel-inbox-root .m3-crm-media-subtab {
+  border: none;
+  background: transparent;
+  color: var(--m3-on-surface-variant);
+  font-size: 0.71rem;
+  font-weight: 600;
+  padding: 5px 8px;
+  border-radius: 9999px;
+  cursor: pointer;
+  transition: background-color 160ms var(--m3-standard), color 160ms var(--m3-standard), transform 130ms var(--m3-emphasized);
+}
+#omnichannel-inbox-root .m3-crm-media-subtab:active {
+  transform: scale(0.96);
+}
+#omnichannel-inbox-root .m3-crm-media-subtab.active {
+  background: var(--m3-surface-container-lowest);
+  color: var(--m3-on-surface);
+  box-shadow: var(--m3-elev-1);
+}
+html.dark #omnichannel-inbox-root .m3-crm-media-subtab.active {
+  background: var(--m3-surface-container-highest);
+  color: #ffffff;
+}
+
+#omnichannel-inbox-root .m3-crm-media-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 7px;
+}
+#omnichannel-inbox-root .m3-crm-media-tile {
+  position: relative;
+  aspect-ratio: 1 / 1;
+  width: 100%;
+  padding: 0;
+  border: 1px solid var(--m3-outline-variant);
+  border-radius: 14px;
+  overflow: hidden;
+  background: var(--m3-surface-container);
+  cursor: pointer;
+  display: block;
+  transition: transform 150ms var(--m3-emphasized), box-shadow 180ms var(--m3-standard);
+}
+#omnichannel-inbox-root .m3-crm-media-tile:active {
+  transform: scale(0.95);
+}
+#omnichannel-inbox-root .m3-crm-media-tile img,
+#omnichannel-inbox-root .m3-crm-media-tile video {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  transition: transform 240ms var(--m3-emphasized);
+}
+@media (hover: hover) and (pointer: fine) {
+  #omnichannel-inbox-root .m3-crm-media-tile:hover {
+    box-shadow: var(--m3-elev-2);
+  }
+  #omnichannel-inbox-root .m3-crm-media-tile:hover img,
+  #omnichannel-inbox-root .m3-crm-media-tile:hover video {
+    transform: scale(1.06);
+  }
+}
+#omnichannel-inbox-root .m3-crm-media-play {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  width: 30px;
+  height: 30px;
+  border-radius: 9999px;
+  background: rgba(15, 23, 42, 0.65);
+  color: #ffffff;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1rem;
+  backdrop-filter: blur(4px);
+  pointer-events: none;
+}
+#omnichannel-inbox-root .m3-crm-media-more {
+  position: absolute;
+  inset: 0;
+  background: rgba(15, 23, 42, 0.58);
+  color: #ffffff;
+  font-size: 0.95rem;
+  font-weight: 800;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  backdrop-filter: blur(2px);
+}
+#omnichannel-inbox-root .m3-crm-media-expand-btn {
+  width: 100%;
+  margin-top: 8px;
+  padding: 6px 10px;
+  border-radius: 9999px;
+  border: 1px solid var(--m3-outline-variant);
+  background: var(--m3-surface-container-low);
+  color: var(--brand-primary, #2563eb);
+  font-size: 0.72rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+#omnichannel-inbox-root .m3-crm-doc-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+#omnichannel-inbox-root .m3-crm-doc-row {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  border-radius: 14px;
+  border: 1px solid var(--m3-outline-variant);
+  background: var(--m3-surface-container-low);
+  color: var(--m3-on-surface);
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 150ms var(--m3-standard), transform 130ms var(--m3-emphasized);
+}
+#omnichannel-inbox-root .m3-crm-doc-row:active {
+  transform: scale(0.98);
+}
+#omnichannel-inbox-root .m3-crm-doc-ico {
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.05rem;
+  flex-shrink: 0;
+}
+#omnichannel-inbox-root .m3-crm-doc-ico.is-pdf {
+  background: rgba(239, 68, 68, 0.14);
+  color: #dc2626;
+}
+#omnichannel-inbox-root .m3-crm-doc-ico.is-sheet {
+  background: rgba(16, 185, 129, 0.14);
+  color: #059669;
+}
+#omnichannel-inbox-root .m3-crm-doc-ico.is-doc {
+  background: rgba(37, 99, 235, 0.14);
+  color: #2563eb;
+}
+#omnichannel-inbox-root .m3-crm-doc-info {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+#omnichannel-inbox-root .m3-crm-doc-name {
+  font-size: 0.76rem;
+  font-weight: 700;
+  color: var(--m3-on-surface);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#omnichannel-inbox-root .m3-crm-doc-meta {
+  font-size: 0.67rem;
+  color: var(--m3-on-surface-variant);
+}
+#omnichannel-inbox-root .m3-crm-doc-arrow {
+  color: var(--m3-on-surface-variant);
+  font-size: 0.9rem;
+  flex-shrink: 0;
+}
