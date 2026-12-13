@@ -3424,6 +3424,10 @@ function initMessagesRealtime() {
             try {
               const since = window._tnChatLastSeq || 0;
               const res = await fetch(`/api/messages/poll?userId=${encodeURIComponent(myId || '')}&tenantId=${encodeURIComponent(tenant)}&since=${since}`, { cache: 'no-store' });
+              if (res.status === 404 || res.status === 401 || res.status === 403) {
+                if (window._tnChatPollTimer) { clearInterval(window._tnChatPollTimer); window._tnChatPollTimer = null; }
+                return;
+              }
               if (!res.ok) return;
               const d = await res.json();
               if (d && typeof d.seq === 'number') window._tnChatLastSeq = d.seq;

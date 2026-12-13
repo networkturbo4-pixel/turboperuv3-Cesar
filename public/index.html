@@ -6877,10 +6877,10 @@
                     <div class="p-3.5 rounded-lg bg-slate-50 dark:bg-[#0e1015] border border-slate-900/[0.08] dark:border-white/[0.08] space-y-2">
                       <div class="text-xs font-medium text-slate-700 dark:text-[#eef0f5] flex items-center justify-between">
                         <span>Prueba en vivo</span>
-                        <span class="text-[11px] text-slate-500 dark:text-[#747c8f] font-mono">SUNARP / SOAT</span>
+                        <span class="text-[11px] text-slate-500 dark:text-[#747c8f] font-mono">DNI / RUC / PLACA</span>
                       </div>
                       <div class="flex items-center gap-2">
-                        <input type="text" id="facturalo-test-plate" placeholder="Ej: F3H792 o ABC-123" class="flex-1 h-9 rounded-lg px-3 text-xs uppercase font-mono">
+                        <input type="text" id="facturalo-test-plate" placeholder="DNI (8), RUC (11) o Placa (F3H792)" class="flex-1 h-9 rounded-lg px-3 text-xs uppercase font-mono">
                         <button type="button" onclick="testFacturaloLiveQuery()" id="btn-test-facturalo" class="tn-btn tn-btn-secondary h-9">
                           Consultar
                         </button>
@@ -33657,43 +33657,72 @@ Estamos atentos para brindarle asistencia inmediata.
       const val = (input?.value || '').trim();
 
       if (!val) {
-        showToast("Ingresa un número de placa para probar (ej: F3H792)", "warning");
+        showToast("Ingresa un DNI (8 dígitos), RUC (11 dígitos) o Placa (ej: F3H792)", "warning");
         return;
       }
+
+      const digitsOnly = val.replace(/\D/g, '');
+      const isDni = /^\d{8}$/.test(val);
+      const isRuc = /^\d{11}$/.test(val);
 
       if (btn) btn.disabled = true;
       if (resultBox) {
         resultBox.classList.remove('hidden');
-        resultBox.innerHTML = '<span class="text-slate-400">Consultando placa en Facturalo API (docs.facturalo.pe)...</span>';
+        const label = isDni ? 'DNI (RENIEC)' : isRuc ? 'RUC (SUNAT)' : 'placa (SUNARP / SOAT)';
+        resultBox.innerHTML = `<span class="text-slate-400">Consultando ${label} en Facturalo API v3...</span>`;
       }
 
       try {
         const curTenant = (typeof activeTenantId !== 'undefined' ? activeTenantId : (localStorage.getItem('turbonetwork_active_tenant') || 'turbonetwork'));
-        const res = await fetch(`/api/settings/connections/facturalo/placa/${encodeURIComponent(val)}?tenantId=${encodeURIComponent(curTenant)}`);
-        const data = await res.json();
+        let url = `/api/settings/connections/facturalo/placa/${encodeURIComponent(val)}?tenantId=${encodeURIComponent(curTenant)}`;
+        if (isDni) url = `/api/facturalo/consulta/dni/${digitsOnly}?tenantId=${encodeURIComponent(curTenant)}`;
+        else if (isRuc) url = `/api/facturalo/consulta/ruc/${digitsOnly}?tenantId=${encodeURIComponent(curTenant)}`;
+
+        const res = await fetch(url);
+        const data = await res.json().catch(() => ({ success: false, message: `HTTP ${res.status}` }));
 
         if (data.success && data.data) {
           const d = data.data;
-          resultBox.innerHTML = `
-            <div class="space-y-1">
-              <div class="text-emerald-400 font-bold">Placa ${escapeHtml(d.placa || val)} - SUNARP / MTC Verificado ✓</div>
-              <div><span class="text-slate-400">Marca / Modelo:</span> <strong class="text-white">${escapeHtml(d.marca || '--')} ${escapeHtml(d.modelo || '')}</strong></div>
-              <div><span class="text-slate-400">Color:</span> <span class="text-slate-200">${escapeHtml(d.color || '--')}</span></div>
-              <div><span class="text-slate-400">N° Motor:</span> <span class="text-slate-200 font-mono">${escapeHtml(d.motor || '--')}</span></div>
-              <div><span class="text-slate-400">N° Serie / VIN:</span> <span class="text-slate-200 font-mono">${escapeHtml(d.vin || d.serie || '--')}</span></div>
-              ${d.soat ? `<div><span class="text-slate-400">SOAT:</span> <span class="text-emerald-300 font-semibold">${escapeHtml(d.soat.aseguradora || 'Asegurado')} (${escapeHtml(d.soat.numeroPoliza || '--')})</span></div>` : ''}
-            </div>
-          `;
+          if (isDni) {
+            const fullName = d.nombreCompleto || d.nombre || [d.nombres, d.apellidoPaterno, d.apellidoMaterno].filter(Boolean).join(' ') || '--';
+            resultBox.innerHTML = `
+              <div class="space-y-1">
+                <div class="text-emerald-500 font-bold">DNI ${escapeHtml(digitsOnly)} - RENIEC Verificado ✓</div>
+                <div><span class="text-slate-400">Nombre:</span> <strong class="text-slate-900 dark:text-white">${escapeHtml(fullName)}</strong></div>
+                ${d.direccion ? `<div><span class="text-slate-400">Dirección:</span> <span>${escapeHtml(d.direccion)}</span></div>` : ''}
+              </div>
+            `;
+          } else if (isRuc) {
+            resultBox.innerHTML = `
+              <div class="space-y-1">
+                <div class="text-emerald-500 font-bold">RUC ${escapeHtml(digitsOnly)} - SUNAT Verificado ✓</div>
+                <div><span class="text-slate-400">Razón Social:</span> <strong class="text-slate-900 dark:text-white">${escapeHtml(d.razonSocial || d.nombre || '--')}</strong></div>
+                <div><span class="text-slate-400">Estado / Condición:</span> <span>${escapeHtml(d.estado || '--')} · ${escapeHtml(d.condicion || '--')}</span></div>
+                ${d.direccion ? `<div><span class="text-slate-400">Dirección:</span> <span>${escapeHtml(d.direccion)}</span></div>` : ''}
+              </div>
+            `;
+          } else {
+            resultBox.innerHTML = `
+              <div class="space-y-1">
+                <div class="text-emerald-500 font-bold">Placa ${escapeHtml(d.placa || val)} - SUNARP / MTC Verificado ✓</div>
+                <div><span class="text-slate-400">Marca / Modelo:</span> <strong class="text-slate-900 dark:text-white">${escapeHtml(d.marca || '--')} ${escapeHtml(d.modelo || '')}</strong></div>
+                <div><span class="text-slate-400">Color:</span> <span>${escapeHtml(d.color || '--')}</span></div>
+                <div><span class="text-slate-400">N° Motor:</span> <span class="font-mono">${escapeHtml(d.motor || '--')}</span></div>
+                <div><span class="text-slate-400">N° Serie / VIN:</span> <span class="font-mono">${escapeHtml(d.vin || d.serie || '--')}</span></div>
+                ${d.soat ? `<div><span class="text-slate-400">SOAT:</span> <span class="text-emerald-500 font-semibold">${escapeHtml(d.soat.aseguradora || 'Asegurado')} (${escapeHtml(d.soat.numeroPoliza || '--')})</span></div>` : ''}
+              </div>
+            `;
+          }
         } else {
           resultBox.innerHTML = `
-            <div class="text-rose-400 font-medium">
-              <strong>Aviso:</strong> ${escapeHtml(data.message || 'No se pudo obtener información de la placa.')}
+            <div class="text-rose-500 font-medium">
+              <strong>Aviso:</strong> ${escapeHtml(data.message || 'No se pudo obtener información en Facturalo API.')}
             </div>
           `;
         }
       } catch (err) {
         if (resultBox) {
-          resultBox.innerHTML = `<span class="text-rose-400">Error de conexión: ${escapeHtml(err.message)}</span>`;
+          resultBox.innerHTML = `<span class="text-rose-500">Error de conexión: ${escapeHtml(err.message)}</span>`;
         }
       } finally {
         if (btn) btn.disabled = false;
@@ -57022,12 +57051,23 @@ function startMessagesPollingFallback(myId, tenant) {
       }
     } catch (_) {}
   };
+  let pollFailCount = 0;
   const pollOnce = async () => {
     if (document.hidden) return;
     try {
       const since = window._tnMsgLastSeq || 0;
       const res = await fetch(`/api/messages/poll?userId=${encodeURIComponent(myId)}&tenantId=${encodeURIComponent(tenant)}&since=${since}`, { cache: 'no-store' });
-      if (!res.ok) return;
+      if (res.status === 404 || res.status === 401 || res.status === 403) {
+        // El backend aún no expone /api/messages/poll o la sesión expiró: detener polling para evitar spam en consola
+        if (window._tnMsgPollTimer) { clearInterval(window._tnMsgPollTimer); window._tnMsgPollTimer = null; }
+        return;
+      }
+      if (!res.ok) {
+        pollFailCount++;
+        if (pollFailCount >= 3 && window._tnMsgPollTimer) { clearInterval(window._tnMsgPollTimer); window._tnMsgPollTimer = null; }
+        return;
+      }
+      pollFailCount = 0;
       const d = await res.json();
       if (d && typeof d.seq === 'number') window._tnMsgLastSeq = d.seq;
       if (d && Array.isArray(d.events)) d.events.forEach(dispatchEvent);
