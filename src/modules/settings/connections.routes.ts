@@ -28,7 +28,13 @@ export const connectionsRoutes: FastifyPluginAsync = async (fastify) => {
       ? "••••••••" + config.kuti.webhookSecret.slice(-4)
       : "";
     const safeFacturaloToken = config.facturalo?.token
-      ? config.facturalo.token.substring(0, 4) + "••••••••" + config.facturalo.token.slice(-4)
+      ? config.facturalo.token.substring(0, 7) + "••••••••" + config.facturalo.token.slice(-4)
+      : "";
+    const safeFacturaloAccountToken = config.facturalo?.accountToken
+      ? config.facturalo.accountToken.substring(0, 8) + "••••••••" + config.facturalo.accountToken.slice(-4)
+      : "";
+    const safeFacturaloWebhookSecret = config.facturalo?.webhookSecret
+      ? "••••••••" + config.facturalo.webhookSecret.slice(-4)
       : "";
     const safeJsonPeToken = config.jsonpe.token
       ? config.jsonpe.token.substring(0, 4) + "••••••••" + config.jsonpe.token.slice(-4)
@@ -59,11 +65,31 @@ export const connectionsRoutes: FastifyPluginAsync = async (fastify) => {
           ...(config.facturalo || {
             enabled: false,
             token: "",
+            accountToken: "",
+            webhookSecret: "",
             baseUrl: "https://api.facturalo.pe/api/v3",
             autoFillVehicle: true,
+            autoFillIdentity: true,
+            autoEmitOnPayment: false,
+            defaultFacturaSerie: "F001",
+            defaultBoletaSerie: "B001",
+            defaultNotaCreditoSerie: "FC01",
+            defaultNotaDebitoSerie: "FD01",
+            defaultGuiaSerie: "T001",
           }),
           tokenMasked: safeFacturaloToken,
           hasToken: !!config.facturalo?.token,
+          accountTokenMasked: safeFacturaloAccountToken,
+          hasAccountToken: !!config.facturalo?.accountToken,
+          webhookSecretMasked: safeFacturaloWebhookSecret,
+          hasWebhookSecret: !!config.facturalo?.webhookSecret,
+          environment: config.facturalo?.token?.startsWith("sk_live_")
+            ? "live"
+            : config.facturalo?.token?.startsWith("sk_test_")
+              ? "demo"
+              : config.facturalo?.token?.startsWith("user_sk_")
+                ? "account"
+                : "none",
         },
         
         jsonpe: {
@@ -121,6 +147,14 @@ export const connectionsRoutes: FastifyPluginAsync = async (fastify) => {
     if (body.facturalo?.token && !body.facturalo.token.includes("••••")) {
       facturaloToken = body.facturalo.token.trim();
     }
+    let facturaloAccountToken = current.facturalo?.accountToken || "";
+    if (body.facturalo?.accountToken !== undefined && !String(body.facturalo.accountToken).includes("••••")) {
+      facturaloAccountToken = String(body.facturalo.accountToken || "").trim();
+    }
+    let facturaloWebhookSecret = current.facturalo?.webhookSecret || "";
+    if (body.facturalo?.webhookSecret !== undefined && !String(body.facturalo.webhookSecret).includes("••••")) {
+      facturaloWebhookSecret = String(body.facturalo.webhookSecret || "").trim();
+    }
     let jsonPeToken = current.jsonpe.token;
     if (body.jsonpe?.token && !body.jsonpe.token.includes("••••")) {
       jsonPeToken = body.jsonpe.token.trim();
@@ -155,8 +189,17 @@ export const connectionsRoutes: FastifyPluginAsync = async (fastify) => {
         facturalo: {
           enabled: Boolean(body.facturalo?.enabled),
           token: facturaloToken,
+          accountToken: facturaloAccountToken,
+          webhookSecret: facturaloWebhookSecret,
           baseUrl: (body.facturalo?.baseUrl || "https://api.facturalo.pe/api/v3").trim(),
           autoFillVehicle: body.facturalo?.autoFillVehicle !== false,
+          autoFillIdentity: body.facturalo?.autoFillIdentity !== false,
+          autoEmitOnPayment: Boolean(body.facturalo?.autoEmitOnPayment),
+          defaultFacturaSerie: (body.facturalo?.defaultFacturaSerie || current.facturalo?.defaultFacturaSerie || "F001").trim().toUpperCase(),
+          defaultBoletaSerie: (body.facturalo?.defaultBoletaSerie || current.facturalo?.defaultBoletaSerie || "B001").trim().toUpperCase(),
+          defaultNotaCreditoSerie: (body.facturalo?.defaultNotaCreditoSerie || current.facturalo?.defaultNotaCreditoSerie || "FC01").trim().toUpperCase(),
+          defaultNotaDebitoSerie: (body.facturalo?.defaultNotaDebitoSerie || current.facturalo?.defaultNotaDebitoSerie || "FD01").trim().toUpperCase(),
+          defaultGuiaSerie: (body.facturalo?.defaultGuiaSerie || current.facturalo?.defaultGuiaSerie || "T001").trim().toUpperCase(),
         },
         jsonpe: {
           enabled: Boolean(body.jsonpe?.enabled),

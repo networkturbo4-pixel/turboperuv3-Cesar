@@ -22,6 +22,7 @@ import { usersRoutes } from "./modules/users/users.routes";
 import { settingsRoutes } from "./modules/settings/settings.routes";
 import { maintenanceRoutes } from "./modules/settings/maintenance.routes";
 import { connectionsRoutes } from "./modules/settings/connections.routes";
+import { facturaloRoutes } from "./modules/facturalo/facturalo.routes";
 import { rrhhRoutes, zktecoIclockRoutes, getCredentialHtmlByToken, autoMigrateUnifiedIdentitiesOnStartup } from "./modules/rrhh/rrhh.routes";
 import { rrhhAdvancedRoutes } from "./modules/rrhh/rrhh-advanced.routes";
 import { tenantsRoutes } from "./modules/tenants/tenants.routes";
@@ -569,6 +570,7 @@ export async function buildApp() {
   await fastify.register(ogRoutes, { prefix: "/api" });
   await fastify.register(maintenanceRoutes, { prefix: "/api" });
   await fastify.register(connectionsRoutes, { prefix: "/api" });
+  await fastify.register(facturaloRoutes, { prefix: "/api" });
   await fastify.register(inventoryRoutes, { prefix: "/api" });
   await fastify.register(inventoryAdvancedRoutes, { prefix: "/api" });
   await fastify.register(messagesRoutes, { prefix: "/api" });

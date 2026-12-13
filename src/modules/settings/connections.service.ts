@@ -39,9 +39,18 @@ export interface KutiSettings {
 
 export interface FacturaloSettings {
   enabled: boolean;
-  token: string;
+  token: string; // sk_test_... o sk_live_...
+  accountToken?: string; // user_sk_... (opcional, para gestionar /empresas, establecimientos, Alta PSE)
+  webhookSecret?: string; // Secreto HMAC-SHA256 para validar webhooks entrantes
   baseUrl: string;
   autoFillVehicle: boolean;
+  autoFillIdentity?: boolean; // Autocompletado de DNI / RUC con Facturalo
+  autoEmitOnPayment?: boolean; // Emitir comprobante electrónico automáticamente al cobrar recibo
+  defaultFacturaSerie?: string;
+  defaultBoletaSerie?: string;
+  defaultNotaCreditoSerie?: string;
+  defaultNotaDebitoSerie?: string;
+  defaultGuiaSerie?: string;
 }
 
 export interface JsonPeSettings {
@@ -148,8 +157,17 @@ const defaultConnections: ConnectionsConfig = {
   facturalo: {
     enabled: false,
     token: "",
+    accountToken: "",
+    webhookSecret: "",
     baseUrl: "https://api.facturalo.pe/api/v3",
     autoFillVehicle: true,
+    autoFillIdentity: true,
+    autoEmitOnPayment: false,
+    defaultFacturaSerie: "F001",
+    defaultBoletaSerie: "B001",
+    defaultNotaCreditoSerie: "FC01",
+    defaultNotaDebitoSerie: "FD01",
+    defaultGuiaSerie: "T001",
   },
   jsonpe: {
     enabled: false,

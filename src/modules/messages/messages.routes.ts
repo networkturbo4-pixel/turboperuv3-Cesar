@@ -730,6 +730,19 @@ export function broadcastMessageEvent(event: {
     console.log(`📡 [CALL_SIGNAL] Action: ${event.action}, CallId: ${event.callId}, From: ${event.callerId}, Targets: ${JSON.stringify(targetStrs)}, Connected SSE Clients (${messageClients.size}): ${clientsSummary}`);
   }
 
+  // Registrar evento en buffer circular en memoria para fallback de polling (proxies que cortan SSE)
+  realtimeEventSeq += 1;
+  recentRealtimeEvents.push({
+    seq: realtimeEventSeq,
+    ts: Date.now(),
+    tenantId: event.tenantId ? String(event.tenantId) : undefined,
+    targetStrs: targetStrs || undefined,
+    payload,
+  });
+  if (recentRealtimeEvents.length > 250) {
+    recentRealtimeEvents.splice(0, recentRealtimeEvents.length - 200);
+  }
+
   for (const client of Array.from(messageClients)) {
     try {
       if (client.tenantId && event.tenantId && client.tenantId !== event.tenantId) {
@@ -754,6 +767,17 @@ export function broadcastMessageEvent(event: {
     }
   }
 }
+
+export interface BufferedRealtimeEvent {
+  seq: number;
+  ts: number;
+  tenantId?: string;
+  targetStrs?: string[];
+  payload: any;
+}
+
+let realtimeEventSeq = 0;
+const recentRealtimeEvents: BufferedRealtimeEvent[] = [];
 
 export interface SupportCallRoom {
   roomId: string;
@@ -807,17 +831,16 @@ export const messagesRoutes: FastifyPluginAsync = async (fastify) => {
       request.socket?.setNoDelay(true);
     } catch (_) {}
 
-    // Cabeceras HTTP estándar para Server-Sent Events compatibles con HTTP/1.1, HTTP/2 y proxies inversos (Nginx/Apache/Cloudflare)
+    // Cabeceras HTTP estándar para Server-Sent Events compatibles con HTTP/1.1, HTTP/2 y proxies inversos (Nginx/Apache/LiteSpeed/Cloudflare/Passenger)
     const headers: Record<string, string> = {
       "Content-Type": "text/event-stream; charset=utf-8",
-      "Cache-Control": "no-cache, no-transform, no-store, must-revalidate",
-      "Content-Encoding": "identity",
+      "Cache-Control": "no-cache, no-transform",
+      "Pragma": "no-cache",
       "Access-Control-Allow-Origin": "*",
-      "X-Accel-Buffering": "no", // Desactiva el buffering de proxy en Nginx
+      "X-Accel-Buffering": "no", // Desactiva el buffering de proxy en Nginx/LiteSpeed
     };
 
     // La cabecera "Connection: keep-alive" está estrictamente PROHIBIDA en HTTP/2 (RFC 7540 §8.1.2.2).
-    // Si se envía sobre HTTP/2, Chrome/Nginx abortan la conexión con net::ERR_HTTP2_PROTOCOL_ERROR.
     // Solo se debe enviar si el cliente se conecta explícitamente vía HTTP/1.x:
     const httpVersion = request.raw.httpVersion || "1.1";
     if (httpVersion.startsWith("1.")) {
@@ -871,31 +894,31 @@ export const messagesRoutes: FastifyPluginAsync = async (fastify) => {
       console.log(`🔌 [SSE CONNECT] Usuario ${currentUserId} conectado al bus de mensajería (Tenant: ${tenantId}, Total: ${messageClients.size})`);
     }
 
-    // Padding inicial (2KB) + retry + evento de confirmación para forzar el flush inmediato en proxies (Nginx/Apache/Cloudflare)
+    // Padding inicial + retry + evento de confirmación para flush inmediato en proxies
     try {
       if (!reply.raw.writableEnded && !reply.raw.destroyed) {
-        reply.raw.write(`:${" ".repeat(2048)}\nretry: 2000\ndata: ${JSON.stringify({ type: "connected", tenantId, userId: currentUserId, time: new Date().toISOString() })}\n\n`);
+        reply.raw.write(`retry: 3000\ndata: ${JSON.stringify({ type: "connected", tenantId, userId: currentUserId, seq: realtimeEventSeq, time: new Date().toISOString() })}\n\n`);
       }
     } catch (_) {
       cleanup();
       return;
     }
 
-    // Latido / Heartbeat cada 15 segundos para mantener viva la conexión
+    // Latido / Heartbeat cada 10 segundos para mantener viva la conexión sin exceder idle timeouts de proxy
     heartbeatTimer = setInterval(() => {
       try {
         if (!reply.raw.writableEnded && !reply.raw.destroyed) {
-          reply.raw.write(`: heartbeat ${Date.now()}\n\n`);
+          reply.raw.write(`: hb ${Date.now()}\n\n`);
         } else {
           cleanup();
         }
       } catch (e) {
         cleanup();
       }
-    }, 15000);
+    }, 10000);
 
-    // Rotación ordenada a los 45s (antes del proxy_read_timeout de 60s de Nginx/Apache/Cloudflare)
-    // Así se cierra el chunked stream con el chunk terminal 0\r\n\r\n y se evita net::ERR_INCOMPLETE_CHUNKED_ENCODING
+    // Rotación ordenada a los 24s (siempre ANTES de timeouts de 30s/60s de cPanel/Passenger/Apache/LiteSpeed/Cloudflare)
+    // Así se cierra el chunked stream enviando el chunk terminal 0\r\n\r\n y se evita net::ERR_INCOMPLETE_CHUNKED_ENCODING
     maxLifeTimer = setTimeout(() => {
       try {
         if (!reply.raw.writableEnded && !reply.raw.destroyed) {
@@ -903,13 +926,45 @@ export const messagesRoutes: FastifyPluginAsync = async (fastify) => {
         }
       } catch (_) {}
       cleanup();
-    }, 45000);
+    }, 24000);
 
     request.raw.on("close", cleanup);
     request.raw.on("error", cleanup);
     reply.raw.on("close", cleanup);
     reply.raw.on("error", cleanup);
     reply.raw.on("finish", cleanup);
+  });
+
+  // 0.0.1 Polling ligero de respaldo (JSON con Content-Length fijo, inmune a cortes de proxies chunked/SSE)
+  fastify.get("/messages/poll", async (request, reply) => {
+    const tenantId = resolveTenantId(request);
+    const query = request.query as { userId?: string; currentUserId?: string; since?: string } | undefined;
+    const currentUserId = query?.userId || query?.currentUserId || (request.headers["x-user-id"] as string);
+    const sinceSeq = parseInt(String(query?.since || "0"), 10) || 0;
+    const cutoff = Date.now() - 120000; // últimos 2 minutos
+
+    const events = recentRealtimeEvents
+      .filter((ev) => {
+        if (ev.seq <= sinceSeq || ev.ts < cutoff) return false;
+        if (ev.tenantId && tenantId && ev.tenantId !== tenantId) {
+          if (ev.payload?.type === "call_signal" && ev.targetStrs && currentUserId && ev.targetStrs.includes(String(currentUserId))) {
+            // Permitir señalización de llamada
+          } else {
+            return false;
+          }
+        }
+        if (ev.targetStrs) {
+          if (!currentUserId || !ev.targetStrs.includes(String(currentUserId))) return false;
+        }
+        return true;
+      })
+      .map((ev) => ev.payload);
+
+    return reply.send({
+      success: true,
+      seq: realtimeEventSeq,
+      events,
+    });
   });
 
   // 0.1 Obtener configuración de marca / branding exclusiva para TurboChat

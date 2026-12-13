@@ -562,6 +562,23 @@ export function ensureItemUnits(product: InventoryProduct): boolean {
   return changed;
 }
 
+// Caché en memoria validado por mtimeMs para evitar lecturas síncronas repetitivas de archivos JSON pesados (p.ej. 10MB+)
+const productsMemCache = new Map<string, { mtimeMs: number; data: InventoryProduct[] }>();
+const assignmentsMemCache = new Map<string, { mtimeMs: number; data: PersonnelAssignment[] }>();
+
+export function toLightweightProductImageUrl(
+  tenantId: string,
+  productId: number | undefined,
+  rawImage?: string
+): string | undefined {
+  if (!rawImage || typeof rawImage !== "string") return undefined;
+  // Si es una imagen data:image/... grande (>2KB), servirla por endpoint binario cacheable en vez de inflar el JSON con MBs de base64
+  if (rawImage.startsWith("data:image/") && rawImage.length > 2048 && productId) {
+    return `/api/inventory/products/${productId}/image?tenantId=${encodeURIComponent(tenantId)}&idx=0`;
+  }
+  return rawImage;
+}
+
 export function loadProducts(tenantId: string): InventoryProduct[] {
   const filePath = getTenantFilePath(tenantId, "inventory_products.json");
   if (!fs.existsSync(filePath)) {
@@ -580,10 +597,20 @@ export function loadProducts(tenantId: string): InventoryProduct[] {
       return prod;
     });
     fs.writeFileSync(filePath, JSON.stringify(initialProducts, null, 2), "utf-8");
+    try {
+      const stat = fs.statSync(filePath);
+      productsMemCache.set(tenantId, { mtimeMs: stat.mtimeMs, data: initialProducts });
+    } catch (_) {}
     return initialProducts;
   }
 
   try {
+    const stat = fs.statSync(filePath);
+    const cached = productsMemCache.get(tenantId);
+    if (cached && cached.mtimeMs === stat.mtimeMs) {
+      return cached.data;
+    }
+
     const raw = fs.readFileSync(filePath, "utf-8");
     const rawProducts: InventoryProduct[] = JSON.parse(raw);
 
@@ -602,7 +629,7 @@ export function loadProducts(tenantId: string): InventoryProduct[] {
       saveProducts(tenantId, products);
     }
 
-    return products.map((p) => {
+    const normalized = products.map((p) => {
       const totalStock = p.type === "epp" && p.variants && p.variants.length > 0
         ? p.variants.reduce((sum, v) => sum + (Number(v.quantity) || 0), 0)
         : Number(p.stock) || 0;
@@ -612,6 +639,9 @@ export function loadProducts(tenantId: string): InventoryProduct[] {
         status: calculateStatus(totalStock, p.stockMin, p.stockCritical),
       };
     });
+    const finalMtime = purgedCount > 0 || anyUnitsChanged ? (fs.statSync(filePath).mtimeMs) : stat.mtimeMs;
+    productsMemCache.set(tenantId, { mtimeMs: finalMtime, data: normalized });
+    return normalized;
   } catch (err) {
     console.error(`Error loading inventory products for tenant ${tenantId}:`, err);
     return [];
@@ -621,6 +651,7 @@ export function loadProducts(tenantId: string): InventoryProduct[] {
 export function saveProducts(tenantId: string, products: InventoryProduct[]): void {
   const filePath = getTenantFilePath(tenantId, "inventory_products.json");
   fs.writeFileSync(filePath, JSON.stringify(products, null, 2), "utf-8");
+  productsMemCache.delete(tenantId);
 }
 
 export function loadMovements(tenantId: string): StockMovement[] {
@@ -1824,8 +1855,15 @@ export function loadAssignments(tenantId: string): PersonnelAssignment[] {
     return starterAssignments;
   }
   try {
+    const stat = fs.statSync(filePath);
+    const cached = assignmentsMemCache.get(tenantId);
+    if (cached && cached.mtimeMs === stat.mtimeMs) {
+      return cached.data;
+    }
     const raw = fs.readFileSync(filePath, "utf-8");
-    return JSON.parse(raw);
+    const parsed = JSON.parse(raw);
+    assignmentsMemCache.set(tenantId, { mtimeMs: stat.mtimeMs, data: parsed });
+    return parsed;
   } catch {
     return [];
   }
@@ -1834,6 +1872,7 @@ export function loadAssignments(tenantId: string): PersonnelAssignment[] {
 export function saveAssignments(tenantId: string, assignments: PersonnelAssignment[]): void {
   const filePath = getTenantFilePath(tenantId, "inventory_assignments.json");
   fs.writeFileSync(filePath, JSON.stringify(assignments, null, 2), "utf-8");
+  assignmentsMemCache.delete(tenantId);
 }
 
 // REGISTRAR COMPRA (Aumenta stock e inserta movimiento)
@@ -2223,6 +2262,7 @@ export function getPersonnelAssignments(
     if (!name && prod) name = prod.name;
     if (!sku && prod) sku = prod.sku;
     if (!image && prod) image = (prod as any).image || (prod.images && prod.images[0]);
+    image = toLightweightProductImageUrl(tenantId, a.productId, image);
 
     // Fallbacks para IDs estándar conocidos si faltasen en base de datos
     if (!name) {

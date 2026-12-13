@@ -61,6 +61,7 @@ function isPublicApiEndpoint(method: string, pathname: string, request: FastifyR
   if (pathname === "/api/tenants" && m === "GET") return true;
   if (pathname.startsWith("/api/og/") && m === "GET") return true;
   if (pathname.startsWith("/api/media/avatars/") && m === "GET") return true;
+  if (m === "GET" && /^\/api\/inventory\/products\/\d+\/image$/.test(pathname)) return true;
 
   // Integraciones externas (webhooks de pasarela/WhatsApp, reloj biométrico ZKTeco y salas WebRTC de soporte)
   if (pathname.startsWith("/api/webhooks/") || pathname.startsWith("/webhooks/")) return true;

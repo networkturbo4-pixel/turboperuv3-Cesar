@@ -40,6 +40,7 @@
   <link rel="stylesheet" href="/assets/mapbox-gl.css">
   <script src="/js/mapbox-gl.js"></script>
   <script src="/js/turbo-calls.js"></script>
+  <script src="/js/facturalo-v3.js"></script>
   <script src="/js/xlsx.full.min.js"></script>
 
   <!-- Motor Háptico Nativo Temprano (Feedback físico instantáneo en móvil) -->
@@ -6812,10 +6813,44 @@
                   <div class="space-y-3.5">
                     <div>
                       <div class="flex items-center justify-between mb-1">
-                        <label class="text-xs font-medium text-slate-600 dark:text-[#a1a8b8]">Token de API Facturalo</label>
+                        <label class="text-xs font-medium text-slate-600 dark:text-[#a1a8b8]">Token de Empresa Facturalo (Demo / Producción)</label>
                         <span id="facturalo-token-badge" class="text-[11px] text-slate-500 font-mono"></span>
                       </div>
-                      <input type="password" id="facturalo-token" placeholder="sk_live_... o user_sk_..." class="w-full h-9 rounded-lg px-3 text-xs">
+                      <input type="password" id="facturalo-token" placeholder="sk_test_... (Demo) o sk_live_... (Producción)" class="w-full h-9 rounded-lg px-3 text-xs">
+                    </div>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                      <div>
+                        <label class="block text-xs font-medium text-slate-600 dark:text-[#a1a8b8] mb-1">Token de Cuenta (Opcional · Empresas / Alta PSE)</label>
+                        <input type="password" id="facturalo-account-token" placeholder="user_sk_..." class="w-full h-9 rounded-lg px-3 text-xs">
+                      </div>
+                      <div>
+                        <label class="block text-xs font-medium text-slate-600 dark:text-[#a1a8b8] mb-1">Secreto Webhook (HMAC-SHA256)</label>
+                        <input type="password" id="facturalo-webhook-secret" placeholder="whsec_..." class="w-full h-9 rounded-lg px-3 text-xs">
+                      </div>
+                    </div>
+
+                    <div class="grid grid-cols-3 sm:grid-cols-5 gap-2">
+                      <div>
+                        <label class="block text-[10px] font-medium text-slate-500 mb-1">Factura</label>
+                        <input type="text" id="facturalo-serie-factura" value="F001" class="w-full h-8 rounded-lg px-2 text-xs font-mono uppercase">
+                      </div>
+                      <div>
+                        <label class="block text-[10px] font-medium text-slate-500 mb-1">Boleta</label>
+                        <input type="text" id="facturalo-serie-boleta" value="B001" class="w-full h-8 rounded-lg px-2 text-xs font-mono uppercase">
+                      </div>
+                      <div>
+                        <label class="block text-[10px] font-medium text-slate-500 mb-1">N. Crédito</label>
+                        <input type="text" id="facturalo-serie-nc" value="FC01" class="w-full h-8 rounded-lg px-2 text-xs font-mono uppercase">
+                      </div>
+                      <div>
+                        <label class="block text-[10px] font-medium text-slate-500 mb-1">N. Débito</label>
+                        <input type="text" id="facturalo-serie-nd" value="FD01" class="w-full h-8 rounded-lg px-2 text-xs font-mono uppercase">
+                      </div>
+                      <div>
+                        <label class="block text-[10px] font-medium text-slate-500 mb-1">Guía (GRE)</label>
+                        <input type="text" id="facturalo-serie-guia" value="T001" class="w-full h-8 rounded-lg px-2 text-xs font-mono uppercase">
+                      </div>
                     </div>
 
                     <div>
@@ -6823,10 +6858,20 @@
                       <input type="text" id="facturalo-base-url" value="https://api.facturalo.pe/api/v3" class="w-full h-9 rounded-lg px-3 text-xs">
                     </div>
 
-                    <label class="flex items-center gap-2.5 cursor-pointer pt-1">
-                      <input type="checkbox" id="facturalo-autofill-vehicle" checked class="rounded border-slate-400 dark:border-slate-700">
-                      <span class="text-xs text-slate-600 dark:text-[#a1a8b8]">Autocompletar activos vehiculares por placa (SUNARP / SOAT)</span>
-                    </label>
+                    <div class="space-y-1.5 pt-1">
+                      <label class="flex items-center gap-2.5 cursor-pointer">
+                        <input type="checkbox" id="facturalo-autofill-vehicle" checked class="rounded border-slate-400 dark:border-slate-700">
+                        <span class="text-xs text-slate-600 dark:text-[#a1a8b8]">Autocompletar activos vehiculares por placa (SUNARP / SOAT)</span>
+                      </label>
+                      <label class="flex items-center gap-2.5 cursor-pointer">
+                        <input type="checkbox" id="facturalo-autofill-identity" checked class="rounded border-slate-400 dark:border-slate-700">
+                        <span class="text-xs text-slate-600 dark:text-[#a1a8b8]">Habilitar consultas DNI / RUC / Tipo de Cambio / Licencia MTC</span>
+                      </label>
+                      <label class="flex items-center gap-2.5 cursor-pointer">
+                        <input type="checkbox" id="facturalo-auto-emit" class="rounded border-slate-400 dark:border-slate-700">
+                        <span class="text-xs text-slate-600 dark:text-[#a1a8b8]">Permitir emisión directa SUNAT al cobrar recibos</span>
+                      </label>
+                    </div>
 
                     <!-- Tester en Vivo -->
                     <div class="p-3.5 rounded-lg bg-slate-50 dark:bg-[#0e1015] border border-slate-900/[0.08] dark:border-white/[0.08] space-y-2">
@@ -6844,7 +6889,11 @@
                     </div>
                   </div>
 
-                  <div class="flex items-center justify-end pt-4 border-t border-slate-900/[0.08] dark:border-white/[0.08]">
+                  <div class="flex items-center justify-between gap-2 flex-wrap pt-4 border-t border-slate-900/[0.08] dark:border-white/[0.08]">
+                    <button type="button" onclick="window.FacturaloV3 && window.FacturaloV3.open('documentos')" class="tn-btn tn-btn-secondary text-xs inline-flex items-center gap-1.5">
+                      <i class="ri-government-line"></i>
+                      <span>Abrir Centro Facturalo v3 (113 Endpoints)</span>
+                    </button>
                     <button type="button" onclick="saveFacturaloSettings()" id="btn-save-facturalo" class="tn-btn tn-btn-primary">
                       Guardar Facturalo
                     </button>
@@ -33195,10 +33244,28 @@ Estamos atentos para brindarle asistencia inmediata.
           if (fToggle) fToggle.checked = !!f.enabled;
           const fToken = document.getElementById('facturalo-token');
           if (fToken) fToken.value = f.tokenMasked || '';
+          const fAccToken = document.getElementById('facturalo-account-token');
+          if (fAccToken) fAccToken.value = f.accountTokenMasked || '';
+          const fWhSec = document.getElementById('facturalo-webhook-secret');
+          if (fWhSec) fWhSec.value = f.webhookSecretMasked || '';
           const fBase = document.getElementById('facturalo-base-url');
           if (fBase) fBase.value = f.baseUrl || 'https://api.facturalo.pe/api/v3';
           const fVeh = document.getElementById('facturalo-autofill-vehicle');
           if (fVeh) fVeh.checked = f.autoFillVehicle !== false;
+          const fIden = document.getElementById('facturalo-autofill-identity');
+          if (fIden) fIden.checked = f.autoFillIdentity !== false;
+          const fAutoEmit = document.getElementById('facturalo-auto-emit');
+          if (fAutoEmit) fAutoEmit.checked = !!f.autoEmitOnPayment;
+          const fSF = document.getElementById('facturalo-serie-factura');
+          if (fSF) fSF.value = f.defaultFacturaSerie || 'F001';
+          const fSB = document.getElementById('facturalo-serie-boleta');
+          if (fSB) fSB.value = f.defaultBoletaSerie || 'B001';
+          const fSNC = document.getElementById('facturalo-serie-nc');
+          if (fSNC) fSNC.value = f.defaultNotaCreditoSerie || 'FC01';
+          const fSND = document.getElementById('facturalo-serie-nd');
+          if (fSND) fSND.value = f.defaultNotaDebitoSerie || 'FD01';
+          const fSG = document.getElementById('facturalo-serie-guia');
+          if (fSG) fSG.value = f.defaultGuiaSerie || 'T001';
 
           const fBadge = document.getElementById('facturalo-status-badge');
           if (fBadge) {
@@ -33533,8 +33600,17 @@ Estamos atentos para brindarle asistencia inmediata.
 
       const enabled = document.getElementById('facturalo-enabled-toggle')?.checked || false;
       const token = document.getElementById('facturalo-token')?.value?.trim() || '';
+      const accountToken = document.getElementById('facturalo-account-token')?.value?.trim() || '';
+      const webhookSecret = document.getElementById('facturalo-webhook-secret')?.value?.trim() || '';
       const baseUrl = document.getElementById('facturalo-base-url')?.value?.trim() || 'https://api.facturalo.pe/api/v3';
       const autoFillVehicle = document.getElementById('facturalo-autofill-vehicle')?.checked !== false;
+      const autoFillIdentity = document.getElementById('facturalo-autofill-identity')?.checked !== false;
+      const autoEmitOnPayment = document.getElementById('facturalo-auto-emit')?.checked || false;
+      const defaultFacturaSerie = document.getElementById('facturalo-serie-factura')?.value?.trim() || 'F001';
+      const defaultBoletaSerie = document.getElementById('facturalo-serie-boleta')?.value?.trim() || 'B001';
+      const defaultNotaCreditoSerie = document.getElementById('facturalo-serie-nc')?.value?.trim() || 'FC01';
+      const defaultNotaDebitoSerie = document.getElementById('facturalo-serie-nd')?.value?.trim() || 'FD01';
+      const defaultGuiaSerie = document.getElementById('facturalo-serie-guia')?.value?.trim() || 'T001';
 
       try {
         const curTenant = (typeof activeTenantId !== 'undefined' ? activeTenantId : (localStorage.getItem('turbonetwork_active_tenant') || 'turbonetwork'));
@@ -33545,8 +33621,17 @@ Estamos atentos para brindarle asistencia inmediata.
             facturalo: {
               enabled,
               token,
+              accountToken,
+              webhookSecret,
               baseUrl,
-              autoFillVehicle
+              autoFillVehicle,
+              autoFillIdentity,
+              autoEmitOnPayment,
+              defaultFacturaSerie,
+              defaultBoletaSerie,
+              defaultNotaCreditoSerie,
+              defaultNotaDebitoSerie,
+              defaultGuiaSerie
             }
           })
         });
@@ -54813,9 +54898,11 @@ async function loadMochilaModule() {
   const icon = document.getElementById('mochila-refresh-icon');
   if (icon) icon.classList.add('animate-spin');
 
-  // Skeleton instantáneo si aún no hay datos cargados
+  // Si ya tenemos datos en caché, renderizar al instante (stale-while-revalidate)
   const listEl = document.getElementById('mochila-tech-list');
-  if (listEl && (!Array.isArray(mochilaAssignmentsCache) || mochilaAssignmentsCache.length === 0) && !listEl.children.length) {
+  if (Array.isArray(mochilaAssignmentsCache) && mochilaAssignmentsCache.length > 0) {
+    renderMochilaDashboardAndList();
+  } else if (listEl && !listEl.children.length) {
     listEl.innerHTML = Array.from({ length: 4 }).map(() => `
       <div class="p-3 rounded-xl border border-slate-200/70 dark:border-white/5 bg-slate-100/70 dark:bg-white/[0.03] animate-pulse flex items-center gap-3">
         <div class="w-10 h-10 rounded-xl bg-slate-200 dark:bg-white/10 flex-shrink-0"></div>
@@ -54827,25 +54914,7 @@ async function loadMochilaModule() {
     `).join('');
   }
 
-  // Cargar catálogo compacto en segundo plano SIN bloquear el renderizado de Mochila
-  if ((!Array.isArray(inventoryProducts) || inventoryProducts.length === 0) && !_mochilaProductsBgPromise) {
-    _mochilaProductsBgPromise = fetch('/api/inventory/products?compact=true', { headers: getInventoryHeaders() })
-      .then(r => r.json())
-      .then(d => {
-        if (d && d.success && Array.isArray(d.data)) {
-          inventoryProducts = d.data;
-          renderMochilaDashboardAndList();
-          if (currentMochilaTechId) {
-            selectMochilaTechnician(currentMochilaTechId, false);
-          }
-        }
-      })
-      .catch(() => {})
-      .finally(() => {
-        _mochilaProductsBgPromise = null;
-      });
-  }
-
+  // Cargar asignaciones en primer plano (payload ligero ~KB gracias a imágenes por URL cacheada)
   try {
     const res = await fetch('/api/inventory/personnel-assignments', { headers: getInventoryHeaders() });
     const data = await res.json();
@@ -54855,8 +54924,23 @@ async function loadMochilaModule() {
     console.error("Error al cargar módulo Mochila:", e);
   } finally {
     if (icon) {
-      setTimeout(() => icon.classList.remove('animate-spin'), 300);
+      setTimeout(() => icon.classList.remove('animate-spin'), 250);
     }
+  }
+
+  // Cargar catálogo compacto en segundo plano SIN bloquear ni re-renderizar si ya está listo
+  if ((!Array.isArray(inventoryProducts) || inventoryProducts.length === 0) && !_mochilaProductsBgPromise) {
+    _mochilaProductsBgPromise = fetch('/api/inventory/products?compact=true', { headers: getInventoryHeaders() })
+      .then(r => r.json())
+      .then(d => {
+        if (d && d.success && Array.isArray(d.data)) {
+          inventoryProducts = d.data;
+        }
+      })
+      .catch(() => {})
+      .finally(() => {
+        _mochilaProductsBgPromise = null;
+      });
   }
 }
 
@@ -56722,11 +56806,28 @@ function initMessagesRealtime() {
     messagesEventSource = null;
   }
 
+  if (typeof window !== 'undefined' && !window._tnSseUnloadBound) {
+    window._tnSseUnloadBound = true;
+    const _closeSseOnUnload = () => {
+      if (messagesEventSource) {
+        try { messagesEventSource.close(); } catch (_) {}
+        messagesEventSource = null;
+      }
+      if (window._tnMsgPollTimer) {
+        clearInterval(window._tnMsgPollTimer);
+        window._tnMsgPollTimer = null;
+      }
+    };
+    window.addEventListener('beforeunload', _closeSseOnUnload);
+    window.addEventListener('pagehide', _closeSseOnUnload);
+  }
+
   try {
     const sseUrl = `/api/messages/events?userId=${encodeURIComponent(myId)}&tenantId=${encodeURIComponent(tenant)}`;
     messagesEventSource = new EventSource(sseUrl);
     messagesEventSource._connectedUserId = myId;
     messagesEventSource._connectedTenantId = tenant;
+    messagesEventSource._openedAt = Date.now();
 
     messagesEventSource.addEventListener('reconnect', () => {
       if (messagesEventSource) {
@@ -56769,6 +56870,7 @@ function initMessagesRealtime() {
       try {
         const data = JSON.parse(e.data);
         if (data.type === 'connected') {
+          if (typeof data.seq === 'number') window._tnMsgLastSeq = data.seq;
           const statusDot = document.getElementById('messages-online-status');
           if (statusDot) statusDot.textContent = 'En Línea';
           return;
@@ -56863,11 +56965,10 @@ function initMessagesRealtime() {
     };
 
     messagesEventSource.onerror = () => {
-      const statusDot = document.getElementById('messages-online-status');
-      if (statusDot) statusDot.textContent = 'Reconectando...';
-
+      const openedAt = messagesEventSource ? (messagesEventSource._openedAt || 0) : 0;
+      const aliveMs = Date.now() - openedAt;
       if (messagesEventSource) {
-        messagesEventSource.close();
+        try { messagesEventSource.close(); } catch (_) {}
         messagesEventSource = null;
       }
       const hasActiveSess = Boolean(
@@ -56879,6 +56980,15 @@ function initMessagesRealtime() {
         return;
       }
       messagesSseRetryCount++;
+      // Si el proxy corta SSE repetidamente (ERR_INCOMPLETE_CHUNKED_ENCODING), cambiar silenciosamente a polling JSON
+      if (messagesSseRetryCount >= 2 || (aliveMs > 0 && aliveMs < 20000 && messagesSseRetryCount >= 1)) {
+        const statusDot = document.getElementById('messages-online-status');
+        if (statusDot) statusDot.textContent = 'En Línea';
+        startMessagesPollingFallback(myId, tenant);
+        return;
+      }
+      const statusDot = document.getElementById('messages-online-status');
+      if (statusDot) statusDot.textContent = 'Reconectando...';
       const delay = Math.min(25000, 4000 + messagesSseRetryCount * 2000);
       clearTimeout(messagesSseReconnectTimer);
       messagesSseReconnectTimer = setTimeout(initMessagesRealtime, delay);
@@ -56886,6 +56996,45 @@ function initMessagesRealtime() {
   } catch (err) {
     console.error('Error iniciando EventSource:', err);
   }
+}
+
+function startMessagesPollingFallback(myId, tenant) {
+  if (window._tnMsgPollTimer) return;
+  const dispatchEvent = (data) => {
+    try {
+      if (!data || !data.type) return;
+      if (data.type === 'call_signal') {
+        if (window.TurboCalls && typeof window.TurboCalls.handleCallSignal === 'function') {
+          window.TurboCalls.handleCallSignal(data);
+        }
+      } else if (data.type === 'new_message') {
+        handleIncomingRealtimeMessage(data);
+      } else if (data.type === 'community_message') {
+        handleIncomingCommunityMessage(data);
+      } else if (data.type === 'conversation_read') {
+        if (data.userId && myId && String(data.userId) !== myId) return;
+        const conv = (currentConversations || []).find(c => c.id === data.conversationId);
+        if (conv) {
+          conv.unreadCount = 0;
+          renderConversationsList(currentConversations);
+          updateGlobalUnreadBadges();
+        }
+      }
+    } catch (_) {}
+  };
+  const pollOnce = async () => {
+    if (document.hidden) return;
+    try {
+      const since = window._tnMsgLastSeq || 0;
+      const res = await fetch(`/api/messages/poll?userId=${encodeURIComponent(myId)}&tenantId=${encodeURIComponent(tenant)}&since=${since}`, { cache: 'no-store' });
+      if (!res.ok) return;
+      const d = await res.json();
+      if (d && typeof d.seq === 'number') window._tnMsgLastSeq = d.seq;
+      if (d && Array.isArray(d.events)) d.events.forEach(dispatchEvent);
+    } catch (_) {}
+  };
+  window._tnMsgPollTimer = setInterval(pollOnce, 4500);
+  pollOnce();
 }
 
 function handleIncomingRealtimeMessage(data) {

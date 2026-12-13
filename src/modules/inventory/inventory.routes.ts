@@ -5,6 +5,7 @@ import { z } from "zod";
 import { resolveTenantId } from "../tenants/tenants.service";
 import {
   getInventoryProducts,
+  toLightweightProductImageUrl,
   getProductById,
   createProduct,
   updateProduct,
@@ -138,16 +139,51 @@ export const inventoryRoutes: FastifyPluginAsync = async (fastify) => {
       includeDeleted: query.includeDeleted === "true",
     });
     if (query.compact === "true") {
-      products = products.map((p: any) => ({
-        ...p,
-        unitCount: Array.isArray(p.itemUnits) ? p.itemUnits.length : 0,
-        imageCount: Array.isArray(p.images) ? p.images.length : 0,
-        images: Array.isArray(p.images) && p.images.length > 0 ? [p.images[0]] : [],
-        itemUnits: undefined,
-        _isCompact: true,
-      }));
+      products = products.map((p: any) => {
+        const firstImg = Array.isArray(p.images) && p.images.length > 0
+          ? toLightweightProductImageUrl(tenantId, p.id, p.images[0])
+          : undefined;
+        return {
+          ...p,
+          unitCount: Array.isArray(p.itemUnits) ? p.itemUnits.length : 0,
+          imageCount: Array.isArray(p.images) ? p.images.length : 0,
+          images: firstImg ? [firstImg] : [],
+          image: toLightweightProductImageUrl(tenantId, p.id, p.image),
+          itemUnits: undefined,
+          _isCompact: true,
+        };
+      });
     }
     return { success: true, count: products.length, data: products };
+  });
+
+  // Endpoint binario ligero y cacheable para imágenes base64 de productos (evita enviar MBs de base64 en listados JSON)
+  fastify.get("/inventory/products/:id/image", async (request, reply) => {
+    const tenantId = resolveTenantId(request);
+    const { id } = request.params as { id: string };
+    const { idx } = (request.query as { idx?: string }) || {};
+    const numId = parseInt(id, 10);
+    if (isNaN(numId)) return reply.status(400).send("Invalid ID");
+    const product = getProductById(tenantId, numId);
+    if (!product) return reply.status(404).send("Not found");
+    const imgIdx = Math.max(0, parseInt(idx || "0", 10) || 0);
+    const rawImg =
+      (Array.isArray(product.images) && product.images[imgIdx]) ||
+      (Array.isArray(product.images) && product.images[0]) ||
+      (product as any).image;
+    if (!rawImg || typeof rawImg !== "string") return reply.status(404).send("No image");
+
+    if (rawImg.startsWith("data:image/")) {
+      const match = rawImg.match(/^data:(image\/[a-zA-Z0-9.+-]+);base64,(.+)$/s);
+      if (!match) return reply.status(404).send("Invalid data URI");
+      const mimeType = match[1];
+      const buf = Buffer.from(match[2], "base64");
+      return reply
+        .header("Content-Type", mimeType)
+        .header("Cache-Control", "public, max-age=86400, immutable")
+        .send(buf);
+    }
+    return reply.redirect(rawImg);
   });
 
   fastify.get("/inventory/products/:id", async (request, reply) => {

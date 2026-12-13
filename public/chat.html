@@ -3260,6 +3260,22 @@ function initMessagesRealtime() {
     messagesEventSource = null;
   }
 
+  if (typeof window !== 'undefined' && !window._tnChatSseUnloadBound) {
+    window._tnChatSseUnloadBound = true;
+    const _closeChatSse = () => {
+      if (messagesEventSource) {
+        try { messagesEventSource.close(); } catch (_) {}
+        messagesEventSource = null;
+      }
+      if (window._tnChatPollTimer) {
+        clearInterval(window._tnChatPollTimer);
+        window._tnChatPollTimer = null;
+      }
+    };
+    window.addEventListener('beforeunload', _closeChatSse);
+    window.addEventListener('pagehide', _closeChatSse);
+  }
+
   try {
     const sseUrl = myId 
       ? `/api/messages/events?userId=${encodeURIComponent(myId)}&tenantId=${encodeURIComponent(tenant)}` 
@@ -3267,6 +3283,7 @@ function initMessagesRealtime() {
     messagesEventSource = new EventSource(sseUrl);
     messagesEventSource._connectedUserId = myId;
     messagesEventSource._connectedTenantId = tenant;
+    messagesEventSource._openedAt = Date.now();
 
     messagesEventSource.addEventListener('reconnect', () => {
       if (messagesEventSource) {
@@ -3391,14 +3408,41 @@ function initMessagesRealtime() {
     };
 
     messagesEventSource.onerror = () => {
-      const statusDot = document.getElementById('messages-online-status');
-      if (statusDot) statusDot.textContent = 'Reconectando...';
-
+      const openedAt = messagesEventSource ? (messagesEventSource._openedAt || 0) : 0;
+      const aliveMs = Date.now() - openedAt;
       if (messagesEventSource) {
-        messagesEventSource.close();
+        try { messagesEventSource.close(); } catch (_) {}
         messagesEventSource = null;
       }
       messagesSseRetryCount++;
+      if (messagesSseRetryCount >= 2 || (aliveMs > 0 && aliveMs < 20000 && messagesSseRetryCount >= 1)) {
+        const statusDot = document.getElementById('messages-online-status');
+        if (statusDot) statusDot.textContent = 'En Línea';
+        if (!window._tnChatPollTimer) {
+          const pollOnce = async () => {
+            if (document.hidden) return;
+            try {
+              const since = window._tnChatLastSeq || 0;
+              const res = await fetch(`/api/messages/poll?userId=${encodeURIComponent(myId || '')}&tenantId=${encodeURIComponent(tenant)}&since=${since}`, { cache: 'no-store' });
+              if (!res.ok) return;
+              const d = await res.json();
+              if (d && typeof d.seq === 'number') window._tnChatLastSeq = d.seq;
+              if (d && Array.isArray(d.events)) {
+                d.events.forEach(ev => {
+                  if (ev.type === 'new_message') handleIncomingRealtimeMessage(ev);
+                  else if (ev.type === 'community_message' && typeof handleIncomingCommunityMessage === 'function') handleIncomingCommunityMessage(ev);
+                  else if (ev.type === 'call_signal' && window.TurboCalls?.handleCallSignal) window.TurboCalls.handleCallSignal(ev);
+                });
+              }
+            } catch (_) {}
+          };
+          window._tnChatPollTimer = setInterval(pollOnce, 4500);
+          pollOnce();
+        }
+        return;
+      }
+      const statusDot = document.getElementById('messages-online-status');
+      if (statusDot) statusDot.textContent = 'Reconectando...';
       const delay = Math.min(25000, 4000 + messagesSseRetryCount * 2000);
       clearTimeout(messagesSseReconnectTimer);
       messagesSseReconnectTimer = setTimeout(initMessagesRealtime, delay);
