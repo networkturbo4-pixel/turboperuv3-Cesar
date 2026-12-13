@@ -1881,6 +1881,7 @@ export function renderOmnichannelInboxModuleHtml(
                 title="${filtersCollapsed ? 'Mostrar estados y buscador' : 'Ocultar estados y buscador'}"
               >
                 <span class="m3-filters-toggle-bar"></span>
+                <span class="m3-filters-toggle-lbl">${filtersCollapsed ? 'Estados y buscador' : ''}</span>
                 <i class="ri-arrow-up-s-line"></i>
               </button>
             </div>`;
@@ -4799,9 +4800,163 @@ export function bindOmnichannelInboxEvents(callbacks: {
   document.querySelectorAll('.js-chat-back-to-list').forEach((btn) => {
     btn.addEventListener('click', () => {
       sub.selectedConversationId = null;
+      sub.sideDrawerTab = 'none';
       rerender();
     });
   });
+
+  // Gestos nativos de retroceso en móvil (botón/gesto del sistema popstate + deslizar desde el borde izquierdo)
+  const isMobileViewport = () => typeof window !== 'undefined' && window.innerWidth <= 1024;
+  if (isMobileViewport()) {
+    const desiredLayer =
+      sub.sideDrawerTab !== 'none'
+        ? 'crm'
+        : sub.selectedConversationId !== null
+        ? 'chat'
+        : null;
+    const currentLayer = (window.history.state as any)?.tnOmniLayer || null;
+    if (desiredLayer && desiredLayer !== currentLayer) {
+      try {
+        window.history.pushState({ ...(window.history.state || {}), tnOmniLayer: desiredLayer }, '');
+      } catch {}
+    }
+  }
+
+  const performMobileBackAction = (): boolean => {
+    // 1. Cerrar diálogo M3 abierto (estados, etiquetas, etc.)
+    const openDialog = document.querySelector('dialog[open]') as HTMLDialogElement | null;
+    if (openDialog) {
+      openDialog.close();
+      return true;
+    }
+    // 2. Cerrar visor multimedia Lightbox
+    const lightbox = document.querySelector('.chat-media-lightbox-overlay') as HTMLElement | null;
+    if (lightbox) {
+      const closeBtn = lightbox.querySelector('.lightbox-close-btn, #btn-close-lightbox, button[aria-label*="Cerrar"]') as HTMLElement | null;
+      if (closeBtn) closeBtn.click();
+      else lightbox.remove();
+      return true;
+    }
+    // 3. Cerrar editor de fotos
+    const photoEditor = document.querySelector('.wa-photo-editor-overlay') as HTMLElement | null;
+    if (photoEditor) {
+      const closeBtn = photoEditor.querySelector('#wa-editor-close, .wa-editor-btn') as HTMLElement | null;
+      if (closeBtn) closeBtn.click();
+      else photoEditor.remove();
+      return true;
+    }
+    // 4. Cerrar persiana de cabecera móvil
+    if (document.body.classList.contains('mobile-header-shade-open')) {
+      document.body.classList.remove('mobile-header-shade-open');
+      return true;
+    }
+    // 5. Cerrar popovers abiertos (adjuntos, emojis, respuestas rápidas)
+    const openPopover = ['#chat-attach-submenu', '#chat-emoji-picker-popover', '#slash-command-popover']
+      .map((sel) => document.querySelector(sel) as HTMLElement | null)
+      .find((el) => el && el.style.display !== 'none' && getComputedStyle(el).display !== 'none');
+    if (openPopover) {
+      openPopover.style.display = 'none';
+      return true;
+    }
+    // 6. Cerrar panel derecho CRM en móvil
+    const crmPanel = document.getElementById('crm-right-panel');
+    if (isMobileViewport() && (sub.sideDrawerTab !== 'none' || crmPanel?.classList.contains('open'))) {
+      sub.sideDrawerTab = 'none';
+      sub.crmPanelClosedByUser = true;
+      rerender();
+      return true;
+    }
+    // 7. Volver del chat a la lista de conversaciones en móvil
+    if (isMobileViewport() && sub.selectedConversationId !== null) {
+      sub.selectedConversationId = null;
+      rerender();
+      return true;
+    }
+    return false;
+  };
+
+  (window as any).__tnOmniBackHandler = performMobileBackAction;
+
+  if (!(window as any).__tnOmniBackGesturesBound) {
+    (window as any).__tnOmniBackGesturesBound = true;
+
+    window.addEventListener('popstate', () => {
+      const tabMsg = document.getElementById('tab-messages');
+      if (!tabMsg || tabMsg.classList.contains('hidden')) return;
+      const fn = (window as any).__tnOmniBackHandler as (() => boolean) | undefined;
+      if (fn) fn();
+    });
+
+    let swipeStartX = 0;
+    let swipeStartY = 0;
+    let swipeStartTime = 0;
+    let swipeTargetEl: HTMLElement | null = null;
+    let swipeActive = false;
+
+    document.addEventListener(
+      'touchstart',
+      (ev) => {
+        if (window.innerWidth > 1024) return;
+        const tabMsg = document.getElementById('tab-messages');
+        if (!tabMsg || tabMsg.classList.contains('hidden')) return;
+        if (!ev.touches || ev.touches.length !== 1) return;
+        const t = ev.touches[0];
+        const target = ev.target as HTMLElement | null;
+        if (!target || !target.closest('#omnichannel-inbox-root')) return;
+
+        const crmDrawer = target.closest('#crm-right-panel') as HTMLElement | null;
+        const chatPane = target.closest('.chat-pane') as HTMLElement | null;
+        // Permitir deslizar desde el borde izquierdo del chat o desde cualquier parte del panel CRM
+        if (crmDrawer || (chatPane && t.clientX <= 56)) {
+          swipeStartX = t.clientX;
+          swipeStartY = t.clientY;
+          swipeStartTime = Date.now();
+          swipeTargetEl = crmDrawer || chatPane;
+          swipeActive = true;
+        }
+      },
+      { passive: true }
+    );
+
+    document.addEventListener(
+      'touchmove',
+      (ev) => {
+        if (!swipeActive || !swipeTargetEl || !ev.touches || ev.touches.length !== 1) return;
+        const t = ev.touches[0];
+        const dx = t.clientX - swipeStartX;
+        const dy = t.clientY - swipeStartY;
+        if (dx > 14 && Math.abs(dx) > Math.abs(dy) * 1.3) {
+          const clamped = Math.min(dx * 0.45, 96);
+          swipeTargetEl.style.transition = 'none';
+          swipeTargetEl.style.transform = `translateX(${clamped}px)`;
+        }
+      },
+      { passive: true }
+    );
+
+    const finishSwipe = (ev: TouchEvent) => {
+      if (!swipeActive) return;
+      const el = swipeTargetEl;
+      swipeActive = false;
+      swipeTargetEl = null;
+      if (el) {
+        el.style.transition = '';
+        el.style.transform = '';
+      }
+      const t = ev.changedTouches?.[0];
+      if (!t) return;
+      const dx = t.clientX - swipeStartX;
+      const dy = t.clientY - swipeStartY;
+      const elapsed = Date.now() - swipeStartTime;
+      if (dx >= 68 && Math.abs(dx) > Math.abs(dy) * 1.45 && elapsed < 700) {
+        const fn = (window as any).__tnOmniBackHandler as (() => boolean) | undefined;
+        if (fn) fn();
+      }
+    };
+
+    document.addEventListener('touchend', finishSwipe, { passive: true });
+    document.addEventListener('touchcancel', finishSwipe, { passive: true });
+  }
 
   const applyQuickReplyToComposer = (qr: QuickReplyItem) => {
     const composer = document.getElementById('chat-composer-input') as HTMLTextAreaElement | null;
@@ -5341,6 +5496,8 @@ export function bindOmnichannelInboxEvents(callbacks: {
       btn.classList.toggle('is-collapsed', next);
       btn.setAttribute('aria-expanded', next ? 'false' : 'true');
       btn.setAttribute('title', next ? 'Mostrar estados y buscador' : 'Ocultar estados y buscador');
+      const lbl = btn.querySelector('.m3-filters-toggle-lbl');
+      if (lbl) lbl.textContent = next ? 'Estados y buscador' : '';
     }
     if (next && sub.searchOpen) {
       sub.searchOpen = false;

@@ -15460,8 +15460,38 @@ html.dark #omnichannel-inbox-root .m3-filters-toggle-btn {
   line-height: 1;
   transition: transform 220ms cubic-bezier(0.05, 0.7, 0.1, 1);
 }
+#omnichannel-inbox-root .m3-filters-toggle-btn.is-collapsed {
+  height: 30px;
+  padding: 0 14px;
+  gap: 6px;
+  font-size: 0.74rem;
+  font-weight: 600;
+  color: var(--brand-primary, #2563eb);
+  border-color: rgba(var(--brand-primary-rgb, 37, 99, 235), 0.28);
+  background: rgba(var(--brand-primary-rgb, 37, 99, 235), 0.10);
+}
+html.dark #omnichannel-inbox-root .m3-filters-toggle-btn.is-collapsed {
+  color: #93c5fd;
+  background: rgba(var(--brand-primary-rgb, 37, 99, 235), 0.20);
+  border-color: rgba(var(--brand-primary-rgb, 37, 99, 235), 0.34);
+}
+#omnichannel-inbox-root .m3-filters-toggle-btn.is-collapsed .m3-filters-toggle-bar {
+  display: none;
+}
+#omnichannel-inbox-root .m3-filters-toggle-btn:not(.is-collapsed) .m3-filters-toggle-lbl {
+  display: none;
+}
 #omnichannel-inbox-root .m3-filters-toggle-btn.is-collapsed i {
   transform: rotate(180deg);
+}
+@media (max-width: 1023px) {
+  body:has(#tab-messages:not(.hidden)) #omnichannel-inbox-root .inbox-filter-bar {
+    padding-top: calc(30px + env(safe-area-inset-top, 0px)) !important;
+    padding-bottom: 6px !important;
+  }
+  body:has(#tab-messages:not(.hidden)) #omnichannel-inbox-root .m3-filters-toggle-wrap {
+    padding: 4px 12px 2px !important;
+  }
 }
 
 /* 3. Modal Organizar Estados M3: campos uniformes, cuadrícula 6x2 y contraste WCAG */
@@ -15676,5 +15706,200 @@ html.dark #omnichannel-inbox-root #crm-right-panel .crm-rp-tab.active {
     max-height: 100dvh !important;
     padding-top: env(safe-area-inset-top, 0px) !important;
     padding-bottom: 0 !important;
+  }
+}
+
+/* ============================================================================
+   M3 BURBUJAS ADAPTABLES A CUALQUIER TEXTO + MEDIA CARDS M3 (FOTOS, VIDEOS,
+   AUDIOS Y UBICACIÓN) OPTIMIZADOS PARA MÓVIL Y ESCRITORIO
+   ============================================================================ */
+
+/* 1. Burbujas de texto: ajuste dinámico a cualquier tamaño de texto sin desbordar */
+#omnichannel-inbox-root .chat-msg-row {
+  max-width: 100% !important;
+}
+#omnichannel-inbox-root .chat-msg-bubble {
+  width: fit-content !important;
+  min-width: 72px !important;
+  max-width: min(82%, 540px) !important;
+  padding: 9px 13px !important;
+  word-break: break-word !important;
+  overflow-wrap: anywhere !important;
+  box-sizing: border-box !important;
+}
+#omnichannel-inbox-root .chat-msg-bubble .chat-msg-body,
+#omnichannel-inbox-root .chat-msg-bubble .chat-msg-text,
+#omnichannel-inbox-root .chat-msg-bubble p {
+  white-space: pre-wrap !important;
+  word-break: break-word !important;
+  overflow-wrap: anywhere !important;
+  font-size: 0.89rem !important;
+  line-height: 1.44 !important;
+  margin: 0 !important;
+}
+@media (max-width: 768px) {
+  #omnichannel-inbox-root .chat-msg-bubble {
+    max-width: min(86vw, 340px) !important;
+    padding: 8px 12px !important;
+  }
+  #omnichannel-inbox-root .chat-msg-bubble .chat-msg-body,
+  #omnichannel-inbox-root .chat-msg-bubble .chat-msg-text,
+  #omnichannel-inbox-root .chat-msg-bubble p {
+    font-size: 0.9rem !important;
+  }
+}
+
+/* 2. Tarjetas M3 de Imágenes y Videos (bordes limpios, sin franja sobrante) */
+#omnichannel-inbox-root .wa-standalone-image-card,
+#omnichannel-inbox-root .wa-standalone-video-card {
+  width: fit-content !important;
+  max-width: min(80vw, 320px) !important;
+  border-radius: 20px !important;
+  overflow: hidden !important;
+  padding: 0 !important;
+  box-shadow: 0 6px 20px -6px rgba(15, 23, 42, 0.24) !important;
+  transition: transform 150ms var(--m3-emphasized) !important;
+}
+html.dark #omnichannel-inbox-root .wa-standalone-image-card,
+html.dark #omnichannel-inbox-root .wa-standalone-video-card {
+  box-shadow: 0 8px 24px -6px rgba(0, 0, 0, 0.55) !important;
+}
+#omnichannel-inbox-root .wa-standalone-image-card.incoming,
+#omnichannel-inbox-root .wa-standalone-video-card.incoming {
+  border-bottom-left-radius: 6px !important;
+  background: var(--surface-light, #ffffff) !important;
+  border: 1px solid rgba(15, 23, 42, 0.08) !important;
+}
+html.dark #omnichannel-inbox-root .wa-standalone-image-card.incoming,
+html.dark #omnichannel-inbox-root .wa-standalone-video-card.incoming {
+  background: var(--surface-dark-subtle, #1c202b) !important;
+  border-color: rgba(255, 255, 255, 0.10) !important;
+}
+#omnichannel-inbox-root .wa-standalone-image-card.outgoing,
+#omnichannel-inbox-root .wa-standalone-video-card.outgoing {
+  border-bottom-right-radius: 6px !important;
+  background: var(--brand-primary, #2563eb) !important;
+  border: 1px solid rgba(var(--brand-primary-rgb, 37, 99, 235), 0.35) !important;
+}
+#omnichannel-inbox-root .wa-standalone-image-el,
+#omnichannel-inbox-root .wa-standalone-video-el {
+  display: block !important;
+  width: 100% !important;
+  max-width: 100% !important;
+  max-height: 360px !important;
+  object-fit: cover !important;
+  border-radius: 0 !important;
+}
+#omnichannel-inbox-root .wa-image-gradient-overlay {
+  padding: 18px 10px 7px !important;
+  background: linear-gradient(to top, rgba(0, 0, 0, 0.68) 0%, rgba(0, 0, 0, 0) 100%) !important;
+}
+#omnichannel-inbox-root .wa-image-time-stamp {
+  background: rgba(15, 23, 42, 0.45);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  padding: 2px 7px;
+  border-radius: 9999px;
+  font-size: 0.68rem !important;
+  font-weight: 600 !important;
+}
+#omnichannel-inbox-root .wa-image-caption-text {
+  padding: 8px 12px 9px !important;
+  font-size: 0.86rem !important;
+  line-height: 1.4 !important;
+  word-break: break-word !important;
+  overflow-wrap: anywhere !important;
+}
+#omnichannel-inbox-root .wa-standalone-image-card.outgoing .wa-image-caption-text,
+#omnichannel-inbox-root .wa-standalone-video-card.outgoing .wa-image-caption-text {
+  color: #ffffff !important;
+}
+html.dark #omnichannel-inbox-root .wa-standalone-image-card.incoming .wa-image-caption-text,
+html.dark #omnichannel-inbox-root .wa-standalone-video-card.incoming .wa-image-caption-text {
+  color: #f1f5f9 !important;
+}
+
+/* 3. Tarjetas M3 de Notas de Voz / Audios */
+#omnichannel-inbox-root .wa-standalone-audio-card {
+  width: min(80vw, 300px) !important;
+  min-width: 230px !important;
+  max-width: min(84vw, 320px) !important;
+  border-radius: 22px !important;
+  padding: 10px 12px !important;
+  box-shadow: 0 4px 14px -4px rgba(15, 23, 42, 0.14) !important;
+  box-sizing: border-box !important;
+}
+#omnichannel-inbox-root .wa-standalone-audio-card.incoming {
+  border-bottom-left-radius: 6px !important;
+  background: var(--surface-light, #ffffff) !important;
+  border: 1px solid rgba(15, 23, 42, 0.08) !important;
+  color: #0f172a !important;
+}
+html.dark #omnichannel-inbox-root .wa-standalone-audio-card.incoming {
+  background: var(--surface-dark-subtle, #1c202b) !important;
+  border-color: rgba(255, 255, 255, 0.10) !important;
+  color: #f1f5f9 !important;
+}
+#omnichannel-inbox-root .wa-standalone-audio-card.outgoing {
+  border-bottom-right-radius: 6px !important;
+  background: var(--brand-primary, #2563eb) !important;
+  border: none !important;
+  color: #ffffff !important;
+  box-shadow: 0 6px 18px -4px rgba(var(--brand-primary-rgb, 37, 99, 235), 0.45) !important;
+}
+#omnichannel-inbox-root .wa-standalone-audio-card.outgoing * {
+  color: #ffffff !important;
+}
+#omnichannel-inbox-root .wa-standalone-audio-card .wa-audio-play-btn {
+  width: 38px !important;
+  height: 38px !important;
+  border-radius: 9999px !important;
+  flex-shrink: 0 !important;
+}
+#omnichannel-inbox-root .wa-standalone-audio-card.outgoing .wa-audio-play-btn {
+  background: rgba(255, 255, 255, 0.22) !important;
+  color: #ffffff !important;
+}
+#omnichannel-inbox-root .wa-standalone-audio-card.incoming .wa-audio-play-btn {
+  background: var(--brand-primary, #2563eb) !important;
+  color: #ffffff !important;
+}
+
+/* 4. Tarjetas M3 de Ubicación GPS */
+#omnichannel-inbox-root .ios-location-card {
+  width: min(78vw, 286px) !important;
+  max-width: 100% !important;
+  border-radius: 18px !important;
+  overflow: hidden !important;
+  border: 1px solid rgba(15, 23, 42, 0.09) !important;
+  background: var(--surface-light, #ffffff) !important;
+  box-shadow: 0 4px 14px -4px rgba(15, 23, 42, 0.14) !important;
+}
+html.dark #omnichannel-inbox-root .ios-location-card {
+  background: var(--surface-dark-subtle, #1c202b) !important;
+  border-color: rgba(255, 255, 255, 0.10) !important;
+}
+#omnichannel-inbox-root .chat-msg-row.outgoing .ios-location-card {
+  background: rgba(255, 255, 255, 0.14) !important;
+  border-color: rgba(255, 255, 255, 0.22) !important;
+}
+#omnichannel-inbox-root .ios-location-card a {
+  border-radius: 9999px !important;
+  font-weight: 700 !important;
+}
+
+/* 5. Acciones de mensaje en móvil: compactas sin crear bloques gruesos debajo de fotos */
+@media (max-width: 768px) {
+  #omnichannel-inbox-root .wa-standalone-image-card .chat-msg-actions-group,
+  #omnichannel-inbox-root .wa-standalone-video-card .chat-msg-actions-group {
+    padding: 4px 8px 6px !important;
+    gap: 5px !important;
+    background: rgba(0, 0, 0, 0.12) !important;
+  }
+  #omnichannel-inbox-root .chat-msg-actions-group button {
+    width: 28px !important;
+    height: 28px !important;
+    min-width: 28px !important;
+    border-radius: 9999px !important;
   }
 }
