@@ -27,7 +27,7 @@
   <link rel="stylesheet" href="/assets/tailwind.min.css?v=redesign_v2">
   <link rel="stylesheet" href="/assets/remixicon/remixicon.css">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.7.2/css/all.min.css" crossorigin="anonymous" referrerpolicy="no-referrer">
-  <link rel="stylesheet" href="/assets/omnichannel-inbox.css?v=18">
+  <link rel="stylesheet" href="/assets/omnichannel-inbox.css?v=20">
   <link rel="stylesheet" href="/assets/mail-inbox.css?v=7">
   <script src="/js/omnichannel-inbox.js?v=17" defer></script>
   <script src="/js/mail-inbox.js?v=7" defer></script>
@@ -2233,6 +2233,13 @@
       #tab-messages.mobile-chat-open #messages-top-bar,
       #tab-messages.mobile-chat-open #messages-filter-bar {
         display: none !important;
+      }
+
+      /* Evitar que el sidebar cerrado (-translate-x-full) filtre puntos o badges al borde izquierdo en móvil */
+      #main-sidebar.-translate-x-full {
+        visibility: hidden !important;
+        overflow: hidden !important;
+        pointer-events: none !important;
       }
 
       /* Chat y Bandeja móvil pantalla completa: oculta bottom navbar y maximiza espacio */
@@ -54687,99 +54694,125 @@ function getItemExpirationMeta(item) {
   };
 }
 
+function renderMochilaDashboardAndList() {
+  // Filter active items
+  const activeItems = mochilaAssignmentsCache.filter(a => a.status === 'en_uso' || a.status === 'entregado');
+  const totalUnits = activeItems.reduce((acc, i) => acc + (i.quantity || 1), 0);
+
+  // Total technicians count
+  const users = currentUsers || [];
+  const techUsers = users.filter(u => {
+    const r = (u.roleName || u.role || '').toLowerCase();
+    return !/cliente/i.test(r);
+  });
+
+  const activeTechIds = new Set(activeItems.map(a => String(a.employeeId)).filter(Boolean));
+  const totalTechs = techUsers.length || 4;
+  const withItems = activeTechIds.size;
+  const withoutItems = Math.max(0, totalTechs - withItems);
+
+  // Update KPI 1: Personal Técnico
+  const kpiTechs = document.getElementById('kpi-mochila-techs');
+  if (kpiTechs) kpiTechs.textContent = totalTechs;
+  const kpiWith = document.getElementById('kpi-mochila-techs-with-items');
+  if (kpiWith) kpiWith.textContent = `${withItems} técnico${withItems === 1 ? '' : 's'}`;
+  const kpiWithout = document.getElementById('kpi-mochila-techs-without-items');
+  if (kpiWithout) kpiWithout.textContent = `${withoutItems} disponible${withoutItems === 1 ? '' : 's'}`;
+
+  // Badges en cabecera
+  const badgeTechs = document.getElementById('mochila-active-techs-badge');
+  if (badgeTechs) badgeTechs.textContent = `${withItems} con carga activa`;
+  const badgeTotal = document.getElementById('mochila-total-items-badge');
+  if (badgeTotal) badgeTotal.textContent = `${totalUnits} ítem${totalUnits === 1 ? '' : 's'} en campo`;
+  const countBadge = document.getElementById('mochila-tech-count-badge');
+  if (countBadge) countBadge.textContent = `${totalTechs} colaboradores`;
+
+  // Conteo y badge de ítems por caducar o caducados
+  const expiringItems = activeItems.filter(a => {
+    const meta = getItemExpirationMeta(a);
+    return meta && (meta.status === 'expiring' || meta.status === 'expired');
+  });
+  const expiringCount = expiringItems.reduce((acc, i) => acc + (i.quantity || 1), 0);
+  const badgeExp = document.getElementById('mochila-expiring-items-badge');
+  if (badgeExp) {
+    if (expiringCount > 0) {
+      badgeExp.textContent = ` ${expiringCount} por caducar`;
+      badgeExp.classList.remove('hidden');
+    } else {
+      badgeExp.classList.add('hidden');
+    }
+  }
+
+  // KPI 2: Herramientas & Equipos
+  const kpiTools = document.getElementById('kpi-mochila-tools');
+  const toolItems = activeItems.filter(a => {
+    const meta = getMaterialCategoryMeta(a);
+    return meta.id === 'herramientas' || meta.id === 'equipos';
+  });
+  if (kpiTools) kpiTools.textContent = toolItems.reduce((acc, i) => acc + (i.quantity || 1), 0);
+
+  // KPI 3: Fibra & Insumos
+  const kpiSupplies = document.getElementById('kpi-mochila-supplies');
+  const supplyItems = activeItems.filter(a => getMaterialCategoryMeta(a).id === 'insumos');
+  if (kpiSupplies) kpiSupplies.textContent = supplyItems.reduce((acc, i) => acc + (i.quantity || 1), 0);
+
+  // KPI 4: EPP
+  const kpiEpp = document.getElementById('kpi-mochila-epp');
+  const eppItems = activeItems.filter(a => getMaterialCategoryMeta(a).id === 'epp');
+  if (kpiEpp) kpiEpp.textContent = eppItems.reduce((acc, i) => acc + (i.quantity || 1), 0);
+
+  renderMochilaTechList(document.getElementById('mochila-tech-search')?.value || '');
+}
+
+let _mochilaProductsBgPromise = null;
+
 async function loadMochilaModule() {
   const icon = document.getElementById('mochila-refresh-icon');
   if (icon) icon.classList.add('animate-spin');
 
+  // Skeleton instantáneo si aún no hay datos cargados
+  const listEl = document.getElementById('mochila-tech-list');
+  if (listEl && (!Array.isArray(mochilaAssignmentsCache) || mochilaAssignmentsCache.length === 0) && !listEl.children.length) {
+    listEl.innerHTML = Array.from({ length: 4 }).map(() => `
+      <div class="p-3 rounded-xl border border-slate-200/70 dark:border-white/5 bg-slate-100/70 dark:bg-white/[0.03] animate-pulse flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-slate-200 dark:bg-white/10 flex-shrink-0"></div>
+        <div class="flex-1 space-y-2">
+          <div class="h-3 w-3/4 rounded bg-slate-200 dark:bg-white/10"></div>
+          <div class="h-2.5 w-1/2 rounded bg-slate-200 dark:bg-white/10"></div>
+        </div>
+      </div>
+    `).join('');
+  }
+
+  // Cargar catálogo compacto en segundo plano SIN bloquear el renderizado de Mochila
+  if ((!Array.isArray(inventoryProducts) || inventoryProducts.length === 0) && !_mochilaProductsBgPromise) {
+    _mochilaProductsBgPromise = fetch('/api/inventory/products?compact=true', { headers: getInventoryHeaders() })
+      .then(r => r.json())
+      .then(d => {
+        if (d && d.success && Array.isArray(d.data)) {
+          inventoryProducts = d.data;
+          renderMochilaDashboardAndList();
+          if (currentMochilaTechId) {
+            selectMochilaTechnician(currentMochilaTechId, false);
+          }
+        }
+      })
+      .catch(() => {})
+      .finally(() => {
+        _mochilaProductsBgPromise = null;
+      });
+  }
+
   try {
-    const fetchTasks = [
-      fetch('/api/inventory/personnel-assignments', { headers: getInventoryHeaders() }).then(r => r.json())
-    ];
-    if (!Array.isArray(inventoryProducts) || inventoryProducts.length === 0) {
-      fetchTasks.push(
-        fetch('/api/inventory/products', { headers: getInventoryHeaders() })
-          .then(r => r.json())
-          .then(d => {
-            if (d && d.success && Array.isArray(d.data)) inventoryProducts = d.data;
-          })
-          .catch(() => {})
-      );
-    }
-    const [data] = await Promise.all(fetchTasks);
-    mochilaAssignmentsCache = data.success ? (data.data || []) : [];
-
-    // Filter active items
-    const activeItems = mochilaAssignmentsCache.filter(a => a.status === 'en_uso' || a.status === 'entregado');
-    const totalUnits = activeItems.reduce((acc, i) => acc + (i.quantity || 1), 0);
-
-    // Total technicians count
-    const users = currentUsers || [];
-    const techUsers = users.filter(u => {
-      const r = (u.roleName || u.role || '').toLowerCase();
-      return !/cliente/i.test(r);
-    });
-
-    const activeTechIds = new Set(activeItems.map(a => String(a.employeeId)).filter(Boolean));
-    const totalTechs = techUsers.length || 4;
-    const withItems = activeTechIds.size;
-    const withoutItems = Math.max(0, totalTechs - withItems);
-
-    // Update KPI 1: Personal Técnico
-    const kpiTechs = document.getElementById('kpi-mochila-techs');
-    if (kpiTechs) kpiTechs.textContent = totalTechs;
-    const kpiWith = document.getElementById('kpi-mochila-techs-with-items');
-    if (kpiWith) kpiWith.textContent = `${withItems} técnico${withItems === 1 ? '' : 's'}`;
-    const kpiWithout = document.getElementById('kpi-mochila-techs-without-items');
-    if (kpiWithout) kpiWithout.textContent = `${withoutItems} disponible${withoutItems === 1 ? '' : 's'}`;
-
-    // Badges en cabecera
-    const badgeTechs = document.getElementById('mochila-active-techs-badge');
-    if (badgeTechs) badgeTechs.textContent = `${withItems} con carga activa`;
-    const badgeTotal = document.getElementById('mochila-total-items-badge');
-    if (badgeTotal) badgeTotal.textContent = `${totalUnits} ítem${totalUnits === 1 ? '' : 's'} en campo`;
-    const countBadge = document.getElementById('mochila-tech-count-badge');
-    if (countBadge) countBadge.textContent = `${totalTechs} colaboradores`;
-
-    // Conteo y badge de ítems por caducar o caducados
-    const expiringItems = activeItems.filter(a => {
-      const meta = getItemExpirationMeta(a);
-      return meta && (meta.status === 'expiring' || meta.status === 'expired');
-    });
-    const expiringCount = expiringItems.reduce((acc, i) => acc + (i.quantity || 1), 0);
-    const badgeExp = document.getElementById('mochila-expiring-items-badge');
-    if (badgeExp) {
-      if (expiringCount > 0) {
-        badgeExp.textContent = ` ${expiringCount} por caducar`;
-        badgeExp.classList.remove('hidden');
-      } else {
-        badgeExp.classList.add('hidden');
-      }
-    }
-
-    // KPI 2: Herramientas & Equipos
-    const kpiTools = document.getElementById('kpi-mochila-tools');
-    const toolItems = activeItems.filter(a => {
-      const meta = getMaterialCategoryMeta(a);
-      return meta.id === 'herramientas' || meta.id === 'equipos';
-    });
-    if (kpiTools) kpiTools.textContent = toolItems.reduce((acc, i) => acc + (i.quantity || 1), 0);
-
-    // KPI 3: Fibra & Insumos
-    const kpiSupplies = document.getElementById('kpi-mochila-supplies');
-    const supplyItems = activeItems.filter(a => getMaterialCategoryMeta(a).id === 'insumos');
-    if (kpiSupplies) kpiSupplies.textContent = supplyItems.reduce((acc, i) => acc + (i.quantity || 1), 0);
-
-    // KPI 4: EPP
-    const kpiEpp = document.getElementById('kpi-mochila-epp');
-    const eppItems = activeItems.filter(a => getMaterialCategoryMeta(a).id === 'epp');
-    if (kpiEpp) kpiEpp.textContent = eppItems.reduce((acc, i) => acc + (i.quantity || 1), 0);
-
-    renderMochilaTechList(document.getElementById('mochila-tech-search')?.value || '');
+    const res = await fetch('/api/inventory/personnel-assignments', { headers: getInventoryHeaders() });
+    const data = await res.json();
+    mochilaAssignmentsCache = data && data.success ? (data.data || []) : [];
+    renderMochilaDashboardAndList();
   } catch (e) {
     console.error("Error al cargar módulo Mochila:", e);
   } finally {
     if (icon) {
-      setTimeout(() => icon.classList.remove('animate-spin'), 400);
+      setTimeout(() => icon.classList.remove('animate-spin'), 300);
     }
   }
 }
