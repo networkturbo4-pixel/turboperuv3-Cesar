@@ -24092,6 +24092,8 @@
       const styleKey = appSettings.confirmModalStyle || localStorage.getItem('tn_confirm_modal_style') || 'classic';
       const overlay = document.createElement('div');
       overlay.id = 'tn-styled-confirm-overlay';
+      overlay.setAttribute('role', 'dialog');
+      overlay.setAttribute('aria-modal', 'true');
       overlay.className = 'fixed inset-0 z-[500] bg-black/60 backdrop-blur-sm flex items-center justify-center p-4';
       overlay.innerHTML = `
         <div class="tn-confirm-card tn-confirm-${styleKey}">
@@ -24101,15 +24103,97 @@
           </div>
           <div class="tn-confirm-footer px-5 py-3.5 flex items-center justify-end gap-2">
             <button type="button" id="tn-confirm-cancel-btn" class="tn-btn tn-btn-secondary h-9">${escapeHtml(cancelText)}</button>
-            <button type="button" id="tn-confirm-ok-btn" class="tn-btn ${danger ? 'bg-red-600 text-white' : 'tn-btn-primary'} h-9">${escapeHtml(confirmText)}</button>
+            <button type="button" id="tn-confirm-ok-btn" data-modal-ok="true" class="tn-btn ${danger ? 'bg-red-600 text-white' : 'tn-btn-primary'} h-9">${escapeHtml(confirmText)}</button>
           </div>
         </div>
       `;
       document.body.appendChild(overlay);
       const close = () => overlay.remove();
+      const okBtn = overlay.querySelector('#tn-confirm-ok-btn');
       overlay.addEventListener('click', (e) => { if (e.target === overlay) close(); });
       overlay.querySelector('#tn-confirm-cancel-btn').onclick = close;
-      overlay.querySelector('#tn-confirm-ok-btn').onclick = () => { close(); if (typeof onConfirm === 'function') onConfirm(); };
+      okBtn.onclick = () => { close(); if (typeof onConfirm === 'function') onConfirm(); };
+      requestAnimationFrame(() => { try { okBtn.focus(); } catch (_) {} });
+    }
+
+    // ========================================================
+    // ATAJO GLOBAL: ENTER PARA CONFIRMAR (OK) EN TODOS LOS MODALS
+    // ========================================================
+    if (!window._tnGlobalModalEnterBound) {
+      window._tnGlobalModalEnterBound = true;
+      document.addEventListener('keydown', (e) => {
+        if (e.defaultPrevented || e.isComposing) return;
+        if (e.key !== 'Enter' && e.key !== 'Escape') return;
+        if (e.key === 'Enter' && (e.shiftKey || e.ctrlKey || e.altKey || e.metaKey)) return;
+
+        const activeEl = document.activeElement;
+        const activeTag = activeEl ? activeEl.tagName.toLowerCase() : '';
+        if (e.key === 'Enter' && (activeTag === 'textarea' || activeTag === 'select' || (activeEl && activeEl.isContentEditable))) {
+          return;
+        }
+
+        const isVisibleEl = (el) => {
+          if (!el || el.classList.contains('hidden')) return false;
+          const st = window.getComputedStyle(el);
+          if (st.display === 'none' || st.visibility === 'hidden' || parseFloat(st.opacity) === 0) return false;
+          const rect = el.getBoundingClientRect();
+          return rect.width > 0 && rect.height > 0;
+        };
+
+        const candidates = Array.from(document.querySelectorAll(
+          '#tn-styled-confirm-overlay, .system-confirm-overlay, .inbox-modal-overlay, [role="dialog"], [aria-modal="true"], [id$="-modal"], [id$="-modal-overlay"], [id*="modal-overlay"]'
+        )).filter((el) => {
+          if (!isVisibleEl(el)) return false;
+          const st = window.getComputedStyle(el);
+          return st.position === 'fixed' || el.getAttribute('role') === 'dialog' || el.getAttribute('aria-modal') === 'true';
+        });
+
+        if (candidates.length === 0) return;
+
+        candidates.sort((a, b) => {
+          const za = parseInt(window.getComputedStyle(a).zIndex, 10) || 0;
+          const zb = parseInt(window.getComputedStyle(b).zIndex, 10) || 0;
+          return za - zb;
+        });
+        const topModal = candidates[candidates.length - 1];
+
+        if (e.key === 'Escape') {
+          const cancelBtn = topModal.querySelector('#tn-confirm-cancel-btn, [data-confirm-cancel]');
+          if (cancelBtn && isVisibleEl(cancelBtn) && !cancelBtn.disabled) {
+            e.preventDefault();
+            cancelBtn.click();
+          }
+          return;
+        }
+
+        if (activeEl && topModal.contains(activeEl) && (activeTag === 'button' || activeTag === 'a')) {
+          return;
+        }
+
+        const isUsableBtn = (btn) => btn && !btn.disabled && isVisibleEl(btn);
+        const isCancelLike = (btn) => /^(cancelar|cerrar|no|volver|atrás|atras|descartar|✕|×)$/i.test((btn.textContent || '').trim());
+
+        let okBtn = topModal.querySelector('#tn-confirm-ok-btn, [data-modal-ok], [data-confirm-ok]');
+        if (!isUsableBtn(okBtn)) okBtn = null;
+
+        if (!okBtn) {
+          const submits = Array.from(topModal.querySelectorAll('button[type="submit"], input[type="submit"]')).filter(isUsableBtn);
+          if (submits.length > 0) okBtn = submits[submits.length - 1];
+        }
+
+        if (!okBtn) {
+          const primaries = Array.from(topModal.querySelectorAll(
+            'button.tn-btn-primary, button.btn-brand-primary, button.btn-primary, button.dynamic-primary-bg, button.bg-red-600, button.bg-rose-600, button.bg-emerald-600'
+          )).filter((b) => isUsableBtn(b) && !isCancelLike(b));
+          if (primaries.length > 0) okBtn = primaries[primaries.length - 1];
+        }
+
+        if (okBtn) {
+          e.preventDefault();
+          e.stopPropagation();
+          okBtn.click();
+        }
+      }, true);
     }
 
     function testConfirmModalPreview() {
