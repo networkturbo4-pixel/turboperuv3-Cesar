@@ -2982,6 +2982,19 @@
             <span class="sidebar-tooltip">Gestión OLT & FTTH</span>
           </button>
 
+          <button onclick="switchTab('mikrotik')" id="nav-mikrotik" title="MikroTik / WinBox" class="nav-item group relative w-full">
+            <span class="nav-active-pill"></span>
+            <div class="nav-icon-box">
+              <svg fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24">
+                <rect x="3" y="4" width="18" height="6" rx="1.5"></rect>
+                <rect x="3" y="14" width="18" height="6" rx="1.5"></rect>
+                <path stroke-linecap="round" stroke-linejoin="round" d="M7 7h.01M7 17h.01M11 7h6M11 17h6"></path>
+              </svg>
+            </div>
+            <span class="nav-label truncate">MikroTik / WinBox</span>
+            <span class="sidebar-tooltip">MikroTik / WinBox</span>
+          </button>
+
           <button onclick="switchTab('maps')" id="nav-maps" title="Mapas y cobertura FTTH" class="nav-item group relative w-full">
             <span class="nav-active-pill"></span>
             <div class="nav-icon-box">
@@ -4468,6 +4481,13 @@
         <!-- ======================================================== -->
         <section id="tab-olt" class="space-y-5 hidden">
           <div id="olt-module-root"></div>
+        </section>
+
+        <!-- ======================================================== -->
+        <!-- TAB: MIKROTIK / WINBOX WEB (ROUTEROS API)                -->
+        <!-- ======================================================== -->
+        <section id="tab-mikrotik" class="space-y-5 hidden">
+          <div id="mikrotik-module-root"></div>
         </section>
 
         <!-- ======================================================== -->
@@ -21736,6 +21756,7 @@
       if (tabId === 'actas' && (isSuperAdminUser || currentUser.roleId === 1 || currentUser.isSuperAdmin)) return true;
       if (tabId === 'operations' && (isSuperAdminUser || currentUser.roleId === 1 || currentUser.isSuperAdmin)) return true;
       if (tabId === 'olt' && (isSuperAdminUser || currentUser.roleId === 1 || currentUser.isSuperAdmin)) return true;
+      if (tabId === 'mikrotik' && (isSuperAdminUser || currentUser.roleId === 1 || currentUser.isSuperAdmin)) return true;
 
       // 1. Visibilidad estricta por módulo según rol del operador (allowedModules)
       const userRole = (typeof currentRoles !== 'undefined' ? currentRoles : []).find(r => r.id === currentUser.roleId);
@@ -21748,6 +21769,9 @@
           return true;
         }
         if (tabId === 'olt' && (allowedMods.includes('olt') || allowedMods.includes('maps') || allowedMods.includes('network'))) {
+          return true;
+        }
+        if (tabId === 'mikrotik' && (allowedMods.includes('mikrotik') || allowedMods.includes('olt') || allowedMods.includes('maps') || allowedMods.includes('network'))) {
           return true;
         }
         if (!allowedMods.includes(tabId)) {
@@ -21776,6 +21800,7 @@
         case 'network':
           return userPerms.some(p => p.startsWith('network:'));
         case 'olt':
+        case 'mikrotik':
           return userPerms.some(p => p.startsWith('network:') || p.startsWith('maps:') || p.startsWith('customers:'));
         case 'maps':
           return userPerms.some(p => p.startsWith('maps:'));
@@ -25192,6 +25217,7 @@
         mail: "Bandeja de Correos",
         billing: "Facturación & Cobranzas",
         olt: "Gestión OLT & Red FTTH",
+        mikrotik: "MikroTik / WinBox",
         maps: "Mapas & Cobertura FTTH",
         plans: "Servicios",
         rrhh: "Recursos Humanos & Asistencias",
@@ -25218,6 +25244,7 @@
       if (tabId === 'actas' && typeof loadActasModule === 'function') loadActasModule();
       if (tabId === 'operations' && typeof loadExpansionOrders === 'function') loadExpansionOrders();
       if (tabId === 'olt' && window.oltModule) window.oltModule.load(false);
+      if (tabId === 'mikrotik' && window.mikrotikModule) window.mikrotikModule.load(false);
       if (tabId === 'maps' && window.mapsModule) window.mapsModule.loadMapsModule();
       if (tabId === 'dashboard') renderDashboardAttendanceWidget();
       const mainEl = document.querySelector('main');
@@ -27199,6 +27226,15 @@
               </div>
               <div id="c360-olt-advanced-box" class="text-[11px] text-slate-400">Haz clic en "Consultar CLI" para leer direcciones MAC aprendidas, estado completo y running-config desde la OLT.</div>
             </div>
+
+            <!-- Estado MikroTik / WinBox en vivo -->
+            <div id="c360-mikrotik-box" class="p-3.5 rounded-2xl bg-slate-50 dark:bg-white/[0.03] border border-slate-200 dark:border-white/10 space-y-2">
+              <div class="flex items-center justify-between gap-2">
+                <span class="font-semibold text-slate-700 dark:text-slate-200"><i class="ri-cpu-line mr-1"></i>MikroTik / WinBox (PPPoE & Cortes)</span>
+                <button type="button" onclick="loadCustomer360MikroTik(${c.id})" class="h-7 px-3 rounded-full bg-slate-900 dark:bg-white/10 text-white text-[11px] font-semibold">Consultar MikroTik</button>
+              </div>
+              <div id="c360-mikrotik-body" class="text-[11px] text-slate-400">Consulta la sesión PPPoE activa, IP asignada, perfil de velocidad y lista CORTE_MOROSOS en el router MikroTik.</div>
+            </div>
           `;
         }
       } catch {
@@ -27208,6 +27244,108 @@
       }
     }
     window.loadCustomer360SmartOlt = loadCustomer360SmartOlt;
+
+    async function loadCustomer360MikroTik(customerId) {
+      const box = document.getElementById('c360-mikrotik-body');
+      const c = (currentCustomers || []).find(x => Number(x.id) === Number(customerId));
+      if (!box || !c) return;
+      box.innerHTML = `<div class="text-[11px] text-slate-400"><i class="ri-loader-4-line animate-spin mr-1"></i>Consultando RouterOS API…</div>`;
+      try {
+        const params = new URLSearchParams();
+        if (c.pppoeUsername) params.set('pppoeUsername', c.pppoeUsername);
+        if (c.assignedIp) params.set('ip', c.assignedIp);
+        const res = await fetch(`/api/network/mikrotik/customer-lookup?${params.toString()}`);
+        const data = await res.json();
+        if (!data.hasRouters) {
+          box.innerHTML = `<div class="text-[11px] text-slate-400">No hay routers MikroTik configurados aún. Agrégalos en el módulo <strong>MikroTik / WinBox</strong>.</div>`;
+          return;
+        }
+        if (!data.found) {
+          box.innerHTML = `<div class="space-y-2">
+            <div class="text-[11px] text-slate-500">No se encontró sesión PPPoE ni IP para este cliente (${escapeHtml(c.pppoeUsername || c.assignedIp || 'sin usuario PPPoE')}).</div>
+            <div class="flex gap-1.5">
+              <input id="c360-mkt-pppoe-inp" type="text" placeholder="Usuario PPPoE…" value="${escapeHtml(c.pppoeUsername || c.customerCode || '')}" class="flex-1 h-8 px-2.5 rounded-lg border border-slate-200 dark:border-white/10 bg-white dark:bg-white/5 text-[11px]" />
+              <button type="button" onclick="linkCustomer360Pppoe(${c.id})" class="h-8 px-3 rounded-lg btn-brand-primary text-[11px] font-semibold">Vincular y Consultar</button>
+            </div>
+          </div>`;
+          return;
+        }
+        const r = data.router;
+        const sec = data.secret;
+        const act = data.active;
+        const isDisabled = sec?.disabled === 'true' || data.isInCutList;
+        box.innerHTML = `
+          <div class="space-y-2.5 text-[11px]">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <strong class="text-slate-800 dark:text-slate-100">${escapeHtml(r.name)} (${escapeHtml(r.ipAddress)})</strong>
+              <span class="px-2 py-0.5 rounded-full text-[10.5px] font-semibold ${isDisabled ? 'bg-rose-500/15 text-rose-600' : act ? 'bg-emerald-500/15 text-emerald-600' : 'bg-slate-500/15 text-slate-500'}">
+                ${isDisabled ? 'Suspendido / En Corte' : act ? `PPPoE Online · ${escapeHtml(act.uptime || '')}` : 'Offline'}
+              </span>
+            </div>
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+              <div><span class="text-slate-400 block">Usuario PPPoE</span><strong class="font-mono">${escapeHtml(sec?.name || act?.name || '—')}</strong></div>
+              <div><span class="text-slate-400 block">IP Activa</span><strong class="font-mono">${escapeHtml(act?.address || sec?.['remote-address'] || c.assignedIp || '—')}</strong></div>
+              <div><span class="text-slate-400 block">Perfil</span><strong>${escapeHtml(sec?.profile || '—')}</strong></div>
+              <div><span class="text-slate-400 block">MAC</span><strong class="font-mono">${escapeHtml(act?.['caller-id'] || '—')}</strong></div>
+            </div>
+            <div class="flex flex-wrap gap-1.5 pt-1">
+              ${act ? `<button type="button" onclick="runCustomer360MktAction(${r.id}, 'kick', '${escapeHtml(act['.id'] || act.name)}', ${c.id})" class="h-7 px-3 rounded-full bg-amber-500/15 text-amber-700 dark:text-amber-300 font-semibold">Desconectar Sesión</button>` : ''}
+              <button type="button" onclick="runCustomer360MktAction(${r.id}, '${isDisabled ? 'reactivate' : 'suspend'}', '', ${c.id})" class="h-7 px-3 rounded-full ${isDisabled ? 'bg-emerald-500/15 text-emerald-600' : 'bg-rose-500/15 text-rose-600'} font-semibold">${isDisabled ? 'Reactivar en MikroTik' : 'Cortar en MikroTik'}</button>
+            </div>
+          </div>
+        `;
+      } catch (err) {
+        box.innerHTML = `<div class="text-[11px] text-rose-500">Error consultando MikroTik.</div>`;
+      }
+    }
+    window.loadCustomer360MikroTik = loadCustomer360MikroTik;
+
+    async function linkCustomer360Pppoe(customerId) {
+      const val = document.getElementById('c360-mkt-pppoe-inp')?.value?.trim();
+      if (!val) return;
+      const res = await fetch(`/api/network/mikrotik/customer/${customerId}/link-pppoe`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ pppoeUsername: val }),
+      });
+      const data = await res.json();
+      if (data.success) {
+        const c = (currentCustomers || []).find(x => Number(x.id) === Number(customerId));
+        if (c) c.pppoeUsername = val;
+        showToast(data.message || 'Usuario PPPoE vinculado.', 'success');
+        void loadCustomer360MikroTik(customerId);
+      } else {
+        showToast(data.error || 'Error vinculando PPPoE', 'error');
+      }
+    }
+    window.linkCustomer360Pppoe = linkCustomer360Pppoe;
+
+    async function runCustomer360MktAction(routerId, act, activeId, customerId) {
+      const c = (currentCustomers || []).find(x => Number(x.id) === Number(customerId));
+      if (!c) return;
+      try {
+        let res;
+        if (act === 'kick') {
+          res = await fetch(`/api/network/mikrotik/routers/${routerId}/ppp/active/disconnect`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ activeId }),
+          });
+        } else {
+          res = await fetch(`/api/network/devices/${routerId}/${act === 'suspend' ? 'suspend-customer' : 'reactivate-customer'}`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ customerId: c.id, name: c.fullName, ip: c.assignedIp, pppoeUsername: c.pppoeUsername }),
+          });
+        }
+        const data = await res.json();
+        showToast(data.message || data.data?.message || 'Acción ejecutada en MikroTik.', 'success');
+        setTimeout(() => void loadCustomer360MikroTik(customerId), 900);
+      } catch {
+        showToast('Error comunicando con MikroTik', 'error');
+      }
+    }
+    window.runCustomer360MktAction = runCustomer360MktAction;
 
     function handleCustomerSearch(query) {
       const q = query.toLowerCase();
@@ -65834,6 +65972,7 @@ if (typeof window.__flushPendingEarlyCalls === 'function') {
   <script src="/js/maps-module.js?v=2.8.2"></script>
   <script src="/js/actas-module.js?v=1.0.0"></script>
   <script src="/js/olt-module.js?v=1.0.0"></script>
+  <script src="/js/mikrotik-module.js?v=1.0.0"></script>
 
   <!-- ======================================================== -->
   <!-- TURBONETWORK PWA: SERVICE WORKER & GESTIÓN DE INSTALACIÓN -->

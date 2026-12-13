@@ -5,16 +5,18 @@ import path from "path";
 import { DeviceAdapterFactory, DeviceConnectionConfig } from "./adapters/device.adapter";
 import { MikroTikService } from "./mikrotik.service";
 import { resolveTenantId, getTenantFilePath } from "../tenants/tenants.service";
+import { loadCustomersFromDisk, saveCustomersToDisk } from "../customers/customers.routes";
 
 const createDeviceSchema = z.object({
   name: z.string().min(2),
   vendor: z.enum(["mikrotik", "huawei_olt", "zte_olt", "vsol_olt", "ubiquiti", "generic"]),
   model: z.string().optional(),
-  ipAddress: z.string().ip(),
+  ipAddress: z.string().min(3), // Acepta IP pública/privada o dominio DDNS (ej. xxx.sn.mynetname.net)
   port: z.number().int().optional(),
   username: z.string().optional(),
   password: z.string().optional(),
   apiType: z.string().default("routeros_api"),
+  location: z.string().optional(),
 });
 
 export interface DeviceItem extends DeviceConnectionConfig {
@@ -381,4 +383,354 @@ export const networkRoutes: FastifyPluginAsync = async (fastify) => {
 
   fastify.post("/network/devices", createHandler);
   fastify.post("/devices", createHandler);
+
+  // =========================================================================
+  // MÓDULO DEDICADO MIKROTIK / WINBOX WEB (RouterOS API v6/v7)
+  // =========================================================================
+  function sanitizeRouter(d: DeviceItem) {
+    const { password, ...rest } = d;
+    return {
+      ...rest,
+      hasPassword: Boolean(password),
+    };
+  }
+
+  function findMikroTik(tenantId: string, idStr: string): { devices: DeviceItem[]; router?: DeviceItem } {
+    const devices = loadDevicesFromDisk(tenantId);
+    const id = parseInt(idStr, 10);
+    const router = devices.find((d) => d.id === id && d.vendor === "mikrotik");
+    return { devices, router };
+  }
+
+  fastify.get("/network/mikrotik/routers", async (request, reply) => {
+    const tenantId = resolveTenantId(request);
+    const devices = loadDevicesFromDisk(tenantId);
+    const routers = devices.filter((d) => d.vendor === "mikrotik").map(sanitizeRouter);
+    return reply.send({ success: true, routers });
+  });
+
+  fastify.post("/network/mikrotik/routers", async (request, reply) => {
+    const tenantId = resolveTenantId(request);
+    const b = (request.body || {}) as any;
+    const name = String(b.name || "").trim();
+    const ipAddress = String(b.ipAddress || "").trim();
+    if (!name || !ipAddress) {
+      return reply.status(400).send({ error: "Debes ingresar nombre e IP o dominio DDNS del MikroTik." });
+    }
+    const devices = loadDevicesFromDisk(tenantId);
+    const nextId = devices.reduce((max, d) => Math.max(max, Number(d.id) || 0), 0) + 1;
+    const port = Number(b.port) || 8728;
+    const newRouter: DeviceItem = {
+      id: nextId,
+      name,
+      vendor: "mikrotik",
+      type: "RouterOS",
+      status: "online",
+      location: String(b.location || "Nodo Principal").trim(),
+      model: String(b.model || "MikroTik RouterOS").trim(),
+      ipAddress,
+      port,
+      username: String(b.username || "admin").trim(),
+      password: String(b.password || ""),
+      apiType: port === 8729 ? "routeros_api_ssl" : "routeros_api",
+    };
+    devices.push(newRouter);
+    saveDevicesToDisk(tenantId, devices);
+    return reply.status(201).send({ success: true, router: sanitizeRouter(newRouter) });
+  });
+
+  fastify.put("/network/mikrotik/routers/:id", async (request, reply) => {
+    const tenantId = resolveTenantId(request);
+    const { id } = request.params as { id: string };
+    const b = (request.body || {}) as any;
+    const { devices, router } = findMikroTik(tenantId, id);
+    if (!router) return reply.status(404).send({ error: "Router MikroTik no encontrado." });
+
+    if (b.name) router.name = String(b.name).trim();
+    if (b.ipAddress) router.ipAddress = String(b.ipAddress).trim();
+    if (b.port) {
+      router.port = Number(b.port) || 8728;
+      router.apiType = router.port === 8729 ? "routeros_api_ssl" : "routeros_api";
+    }
+    if (b.username !== undefined) router.username = String(b.username).trim();
+    if (b.password !== undefined && String(b.password) !== "" && !String(b.password).includes("••••")) {
+      router.password = String(b.password);
+    }
+    if (b.location !== undefined) router.location = String(b.location).trim();
+    if (b.model !== undefined) router.model = String(b.model).trim();
+
+    saveDevicesToDisk(tenantId, devices);
+    return reply.send({ success: true, router: sanitizeRouter(router) });
+  });
+
+  fastify.delete("/network/mikrotik/routers/:id", async (request, reply) => {
+    const tenantId = resolveTenantId(request);
+    const { id } = request.params as { id: string };
+    const devices = loadDevicesFromDisk(tenantId);
+    const next = devices.filter((d) => !(d.id === parseInt(id, 10) && d.vendor === "mikrotik"));
+    if (next.length === devices.length) {
+      return reply.status(404).send({ error: "Router MikroTik no encontrado." });
+    }
+    saveDevicesToDisk(tenantId, next);
+    return reply.send({ success: true, message: "Router MikroTik eliminado." });
+  });
+
+  fastify.post("/network/mikrotik/routers/:id/test", async (request, reply) => {
+    const tenantId = resolveTenantId(request);
+    const { id } = request.params as { id: string };
+    const { router } = findMikroTik(tenantId, id);
+    if (!router) return reply.status(404).send({ error: "Router MikroTik no encontrado." });
+    const result = await MikroTikService.testDevice(router);
+    return reply.send({ success: result.success, result });
+  });
+
+  fastify.get("/network/mikrotik/routers/:id/overview", async (request, reply) => {
+    const tenantId = resolveTenantId(request);
+    const { id } = request.params as { id: string };
+    const { router } = findMikroTik(tenantId, id);
+    if (!router) return reply.status(404).send({ error: "Router MikroTik no encontrado." });
+
+    const overview = await MikroTikService.getRouterOverview(router);
+    const customers = loadCustomersFromDisk(tenantId) || [];
+    const byPppoe = new Map<string, any>();
+    const byIp = new Map<string, any>();
+    for (const c of customers) {
+      const u = String(c.pppoeUsername || "").trim().toLowerCase();
+      if (u) byPppoe.set(u, c);
+      const ip = String(c.assignedIp || "").trim();
+      if (ip) byIp.set(ip, c);
+    }
+
+    const activeByName = new Map<string, any>();
+    const enrichedActive = overview.pppActive.map((a) => {
+      const uname = String(a.name || "").trim().toLowerCase();
+      activeByName.set(uname, a);
+      const cust = byPppoe.get(uname) || byIp.get(String(a.address || "").trim()) || null;
+      return {
+        ...a,
+        customer: cust ? { id: cust.id, fullName: cust.fullName, customerCode: cust.customerCode, status: cust.status } : null,
+      };
+    });
+
+    const enrichedSecrets = overview.pppSecrets.map((s) => {
+      const uname = String(s.name || "").trim().toLowerCase();
+      const act = activeByName.get(uname) || null;
+      const cust = byPppoe.get(uname) || byIp.get(String(s["remote-address"] || "").trim()) || null;
+      return {
+        ...s,
+        isOnline: Boolean(act),
+        activeAddress: act?.address || "",
+        activeUptime: act?.uptime || "",
+        activeCallerId: act?.["caller-id"] || "",
+        customer: cust ? { id: cust.id, fullName: cust.fullName, customerCode: cust.customerCode, status: cust.status } : null,
+      };
+    });
+
+    return reply.send({
+      success: true,
+      router: sanitizeRouter(router),
+      ...overview,
+      pppActive: enrichedActive,
+      pppSecrets: enrichedSecrets,
+    });
+  });
+
+  fastify.get("/network/mikrotik/routers/:id/logs", async (request, reply) => {
+    const tenantId = resolveTenantId(request);
+    const { id } = request.params as { id: string };
+    const { router } = findMikroTik(tenantId, id);
+    if (!router) return reply.status(404).send({ error: "Router MikroTik no encontrado." });
+    const res = await MikroTikService.queryRows(router, ["/log/print"], 8000);
+    return reply.send({
+      success: res.success,
+      error: res.error,
+      logs: res.rows.slice(-100).reverse(),
+    });
+  });
+
+  fastify.post("/network/mikrotik/routers/:id/ppp/active/disconnect", async (request, reply) => {
+    const tenantId = resolveTenantId(request);
+    const { id } = request.params as { id: string };
+    const { router } = findMikroTik(tenantId, id);
+    if (!router) return reply.status(404).send({ error: "Router MikroTik no encontrado." });
+    const b = (request.body || {}) as any;
+    const target = String(b.activeId || b.name || "").trim();
+    if (!target) return reply.status(400).send({ error: "Falta ID o usuario PPPoE activo." });
+    const res = await MikroTikService.disconnectPppActive(router, target);
+    if (!res.success) return reply.status(400).send({ error: res.error });
+    return reply.send(res);
+  });
+
+  fastify.post("/network/mikrotik/routers/:id/ppp/secrets", async (request, reply) => {
+    const tenantId = resolveTenantId(request);
+    const { id } = request.params as { id: string };
+    const { router } = findMikroTik(tenantId, id);
+    if (!router) return reply.status(404).send({ error: "Router MikroTik no encontrado." });
+    const b = (request.body || {}) as any;
+    if (!b.name || !b.password) {
+      return reply.status(400).send({ error: "Debes ingresar usuario y contraseña PPPoE." });
+    }
+    const res = await MikroTikService.createPppSecret(router, {
+      name: String(b.name),
+      password: String(b.password),
+      profile: b.profile ? String(b.profile) : undefined,
+      service: b.service ? String(b.service) : "pppoe",
+      remoteAddress: b.remoteAddress ? String(b.remoteAddress) : undefined,
+      comment: b.comment ? String(b.comment) : undefined,
+    });
+    if (!res.success) return reply.status(400).send({ error: res.error });
+
+    if (b.customerId) {
+      const customers = loadCustomersFromDisk(tenantId) || [];
+      const cust = customers.find((c: any) => Number(c.id) === Number(b.customerId));
+      if (cust) {
+        cust.pppoeUsername = String(b.name).trim();
+        if (b.remoteAddress) cust.assignedIp = String(b.remoteAddress).trim();
+        saveCustomersToDisk(tenantId, customers);
+      }
+    }
+    return reply.send(res);
+  });
+
+  fastify.patch("/network/mikrotik/routers/:id/ppp/secrets/:secretId", async (request, reply) => {
+    const tenantId = resolveTenantId(request);
+    const { id, secretId } = request.params as { id: string; secretId: string };
+    const { router } = findMikroTik(tenantId, id);
+    if (!router) return reply.status(404).send({ error: "Router MikroTik no encontrado." });
+    const b = (request.body || {}) as any;
+    const res = await MikroTikService.updatePppSecret(router, decodeURIComponent(secretId), {
+      profile: b.profile,
+      password: b.password,
+      disabled: b.disabled,
+      remoteAddress: b.remoteAddress,
+      comment: b.comment,
+    });
+    if (!res.success) return reply.status(400).send({ error: res.error });
+    return reply.send(res);
+  });
+
+  fastify.delete("/network/mikrotik/routers/:id/ppp/secrets/:secretId", async (request, reply) => {
+    const tenantId = resolveTenantId(request);
+    const { id, secretId } = request.params as { id: string; secretId: string };
+    const { router } = findMikroTik(tenantId, id);
+    if (!router) return reply.status(404).send({ error: "Router MikroTik no encontrado." });
+    const res = await MikroTikService.removePppSecret(router, decodeURIComponent(secretId));
+    if (!res.success) return reply.status(400).send({ error: res.error });
+    return reply.send(res);
+  });
+
+  fastify.post("/network/mikrotik/routers/:id/address-list", async (request, reply) => {
+    const tenantId = resolveTenantId(request);
+    const { id } = request.params as { id: string };
+    const { router } = findMikroTik(tenantId, id);
+    if (!router) return reply.status(404).send({ error: "Router MikroTik no encontrado." });
+    const b = (request.body || {}) as any;
+    if (!b.address) return reply.status(400).send({ error: "Falta la dirección IP." });
+    const res = await MikroTikService.addAddressListEntry(
+      router,
+      String(b.list || "CORTE_MOROSOS"),
+      String(b.address),
+      String(b.comment || "")
+    );
+    if (!res.success) return reply.status(400).send({ error: res.error });
+    return reply.send(res);
+  });
+
+  fastify.delete("/network/mikrotik/routers/:id/address-list/:entryId", async (request, reply) => {
+    const tenantId = resolveTenantId(request);
+    const { id, entryId } = request.params as { id: string; entryId: string };
+    const { router } = findMikroTik(tenantId, id);
+    if (!router) return reply.status(404).send({ error: "Router MikroTik no encontrado." });
+    const res = await MikroTikService.removeAddressListEntry(router, { id: decodeURIComponent(entryId) });
+    if (!res.success) return reply.status(400).send({ error: res.error });
+    return reply.send(res);
+  });
+
+  fastify.post("/network/mikrotik/routers/:id/terminal", async (request, reply) => {
+    const tenantId = resolveTenantId(request);
+    const { id } = request.params as { id: string };
+    const { router } = findMikroTik(tenantId, id);
+    if (!router) return reply.status(404).send({ error: "Router MikroTik no encontrado." });
+    const b = (request.body || {}) as any;
+    const rawCmd = String(b.command || "").trim();
+    if (!rawCmd.startsWith("/")) {
+      return reply.status(400).send({ error: "El comando RouterOS API debe iniciar con '/', ej: /system/resource/print" });
+    }
+    const words = rawCmd.split(/\s+/).filter(Boolean);
+    const res = await MikroTikService.queryRows(router, words, 9000);
+    return reply.send({ success: res.success, error: res.error, rows: res.rows });
+  });
+
+  // Lookup en vivo de un cliente en los MikroTik del tenant (para Clientes 360°)
+  fastify.get("/network/mikrotik/customer-lookup", async (request, reply) => {
+    const tenantId = resolveTenantId(request);
+    const q = (request.query || {}) as Record<string, string>;
+    const pppoe = String(q.pppoeUsername || "").trim();
+    const ip = String(q.ip || "").trim();
+    const routers = loadDevicesFromDisk(tenantId).filter((d) => d.vendor === "mikrotik");
+
+    if (!routers.length) {
+      return reply.send({ success: true, hasRouters: false, found: false });
+    }
+    if (!pppoe && !ip) {
+      return reply.send({ success: true, hasRouters: true, found: false, routers: routers.map(sanitizeRouter) });
+    }
+
+    for (const router of routers.slice(0, 5)) {
+      const [secretRes, activeRes, cutRes, profRes] = await Promise.all([
+        pppoe ? MikroTikService.queryRows(router, ["/ppp/secret/print", `?name=${pppoe}`], 5000) : Promise.resolve({ success: true, rows: [] }),
+        pppoe
+          ? MikroTikService.queryRows(router, ["/ppp/active/print", `?name=${pppoe}`], 5000)
+          : ip
+          ? MikroTikService.queryRows(router, ["/ppp/active/print", `?address=${ip}`], 5000)
+          : Promise.resolve({ success: true, rows: [] }),
+        ip && ip !== "Dinámica"
+          ? MikroTikService.queryRows(router, ["/ip/firewall/address-list/print", "?list=CORTE_MOROSOS", `?address=${ip}`], 5000)
+          : Promise.resolve({ success: true, rows: [] }),
+        MikroTikService.queryRows(router, ["/ppp/profile/print"], 5000),
+      ]);
+
+      if (!secretRes.success && !activeRes.success) continue;
+
+      const secret = secretRes.rows[0] || null;
+      const active = activeRes.rows[0] || null;
+      const cutEntry = cutRes.rows[0] || null;
+
+      if (secret || active || cutEntry) {
+        return reply.send({
+          success: true,
+          hasRouters: true,
+          found: true,
+          router: sanitizeRouter(router),
+          secret,
+          active,
+          isInCutList: Boolean(cutEntry),
+          cutEntry,
+          profiles: (profRes.rows || []).map((p) => p.name).filter(Boolean),
+        });
+      }
+    }
+
+    return reply.send({
+      success: true,
+      hasRouters: true,
+      found: false,
+      routers: routers.map(sanitizeRouter),
+    });
+  });
+
+  fastify.post("/network/mikrotik/customer/:customerId/link-pppoe", async (request, reply) => {
+    const tenantId = resolveTenantId(request);
+    const { customerId } = request.params as { customerId: string };
+    const b = (request.body || {}) as any;
+    const pppoeUsername = String(b.pppoeUsername || "").trim();
+    if (!pppoeUsername) return reply.status(400).send({ error: "Falta el usuario PPPoE." });
+    const customers = loadCustomersFromDisk(tenantId) || [];
+    const cust = customers.find((c: any) => Number(c.id) === Number(customerId));
+    if (!cust) return reply.status(404).send({ error: "Cliente no encontrado." });
+    cust.pppoeUsername = pppoeUsername;
+    if (b.assignedIp) cust.assignedIp = String(b.assignedIp).trim();
+    saveCustomersToDisk(tenantId, customers);
+    return reply.send({ success: true, message: `Usuario PPPoE '${pppoeUsername}' vinculado a ${cust.fullName}.` });
+  });
 };

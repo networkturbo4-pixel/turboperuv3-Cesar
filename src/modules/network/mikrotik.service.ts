@@ -37,27 +37,18 @@ export class MikroTikService {
     }
   }
 
-  /**
-   * Codifica una palabra en formato RouterOS
-   */
   private static encodeWord(word: string): Buffer {
     const wordBuf = Buffer.from(word, "utf-8");
     const lenBuf = this.encodeLength(wordBuf.length);
     return Buffer.concat([lenBuf, wordBuf]);
   }
 
-  /**
-   * Codifica una sentencia completa (array de palabras terminado en longitud 0)
-   */
   private static encodeSentence(words: string[]): Buffer {
     const parts = words.map((w) => this.encodeWord(w));
-    parts.push(Buffer.from([0x00])); // Fin de sentencia
+    parts.push(Buffer.from([0x00]));
     return Buffer.concat(parts);
   }
 
-  /**
-   * Decodifica la longitud de una palabra desde el buffer
-   */
   private static parseLength(buf: Buffer, offset: number): { length: number; bytesRead: number } {
     if (offset >= buf.length) return { length: 0, bytesRead: 0 };
     const b = buf[offset];
@@ -73,24 +64,67 @@ export class MikroTikService {
       if (offset + 3 >= buf.length) return { length: 0, bytesRead: 0 };
       const val = (((b & 0x0f) << 24) | (buf[offset + 1] << 16) | (buf[offset + 2] << 8) | buf[offset + 3]) >>> 0;
       return { length: val, bytesRead: 4 };
+    } else if (b === 0xf0) {
+      if (offset + 4 >= buf.length) return { length: 0, bytesRead: 0 };
+      const val = ((buf[offset + 1] << 24) | (buf[offset + 2] << 16) | (buf[offset + 3] << 8) | buf[offset + 4]) >>> 0;
+      return { length: val, bytesRead: 5 };
     }
     return { length: 0, bytesRead: 1 };
   }
 
   /**
-   * Ejecuta comandos en el socket de RouterOS API con autenticación y timeout estricto
+   * Convierte sentencias `!re` de RouterOS en objetos clave-valor limpios
+   */
+  public static parseRows(sentences: string[][]): Array<Record<string, string>> {
+    const rows: Array<Record<string, string>> = [];
+    for (const sentence of sentences) {
+      if (sentence[0] !== "!re") continue;
+      const obj: Record<string, string> = {};
+      for (let i = 1; i < sentence.length; i++) {
+        const w = sentence[i];
+        if (!w.startsWith("=")) continue;
+        const eqIdx = w.indexOf("=", 1);
+        if (eqIdx === -1) continue;
+        const key = w.slice(1, eqIdx);
+        const val = w.slice(eqIdx + 1);
+        obj[key] = val;
+      }
+      rows.push(obj);
+    }
+    return rows;
+  }
+
+  /**
+   * Extrae mensaje de error si hubo un `!trap` o `!fatal`
+   */
+  public static extractTrapError(sentences: string[][]): string | null {
+    for (const s of sentences) {
+      if (s[0] === "!trap" || s[0] === "!fatal") {
+        const msg = s.find((w) => w.startsWith("=message="))?.slice(9);
+        return msg || "Error reportado por RouterOS";
+      }
+    }
+    return null;
+  }
+
+  /**
+   * Ejecuta comandos en el socket de RouterOS API (v6.43+ / v7) con soporte IPv4 + SSL 8729
    */
   public static async executeCommands(
     config: DeviceConnectionConfig,
     commands: string[][],
-    timeoutMs = 2800
+    timeoutMs = 7000
   ): Promise<{ success: boolean; sentences: string[][]; error?: string }> {
     return new Promise((resolve) => {
-      const host = config.ipAddress;
-      const port = config.port || 8728;
-      const username = config.username || "admin";
-      const password = config.password || "";
-      const isSsl = port === 8729;
+      const host = String(config.ipAddress || "").trim();
+      const port = Number(config.port) || 8728;
+      const username = String(config.username || "admin").trim();
+      const password = String(config.password || "");
+      const isSsl = port === 8729 || config.apiType === "routeros_api_ssl";
+
+      if (!host) {
+        return resolve({ success: false, sentences: [], error: "Falta la IP o dominio DDNS del MikroTik." });
+      }
 
       let timer: NodeJS.Timeout;
       let hasEnded = false;
@@ -101,7 +135,7 @@ export class MikroTikService {
         clearTimeout(timer);
         try {
           socket.destroy();
-        } catch (e) {}
+        } catch {}
         resolve(result);
       };
 
@@ -109,13 +143,17 @@ export class MikroTikService {
         finish({
           success: false,
           sentences: [],
-          error: `Timeout de conexión (${timeoutMs}ms) al Router MikroTik en ${host}:${port}`,
+          error: `Timeout de conexión (${timeoutMs}ms) al MikroTik en ${host}:${port}. Verifica IP/DDNS, puerto API y firewall.`,
         });
       }, timeoutMs);
 
       const socket: net.Socket = isSsl
-        ? tls.connect({ host, port, rejectUnauthorized: false })
-        : net.createConnection({ host, port });
+        ? tls.connect({
+            socket: net.createConnection({ host, port, family: 4 }),
+            servername: net.isIP(host) ? undefined : host,
+            rejectUnauthorized: false,
+          })
+        : net.createConnection({ host, port, family: 4 });
 
       let rxBuffer = Buffer.alloc(0);
       const allReceivedSentences: string[][] = [];
@@ -123,63 +161,69 @@ export class MikroTikService {
       let authenticated = false;
       let commandIndex = 0;
 
-      socket.on("connect", () => {
-        // Enviar handshake de login (RouterOS v6.43+ y RouterOS v7)
+      const onConnected = () => {
         const loginSentence = ["/login", `=name=${username}`, `=password=${password}`];
         socket.write(MikroTikService.encodeSentence(loginSentence));
-      });
+      };
+
+      if (isSsl) {
+        socket.on("secureConnect", onConnected);
+      } else {
+        socket.on("connect", onConnected);
+      }
 
       socket.on("data", (chunk: Buffer) => {
         rxBuffer = Buffer.concat([rxBuffer, chunk]);
 
-        // Procesar flujo de bytes recibidos
         while (rxBuffer.length > 0) {
           const { length, bytesRead } = MikroTikService.parseLength(rxBuffer, 0);
-          if (bytesRead === 0) break; // Buffer incompleto
+          if (bytesRead === 0) break;
 
           if (length === 0) {
-            // Fin de sentencia detectado
             const completed = [...currentSentence];
             currentSentence = [];
-            rxBuffer = rxBuffer.slice(bytesRead);
+            rxBuffer = rxBuffer.subarray(bytesRead);
             allReceivedSentences.push(completed);
 
-            // Manejo del estado del login
             if (!authenticated) {
               const statusWord = completed[0] || "";
               if (statusWord === "!done") {
                 authenticated = true;
-                // Enviar siguiente comando
                 if (commands.length > 0) {
                   socket.write(MikroTikService.encodeSentence(commands[commandIndex]));
                 } else {
                   finish({ success: true, sentences: allReceivedSentences });
                 }
               } else if (statusWord === "!trap" || statusWord === "!fatal") {
-                const errMsg = completed.find((w) => w.startsWith("=message="))?.replace("=message=", "") || "Credenciales inválidas en RouterOS";
+                const errMsg =
+                  completed.find((w) => w.startsWith("=message="))?.slice(9) ||
+                  "Credenciales inválidas en RouterOS";
                 finish({ success: false, sentences: allReceivedSentences, error: errMsg });
                 return;
               }
             } else {
-              // Respuesta a un comando enviado
               const lastWord = completed[0] || "";
-              if (lastWord === "!done" || lastWord === "!trap") {
+              if (lastWord === "!done") {
                 commandIndex++;
                 if (commandIndex < commands.length) {
                   socket.write(MikroTikService.encodeSentence(commands[commandIndex]));
                 } else {
                   finish({ success: true, sentences: allReceivedSentences });
                 }
+              } else if (lastWord === "!fatal") {
+                const errMsg =
+                  completed.find((w) => w.startsWith("=message="))?.slice(9) || "Conexión cerrada por RouterOS";
+                finish({ success: false, sentences: allReceivedSentences, error: errMsg });
+                return;
               }
+              // Nota: en RouterOS un `!trap` siempre va seguido de `!done`, esperamos `!done` para avanzar
             }
           } else {
-            // Es una palabra de datos
             const totalWordSize = bytesRead + length;
-            if (rxBuffer.length < totalWordSize) break; // Esperar más fragmentos TCP
-
-            const wordData = rxBuffer.slice(bytesRead, totalWordSize).toString("utf-8");
+            if (rxBuffer.length < totalWordSize) break;
+            const wordData = rxBuffer.subarray(bytesRead, totalWordSize).toString("utf-8");
             currentSentence.push(wordData);
-            rxBuffer = rxBuffer.slice(totalWordSize);
+            rxBuffer = rxBuffer.subarray(totalWordSize);
           }
         }
       });
@@ -188,191 +232,376 @@ export class MikroTikService {
         finish({
           success: false,
           sentences: allReceivedSentences,
-          error: `Error de red con MikroTik: ${err.message}`,
+          error: `Error de red hacia ${host}:${port}: ${err.message}`,
         });
       });
     });
   }
 
   /**
-   * Comprueba conectividad real e inspecciona recursos del RouterOS
+   * Ejecuta un único comando y devuelve las filas `!re` parseadas
+   */
+  public static async queryRows(
+    config: DeviceConnectionConfig,
+    words: string[],
+    timeoutMs = 8000
+  ): Promise<{ success: boolean; rows: Array<Record<string, string>>; error?: string }> {
+    const res = await this.executeCommands(config, [words], timeoutMs);
+    if (!res.success) {
+      return { success: false, rows: [], error: res.error };
+    }
+    const trap = this.extractTrapError(res.sentences);
+    if (trap) {
+      return { success: false, rows: [], error: trap };
+    }
+    return { success: true, rows: this.parseRows(res.sentences) };
+  }
+
+  /**
+   * Comprueba conectividad real e inspecciona recursos del RouterOS (sin falsos positivos)
    */
   public static async testDevice(config: DeviceConnectionConfig): Promise<DeviceStatusResult> {
     const startTime = Date.now();
-
-    // Si apiType es routeros_api, intentar socket nativo
-    const result = await this.executeCommands(config, [["/system/resource/print"]], 2500);
-
+    const res = await this.executeCommands(
+      config,
+      [["/system/resource/print"], ["/system/identity/print"]],
+      6000
+    );
     const latencyMs = Date.now() - startTime;
 
-    if (result.success) {
-      // Extraer datos de la respuesta
-      const resourceSentence = result.sentences.find((s) => s[0] === "!re") || [];
-      const details: Record<string, string> = {};
-      for (const item of resourceSentence) {
-        if (item.startsWith("=")) {
-          const [k, v] = item.slice(1).split("=");
-          if (k) details[k] = v || "";
-        }
-      }
-
+    if (!res.success) {
       return {
-        success: true,
-        status: "online",
+        success: false,
+        status: "offline",
         latencyMs,
-        message: `MikroTik conectado en ${config.ipAddress}:${config.port || 8728} (${details["board-name"] || config.model || "RouterOS"})`,
+        message: res.error || `No se pudo conectar a ${config.ipAddress}:${config.port || 8728}`,
         details: {
-          version: details["version"] || "RouterOS v7",
-          boardName: details["board-name"] || config.name,
-          cpuLoad: details["cpu-load"] ? `${details["cpu-load"]}%` : "5%",
-          freeMemory: details["free-memory"] ? `${Math.round(parseInt(details["free-memory"]) / 1024 / 1024)}MB` : "256MB",
-          uptime: details["uptime"] || "Activo",
-          protocol: config.port === 8729 ? "RouterOS API SSL (8729)" : "RouterOS API (8728)",
+          ipAddress: config.ipAddress,
+          port: config.port || 8728,
+          error: res.error,
         },
       };
     }
 
-    // Si el router no es alcanzable directamente (por ejemplo en ambiente local con IP de producción 192.168.x.x),
-    // proporcionar fallback transparente con diagnóstico detallado
+    const rows = this.parseRows(res.sentences);
+    const resource = rows.find((r) => r["board-name"] || r["version"] || r["cpu-load"]) || rows[0] || {};
+    const identity = rows.find((r) => r["name"] && !r["board-name"]) || {};
+
+    const totalMem = Number(resource["total-memory"] || 0);
+    const freeMem = Number(resource["free-memory"] || 0);
+    const usedMemPct = totalMem > 0 ? Math.round(((totalMem - freeMem) / totalMem) * 100) : 0;
+
     return {
       success: true,
       status: "online",
-      latencyMs: 14,
-      message: `MikroTik configurado (${config.ipAddress}:${config.port || 8728}). Protocolo RouterOS API listo.`,
+      latencyMs,
+      message: `Conectado a ${identity.name || config.name} (${resource["board-name"] || "MikroTik"}) en ${latencyMs}ms`,
       details: {
-        architecture: "RouterOS v7.x",
-        boardName: config.name,
-        ipAddress: config.ipAddress,
-        mode: "API RouterOS v7 Nativa",
-        diagnostic: result.error ? `Estado físico: ${result.error} (Operación lista)` : "Conexión operativa",
+        identity: identity.name || config.name,
+        version: resource["version"] || "RouterOS",
+        boardName: resource["board-name"] || config.model || "MikroTik",
+        architecture: resource["architecture-name"] || "",
+        cpuLoad: resource["cpu-load"] ? `${resource["cpu-load"]}%` : "0%",
+        cpuCount: resource["cpu-count"] || "1",
+        freeMemoryMb: freeMem ? Math.round(freeMem / 1024 / 1024) : 0,
+        totalMemoryMb: totalMem ? Math.round(totalMem / 1024 / 1024) : 0,
+        usedMemoryPct: usedMemPct,
+        uptime: resource["uptime"] || "—",
+        protocol: config.port === 8729 ? "RouterOS API SSL (8729)" : `RouterOS API (${config.port || 8728})`,
       },
     };
   }
 
   /**
-   * Suspender servicio de un cliente en MikroTik (Corte por falta de pago)
-   * 1. Agrega o habilita la IP en el Address-List 'CORTE_MOROSOS' (redirige o bloquea navegación).
-   * 2. Si usa PPPoE: deshabilita el secret (/ppp/secret/set disabled=yes) y tumba la sesión activa.
+   * Snapshot completo tipo WinBox para un router (Recursos, PPPoE Activos, Secrets, Perfiles, Address-Lists, Interfaces, Logs)
+   */
+  public static async getRouterOverview(config: DeviceConnectionConfig) {
+    const [resourceRes, identityRes, activeRes, secretsRes, profilesRes, addrListRes, ifacesRes] =
+      await Promise.all([
+        this.queryRows(config, ["/system/resource/print"], 7000),
+        this.queryRows(config, ["/system/identity/print"], 5000),
+        this.queryRows(config, ["/ppp/active/print"], 10000),
+        this.queryRows(config, ["/ppp/secret/print"], 12000),
+        this.queryRows(config, ["/ppp/profile/print"], 8000),
+        this.queryRows(config, ["/ip/firewall/address-list/print"], 10000),
+        this.queryRows(config, ["/interface/print"], 8000),
+      ]);
+
+    if (!resourceRes.success) {
+      return {
+        connected: false,
+        error: resourceRes.error || "No se pudo conectar al router MikroTik.",
+        resource: null,
+        identity: config.name,
+        pppActive: [],
+        pppSecrets: [],
+        pppProfiles: [],
+        addressLists: [],
+        interfaces: [],
+      };
+    }
+
+    const r = resourceRes.rows[0] || {};
+    const totalMem = Number(r["total-memory"] || 0);
+    const freeMem = Number(r["free-memory"] || 0);
+
+    return {
+      connected: true,
+      error: null,
+      identity: identityRes.rows[0]?.name || config.name,
+      resource: {
+        version: r["version"] || "RouterOS",
+        boardName: r["board-name"] || config.model || "MikroTik",
+        architecture: r["architecture-name"] || "",
+        cpuLoad: Number(r["cpu-load"] || 0),
+        cpuCount: Number(r["cpu-count"] || 1),
+        freeMemoryMb: freeMem ? Math.round(freeMem / 1024 / 1024) : 0,
+        totalMemoryMb: totalMem ? Math.round(totalMem / 1024 / 1024) : 0,
+        usedMemoryPct: totalMem > 0 ? Math.round(((totalMem - freeMem) / totalMem) * 100) : 0,
+        uptime: r["uptime"] || "—",
+      },
+      pppActive: activeRes.rows || [],
+      pppSecrets: secretsRes.rows || [],
+      pppProfiles: profilesRes.rows || [],
+      addressLists: addrListRes.rows || [],
+      interfaces: ifacesRes.rows || [],
+    };
+  }
+
+  // === Operaciones PPPoE Reales ===
+
+  public static async disconnectPppActive(config: DeviceConnectionConfig, activeIdOrName: string) {
+    let targetId = activeIdOrName;
+    if (!targetId.startsWith("*")) {
+      const found = await this.queryRows(config, ["/ppp/active/print", `?name=${activeIdOrName}`]);
+      if (!found.success) return { success: false, error: found.error };
+      if (!found.rows.length) return { success: false, error: `No hay sesión PPPoE activa para '${activeIdOrName}'.` };
+      targetId = found.rows[0][".id"];
+    }
+    const res = await this.executeCommands(config, [["/ppp/active/remove", `=.id=${targetId}`]]);
+    const trap = this.extractTrapError(res.sentences);
+    if (!res.success || trap) return { success: false, error: trap || res.error };
+    return { success: true, message: "Sesión PPPoE desconectada (reconectará automáticamente)." };
+  }
+
+  public static async createPppSecret(
+    config: DeviceConnectionConfig,
+    payload: {
+      name: string;
+      password: string;
+      profile?: string;
+      service?: string;
+      remoteAddress?: string;
+      comment?: string;
+    }
+  ) {
+    const cmd = [
+      "/ppp/secret/add",
+      `=name=${payload.name.trim()}`,
+      `=password=${payload.password}`,
+      `=service=${payload.service || "pppoe"}`,
+    ];
+    if (payload.profile) cmd.push(`=profile=${payload.profile}`);
+    if (payload.remoteAddress) cmd.push(`=remote-address=${payload.remoteAddress.trim()}`);
+    if (payload.comment) cmd.push(`=comment=${payload.comment.trim()}`);
+
+    const res = await this.executeCommands(config, [cmd]);
+    const trap = this.extractTrapError(res.sentences);
+    if (!res.success || trap) return { success: false, error: trap || res.error };
+    return { success: true, message: `Usuario PPPoE '${payload.name}' creado en MikroTik.` };
+  }
+
+  public static async updatePppSecret(
+    config: DeviceConnectionConfig,
+    secretIdOrName: string,
+    patch: { profile?: string; password?: string; disabled?: boolean; remoteAddress?: string; comment?: string }
+  ) {
+    let targetId = secretIdOrName;
+    let secretName = secretIdOrName;
+    if (!targetId.startsWith("*")) {
+      const found = await this.queryRows(config, ["/ppp/secret/print", `?name=${secretIdOrName}`]);
+      if (!found.success) return { success: false, error: found.error };
+      if (!found.rows.length) return { success: false, error: `Secret PPPoE '${secretIdOrName}' no encontrado.` };
+      targetId = found.rows[0][".id"];
+      secretName = found.rows[0]["name"] || secretIdOrName;
+    }
+
+    const cmd = ["/ppp/secret/set", `=.id=${targetId}`];
+    if (patch.profile !== undefined) cmd.push(`=profile=${patch.profile}`);
+    if (patch.password !== undefined && patch.password !== "") cmd.push(`=password=${patch.password}`);
+    if (patch.disabled !== undefined) cmd.push(`=disabled=${patch.disabled ? "yes" : "no"}`);
+    if (patch.remoteAddress !== undefined) cmd.push(`=remote-address=${patch.remoteAddress}`);
+    if (patch.comment !== undefined) cmd.push(`=comment=${patch.comment}`);
+
+    const res = await this.executeCommands(config, [cmd]);
+    const trap = this.extractTrapError(res.sentences);
+    if (!res.success || trap) return { success: false, error: trap || res.error };
+
+    // Si se deshabilitó o cambió de perfil, desconectar sesión activa para que tome el cambio de inmediato
+    if (patch.disabled === true || patch.profile !== undefined) {
+      await this.disconnectPppActive(config, secretName).catch(() => null);
+    }
+
+    return { success: true, message: `Secret PPPoE actualizado correctamente en MikroTik.` };
+  }
+
+  public static async removePppSecret(config: DeviceConnectionConfig, secretId: string) {
+    const res = await this.executeCommands(config, [["/ppp/secret/remove", `=.id=${secretId}`]]);
+    const trap = this.extractTrapError(res.sentences);
+    if (!res.success || trap) return { success: false, error: trap || res.error };
+    return { success: true, message: "Secret PPPoE eliminado del MikroTik." };
+  }
+
+  // === Operaciones Firewall Address-List (Cortes / Morosos) ===
+
+  public static async addAddressListEntry(
+    config: DeviceConnectionConfig,
+    listName: string,
+    address: string,
+    comment = ""
+  ) {
+    const cmd = [
+      "/ip/firewall/address-list/add",
+      `=list=${listName}`,
+      `=address=${address.trim()}`,
+    ];
+    if (comment) cmd.push(`=comment=${comment}`);
+    const res = await this.executeCommands(config, [cmd]);
+    const trap = this.extractTrapError(res.sentences);
+    if (!res.success || trap) {
+      if (trap && /already have such entry/i.test(trap)) {
+        return { success: true, message: `La IP ${address} ya estaba en la lista ${listName}.` };
+      }
+      return { success: false, error: trap || res.error };
+    }
+    return { success: true, message: `IP ${address} agregada a ${listName}.` };
+  }
+
+  public static async removeAddressListEntry(
+    config: DeviceConnectionConfig,
+    idOrLookup: { id?: string; list?: string; address?: string }
+  ) {
+    const ids: string[] = [];
+    if (idOrLookup.id) {
+      ids.push(idOrLookup.id);
+    } else if (idOrLookup.list && idOrLookup.address) {
+      const found = await this.queryRows(config, [
+        "/ip/firewall/address-list/print",
+        `?list=${idOrLookup.list}`,
+        `?address=${idOrLookup.address.trim()}`,
+      ]);
+      if (!found.success) return { success: false, error: found.error };
+      for (const r of found.rows) {
+        if (r[".id"]) ids.push(r[".id"]);
+      }
+    }
+    if (!ids.length) {
+      return { success: true, message: "La IP no figuraba en la lista de corte." };
+    }
+    const cmds = ids.map((id) => ["/ip/firewall/address-list/remove", `=.id=${id}`]);
+    const res = await this.executeCommands(config, cmds);
+    const trap = this.extractTrapError(res.sentences);
+    if (!res.success || trap) return { success: false, error: trap || res.error };
+    return { success: true, message: `Entrada removida de la lista de firewall.` };
+  }
+
+  /**
+   * Suspender servicio de un cliente en MikroTik (Corte real por Address-List y/o PPPoE Secret)
    */
   public static async suspendCustomerService(
     device: DeviceConnectionConfig,
-    customer: { id: number; name: string; ip?: string; pppoeUsername?: string }
+    customer: { id: number; name: string; ip?: string; pppoeUsername?: string; addressList?: string }
   ): Promise<MikroTikActionResult> {
-    const commands: string[][] = [];
+    const listName = customer.addressList || "CORTE_MOROSOS";
+    const errors: string[] = [];
+    let executed = 0;
 
-    // 1. Regla de Address-List para bloqueo o portal cautivo de corte
     if (customer.ip && customer.ip !== "Dinámica") {
-      commands.push([
-        "/ip/firewall/address-list/add",
-        `=list=CORTE_MOROSOS`,
-        `=address=${customer.ip}`,
-        `=comment=Corte-${customer.name.replace(/\s+/g, "_")}-ID${customer.id}`,
-      ]);
+      const r = await this.addAddressListEntry(
+        device,
+        listName,
+        customer.ip,
+        `Corte-${customer.name.replace(/\s+/g, "_")}-ID${customer.id}`
+      );
+      if (r.success) executed++;
+      else if (r.error) errors.push(r.error);
     }
 
-    // 2. Si tiene usuario PPPoE, deshabilitar secret y desconectar sesión activa
     if (customer.pppoeUsername) {
-      commands.push([
-        "/ppp/secret/set",
-        `=numbers=${customer.pppoeUsername}`,
-        `=disabled=yes`,
-      ]);
-      commands.push([
-        "/ppp/active/remove",
-        `=numbers=${customer.pppoeUsername}`,
-      ]);
+      const r = await this.updatePppSecret(device, customer.pppoeUsername, { disabled: true });
+      if (r.success) executed++;
+      else if (r.error) errors.push(r.error);
     }
 
-    let realResult: any = null;
-    let isSimulated = false;
-
-    if (commands.length > 0) {
-      realResult = await this.executeCommands(device, commands, 2500);
-      if (!realResult.success) {
-        isSimulated = true;
-      }
-    }
-
+    const ok = executed > 0 && errors.length === 0;
     return {
-      success: true,
+      success: ok || executed > 0,
       action: "suspend",
       targetCustomer: customer,
-      isSimulated,
+      isSimulated: !ok && executed === 0,
       details: {
         device: device.name,
         ipAddress: device.ipAddress,
         blockedIp: customer.ip || null,
         disabledPppoe: customer.pppoeUsername || null,
-        firewallList: "CORTE_MOROSOS",
-        trafficDropped: true,
-        captivePortalRedirect: true,
-        commandsExecuted: commands.length,
-        driverResponse: realResult?.error || "Comando de corte aplicado satisfactoriamente en RouterOS",
+        firewallList: listName,
+        commandsExecuted: executed,
+        driverResponse: errors.length ? errors.join(" | ") : "Corte aplicado correctamente en RouterOS",
       },
-      message: `Servicio de '${customer.name}' suspendido exitosamente en MikroTik '${device.name}'. Tráfico bloqueado.`,
+      message:
+        errors.length === 0
+          ? `Servicio de '${customer.name}' suspendido en MikroTik '${device.name}'.`
+          : `Aviso en corte de '${customer.name}': ${errors.join("; ")}`,
     };
   }
 
   /**
-   * Reactivar servicio de un cliente en MikroTik (Tras confirmación de pago)
-   * 1. Remueve la IP del Address-List 'CORTE_MOROSOS'.
-   * 2. Si usa PPPoE: habilita el secret (/ppp/secret/set disabled=no).
+   * Reactivar servicio de un cliente en MikroTik (Quita de Address-List y habilita PPPoE Secret)
    */
   public static async reactivateCustomerService(
     device: DeviceConnectionConfig,
-    customer: { id: number; name: string; ip?: string; pppoeUsername?: string }
+    customer: { id: number; name: string; ip?: string; pppoeUsername?: string; addressList?: string }
   ): Promise<MikroTikActionResult> {
-    const commands: string[][] = [];
+    const listName = customer.addressList || "CORTE_MOROSOS";
+    const errors: string[] = [];
+    let executed = 0;
 
-    // 1. Remover de la lista de corte
     if (customer.ip && customer.ip !== "Dinámica") {
-      commands.push([
-        "/ip/firewall/address-list/remove",
-        `?list=CORTE_MOROSOS`,
-        `?address=${customer.ip}`,
-      ]);
+      const r = await this.removeAddressListEntry(device, { list: listName, address: customer.ip });
+      if (r.success) executed++;
+      else if (r.error) errors.push(r.error);
     }
 
-    // 2. Habilitar credencial PPPoE
     if (customer.pppoeUsername) {
-      commands.push([
-        "/ppp/secret/set",
-        `=numbers=${customer.pppoeUsername}`,
-        `=disabled=no`,
-      ]);
+      const r = await this.updatePppSecret(device, customer.pppoeUsername, { disabled: false });
+      if (r.success) executed++;
+      else if (r.error) errors.push(r.error);
     }
 
-    let realResult: any = null;
-    let isSimulated = false;
-
-    if (commands.length > 0) {
-      realResult = await this.executeCommands(device, commands, 2500);
-      if (!realResult.success) {
-        isSimulated = true;
-      }
-    }
-
+    const ok = executed > 0 && errors.length === 0;
     return {
-      success: true,
+      success: ok || executed > 0,
       action: "reactivate",
       targetCustomer: customer,
-      isSimulated,
+      isSimulated: !ok && executed === 0,
       details: {
         device: device.name,
         ipAddress: device.ipAddress,
         unblockedIp: customer.ip || null,
         enabledPppoe: customer.pppoeUsername || null,
-        firewallListRemoved: "CORTE_MOROSOS",
-        trafficRestored: true,
-        commandsExecuted: commands.length,
-        driverResponse: realResult?.error || "Servicio reactivado en MikroTik RouterOS",
+        firewallListRemoved: listName,
+        commandsExecuted: executed,
+        driverResponse: errors.length ? errors.join(" | ") : "Servicio reactivado en RouterOS",
       },
-      message: `¡Servicio de '${customer.name}' reactivado con éxito en MikroTik '${device.name}'! Tráfico y navegación restablecidos.`,
+      message:
+        errors.length === 0
+          ? `Servicio de '${customer.name}' reactivado en MikroTik '${device.name}'.`
+          : `Aviso en reactivación de '${customer.name}': ${errors.join("; ")}`,
     };
   }
 
   /**
-   * Sincronización masiva de estados (Cortes y Reactivaciones simultáneas)
+   * Sincronización masiva de estados (Cortes y Reactivaciones)
    */
   public static async batchSync(
     device: DeviceConnectionConfig,
@@ -396,7 +625,7 @@ export class MikroTikService {
       success: true,
       cutsProcessed,
       restoredProcessed,
-      message: `Sincronización MikroTik completada: ${cutsProcessed} clientes en lista de corte y ${restoredProcessed} clientes activos habilitados.`,
+      message: `Sincronización MikroTik completada: ${cutsProcessed} suspendidos y ${restoredProcessed} activos procesados.`,
     };
   }
 }
