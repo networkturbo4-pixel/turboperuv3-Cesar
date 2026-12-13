@@ -46,12 +46,18 @@
   let selectedReturnIds = new Set();
 
   // Preferencias locales
-  let beepEnabled = localStorage.getItem("turboalmacen_beep") !== "off";
   let voiceEnabled = localStorage.getItem("turboalmacen_voice") === "on";
-  let paperWidth = localStorage.getItem("turboalmacen_paper") || "80"; // "80" | "58"
-  let catalogViewMode = localStorage.getItem("turboalmacen_view_mode") || "grid"; // "grid" | "list"
+  const paperWidth = "80"; // Ancho estándar 80mm
 
-  // Estado auxiliar (Firma, Préstamo, Ráfaga, Conteo Ciego, Mapa 2D, Escáner Remoto)
+  // Caché y paginación progresiva del catálogo (soporta 1000+ productos a 60fps)
+  let catalogLoading = true;
+  let filteredCatalogCache = [];
+  let renderedCatalogCount = 0;
+  let catalogObserver = null;
+  let liveSearchTimer = null;
+  const CATALOG_BATCH_SIZE = 48;
+
+  // Estado auxiliar (Firma, Préstamo, Ráfaga, Conteo Ciego, Mapa 2D)
   let sigCanvasDrawing = false;
   let sigHasStrokes = false;
   let loanPhotoName = "";
@@ -61,7 +67,6 @@
   let blindCountRevealed = false;
   let blindCountsMap = {}; // { [productId]: physicalNumber }
   let activeWarehouseZone = "ALL";
-  let remoteScannerEvtSource = null;
 
   // Cámara
   let camStream = null;
@@ -82,36 +87,8 @@
       .replace(/'/g, "&#39;");
   }
 
-  let audioCtx = null;
-  function playBeep(type) {
-    if (!beepEnabled) return;
-    try {
-      const Ctx = window.AudioContext || window.webkitAudioContext;
-      if (!Ctx) return;
-      if (!audioCtx) audioCtx = new Ctx();
-      if (audioCtx.state === "suspended") audioCtx.resume();
-
-      const osc = audioCtx.createOscillator();
-      const gain = audioCtx.createGain();
-      osc.connect(gain);
-      gain.connect(audioCtx.destination);
-
-      if (type === "error") {
-        osc.type = "sawtooth";
-        osc.frequency.setValueAtTime(240, audioCtx.currentTime);
-        gain.gain.setValueAtTime(0.14, audioCtx.currentTime);
-        gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.22);
-        osc.start();
-        osc.stop(audioCtx.currentTime + 0.22);
-      } else {
-        osc.type = "sine";
-        osc.frequency.setValueAtTime(1760, audioCtx.currentTime);
-        gain.gain.setValueAtTime(0.12, audioCtx.currentTime);
-        gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.1);
-        osc.start();
-        osc.stop(audioCtx.currentTime + 0.1);
-      }
-    } catch (_) {}
+  function playBeep() {
+    // Función de sonido beep desactivada por diseño
   }
 
   function showToast(msg, type) {
@@ -155,27 +132,185 @@
   }
 
   // =========================================================================
-  // CONTROLES DE HEADER (PAPEL, SONIDO, TEMA, VISTA CATÁLOGO)
+  // CONTROLES DE HEADER M3 & MENÚ DESPLEGABLE DE PERFIL DE USUARIO
   // =========================================================================
+  function syncThemeMetaColors() {
+    const isDark = document.documentElement.classList.contains("dark");
+    const csMeta = document.querySelector('meta[name="color-scheme"]');
+    if (csMeta) csMeta.setAttribute("content", isDark ? "dark" : "light");
+    const themeMeta = document.getElementById("alm-theme-color");
+    if (themeMeta) themeMeta.setAttribute("content", isDark ? "#111318" : "#f7f9fc");
+  }
+
   function syncHeaderControls() {
-    const lblPaper = document.getElementById("paper-width-label");
-    if (lblPaper) lblPaper.textContent = `${paperWidth}mm`;
-    const btnBeep = document.getElementById("btn-beep-toggle");
-    const iconOn = document.getElementById("beep-icon-on");
-    const iconOff = document.getElementById("beep-icon-off");
-    if (iconOn) iconOn.classList.toggle("hidden", !beepEnabled);
-    if (iconOff) iconOff.classList.toggle("hidden", beepEnabled);
-    if (btnBeep) {
-      btnBeep.classList.toggle("text-emerald-500", beepEnabled);
-      btnBeep.classList.toggle("text-slate-400", !beepEnabled);
-    }
+    const isDark = document.documentElement.classList.contains("dark");
+    syncThemeMetaColors();
+
+    const themeBtn = document.getElementById("menu-theme-toggle");
+    const themeLbl = document.getElementById("menu-theme-state-label");
+    if (themeBtn) themeBtn.setAttribute("aria-checked", isDark ? "true" : "false");
+    if (themeLbl) themeLbl.textContent = isDark ? "Tema oscuro activo" : "Tema claro activo";
+
     const btnVoice = document.getElementById("btn-voice-toggle");
-    if (btnVoice) {
-      btnVoice.classList.toggle("text-emerald-500", voiceEnabled);
-      btnVoice.classList.toggle("text-slate-400", !voiceEnabled);
-    }
-    syncCatalogViewButtons();
+    const voiceLbl = document.getElementById("menu-voice-state-label");
+    if (btnVoice) btnVoice.setAttribute("aria-checked", voiceEnabled ? "true" : "false");
+    if (voiceLbl) voiceLbl.textContent = voiceEnabled ? "Activado (manos libres)" : "Desactivado";
+
     syncOfflineQueueBadge();
+  }
+
+  function getUserInitials(name) {
+    const parts = String(name || "AL").trim().split(/\s+/).filter(Boolean);
+    if (parts.length >= 2) return (parts[0][0] + parts[1][0]).toUpperCase();
+    return String(name || "AL").slice(0, 2).toUpperCase();
+  }
+
+  function syncProfileCardUI() {
+    const tenant = almTenants.find((t) => t.id === activeTenantId) || almTenants[0] || null;
+    const uName = (almUser && (almUser.name || almUser.fullName)) || "Almacenero";
+    const uRole = (almUser && (almUser.roleName || almUser.role || almUser.email)) || "Almacén POS";
+    const tName = (tenant && tenant.name) || activeTenantId;
+    const initials = getUserInitials(uName);
+
+    const av1 = document.getElementById("alm-profile-avatar");
+    const av2 = document.getElementById("alm-profile-menu-avatar");
+    const nm1 = document.getElementById("alm-profile-name");
+    const nm2 = document.getElementById("alm-profile-menu-name");
+    const rl1 = document.getElementById("alm-profile-role");
+    const sb2 = document.getElementById("alm-profile-menu-sub");
+
+    if (av1) av1.textContent = initials;
+    if (av2) av2.textContent = initials;
+    if (nm1) nm1.textContent = uName;
+    if (nm2) nm2.textContent = uName;
+    if (rl1) rl1.textContent = uRole;
+    if (sb2) sb2.textContent = `${uRole} • ${tName}`;
+  }
+
+  function closeProfileMenu() {
+    const menu = document.getElementById("alm-profile-menu");
+    const trigger = document.getElementById("alm-profile-trigger");
+    if (!menu) return;
+    if (typeof menu.hidePopover === "function" && menu.matches(":popover-open")) {
+      try { menu.hidePopover(); } catch (_) {}
+    } else {
+      menu.classList.remove(":popover-open");
+      if (trigger) trigger.setAttribute("aria-expanded", "false");
+    }
+  }
+
+  window.handleProfileMenuAction = function (action) {
+    closeProfileMenu();
+    if (action === "reporteZ") {
+      window.printDailyZReport();
+    } else if (action === "logout") {
+      window.almLogout(false);
+    }
+  };
+
+  function positionProfileMenuFallback(trigger, menu) {
+    if (typeof CSS !== "undefined" && CSS.supports && CSS.supports("position-area: block-end")) return;
+    if (!trigger || !menu) return;
+    const rect = trigger.getBoundingClientRect();
+    const mw = Math.min(300, window.innerWidth - 24);
+    const left = Math.max(12, Math.min(window.innerWidth - mw - 12, rect.right - mw));
+    const top = Math.min(window.innerHeight - 280, rect.bottom + 8);
+    menu.style.left = `${left}px`;
+    menu.style.top = `${Math.max(12, top)}px`;
+  }
+
+  function initProfileMenu() {
+    const trigger = document.getElementById("alm-profile-trigger");
+    const menu = document.getElementById("alm-profile-menu");
+    if (!trigger || !menu) return;
+
+    const supportsPopover = Object.hasOwn(HTMLElement.prototype, "popover");
+    const supportsInvokers = "commandForElement" in HTMLButtonElement.prototype;
+    let keyboardOpen = false;
+
+    if (supportsPopover && !supportsInvokers) {
+      trigger.setAttribute("popovertarget", "alm-profile-menu");
+    }
+
+    if (!supportsPopover) {
+      trigger.addEventListener("click", (e) => {
+        e.stopPropagation();
+        const isOpen = menu.classList.toggle(":popover-open");
+        trigger.setAttribute("aria-expanded", String(isOpen));
+        if (isOpen) positionProfileMenuFallback(trigger, menu);
+      });
+      document.addEventListener("click", (e) => {
+        if (menu.classList.contains(":popover-open") && !menu.contains(e.target) && !trigger.contains(e.target)) {
+          closeProfileMenu();
+        }
+      });
+    } else {
+      menu.addEventListener("toggle", (e) => {
+        const isOpen = e.newState === "open";
+        trigger.setAttribute("aria-expanded", String(isOpen));
+        if (isOpen) {
+          positionProfileMenuFallback(trigger, menu);
+          if (keyboardOpen) {
+            keyboardOpen = false;
+            const firstItem = menu.querySelector('[focusgroup~="menu"] button:not(:disabled)');
+            if (firstItem) firstItem.focus({ preventScroll: true });
+          }
+        }
+      });
+    }
+
+    trigger.addEventListener("keydown", (e) => {
+      if (e.key === "ArrowDown" || e.key === "Enter" || e.key === " ") {
+        keyboardOpen = true;
+        if (e.key === "ArrowDown") {
+          e.preventDefault();
+          const isOpen = supportsPopover ? menu.matches(":popover-open") : menu.classList.contains(":popover-open");
+          if (!isOpen) trigger.click();
+          else {
+            const firstItem = menu.querySelector('[focusgroup~="menu"] button:not(:disabled)');
+            if (firstItem) firstItem.focus({ preventScroll: true });
+          }
+        }
+      }
+    });
+
+    // Fallback de navegación con flechas si focusgroup nativo no está disponible
+    if (!("focusGroup" in HTMLElement.prototype)) {
+      const group = menu.querySelector('[focusgroup~="menu"]');
+      if (group) {
+        group.setAttribute("role", "menu");
+        group.querySelectorAll("button:not([role])").forEach((item) => {
+          item.setAttribute("role", "menuitem");
+        });
+        group.addEventListener(
+          "keydown",
+          (event) => {
+            if (event.key === "Escape") {
+              event.preventDefault();
+              closeProfileMenu();
+              trigger.focus({ preventScroll: true });
+              return;
+            }
+            if (!["ArrowDown", "ArrowUp", "Home", "End"].includes(event.key)) return;
+            const items = [...group.querySelectorAll("button")].filter(
+              (item) => !item.disabled && item.getAttribute("aria-disabled") !== "true"
+            );
+            const current = items.indexOf(document.activeElement);
+            if (current < 0) return;
+            const next =
+              event.key === "Home"
+                ? 0
+                : event.key === "End"
+                ? items.length - 1
+                : (current + (event.key === "ArrowUp" ? -1 : 1) + items.length) % items.length;
+            event.preventDefault();
+            event.stopImmediatePropagation();
+            items[next].focus({ preventScroll: true });
+          },
+          true
+        );
+      }
+    }
   }
 
   function speakFeedback(text) {
@@ -201,50 +336,12 @@
     }
   };
 
-  function syncCatalogViewButtons() {
-    const btnGrid = document.getElementById("btn-view-grid");
-    const btnList = document.getElementById("btn-view-list");
-    const isGrid = catalogViewMode === "grid";
-    if (btnGrid) {
-      btnGrid.className = isGrid
-        ? "pos-press alm-btn-primary px-2.5 py-1 rounded-lg text-xs font-semibold flex items-center gap-1"
-        : "pos-press px-2.5 py-1 rounded-lg text-xs font-semibold text-slate-500 dark:text-slate-400 flex items-center gap-1";
-    }
-    if (btnList) {
-      btnList.className = !isGrid
-        ? "pos-press alm-btn-primary px-2.5 py-1 rounded-lg text-xs font-semibold flex items-center gap-1"
-        : "pos-press px-2.5 py-1 rounded-lg text-xs font-semibold text-slate-500 dark:text-slate-400 flex items-center gap-1";
-    }
-  }
-
-  window.setCatalogViewMode = function (mode) {
-    catalogViewMode = mode === "list" ? "list" : "grid";
-    try {
-      localStorage.setItem("turboalmacen_view_mode", catalogViewMode);
-    } catch (_) {}
-    syncCatalogViewButtons();
-    renderDispatchCatalog();
-  };
-
-  window.togglePaperWidth = function () {
-    paperWidth = paperWidth === "80" ? "58" : "80";
-    localStorage.setItem("turboalmacen_paper", paperWidth);
-    syncHeaderControls();
-    showToast(`Impresora térmica configurada en ${paperWidth}mm`, "info");
-  };
-
-  window.toggleBeepSound = function () {
-    beepEnabled = !beepEnabled;
-    localStorage.setItem("turboalmacen_beep", beepEnabled ? "on" : "off");
-    syncHeaderControls();
-    if (beepEnabled) playBeep("ok");
-  };
-
   window.toggleAlmacenTheme = function () {
     const isDark = document.documentElement.classList.toggle("dark");
     try {
       localStorage.setItem("turbonetwork_theme", isDark ? "dark" : "light");
     } catch (_) {}
+    syncHeaderControls();
   };
 
   // =========================================================================
@@ -482,8 +579,7 @@
     document.documentElement.style.setProperty("--brand-accent", accentColor);
     document.documentElement.style.setProperty("--brand-accent-rgb", hexToRgbTuple(accentColor));
 
-    const metaTheme = document.getElementById("alm-theme-color");
-    if (metaTheme) metaTheme.setAttribute("content", primaryColor);
+    syncThemeMetaColors();
 
     const logoBox = document.getElementById("alm-brand-logo-box");
     const logoImg = document.getElementById("alm-brand-logo-img");
@@ -521,6 +617,7 @@
     if (tenant && tenant.name) {
       document.title = `${tenant.name} • Almacén POS`;
     }
+    syncProfileCardUI();
   }
 
   function renderTenantDropdown() {
@@ -561,18 +658,18 @@
   window.toggleTenantDropdown = function (e) {
     if (e) e.stopPropagation();
     const dd = document.getElementById("alm-tenant-dropdown");
-    const chev = document.getElementById("alm-tenant-chevron");
+    const btn = document.getElementById("alm-tenant-switcher-btn");
     const accessible = almTenants.filter((t) => t.hasAccess !== false);
     if (!dd || accessible.length <= 1) return;
     const isHidden = dd.classList.toggle("hidden");
-    if (chev) chev.classList.toggle("rotate-180", !isHidden);
+    if (btn) btn.setAttribute("aria-expanded", String(!isHidden));
   };
 
   window.switchAlmacenTenant = async function (tenantId) {
     const dd = document.getElementById("alm-tenant-dropdown");
-    const chev = document.getElementById("alm-tenant-chevron");
+    const btn = document.getElementById("alm-tenant-switcher-btn");
     if (dd) dd.classList.add("hidden");
-    if (chev) chev.classList.remove("rotate-180");
+    if (btn) btn.setAttribute("aria-expanded", "false");
 
     if (!tenantId || tenantId === activeTenantId) return;
     activeTenantId = tenantId;
@@ -613,14 +710,23 @@
   // =========================================================================
   async function bootstrapAlmacen() {
     syncHeaderControls();
+    initProfileMenu();
     initCartSheetGestures();
+    renderDispatchCatalogSkeleton(12);
+    const ajaxTechInp = document.getElementById("dispatch-tech-ajax-input");
+    if (ajaxTechInp) ajaxTechInp.value = "";
 
     document.addEventListener("click", (e) => {
       const dd = document.getElementById("alm-tenant-dropdown");
       const btn = document.getElementById("alm-tenant-switcher-btn");
       if (dd && !dd.classList.contains("hidden") && !dd.contains(e.target) && (!btn || !btn.contains(e.target))) {
         dd.classList.add("hidden");
-        document.getElementById("alm-tenant-chevron")?.classList.remove("rotate-180");
+        if (btn) btn.setAttribute("aria-expanded", "false");
+      }
+      const ajaxWrap = document.getElementById("dispatch-tech-ajax-wrap");
+      const ajaxList = document.getElementById("dispatch-tech-ajax-results");
+      if (ajaxList && !ajaxList.classList.contains("hidden") && (!ajaxWrap || !ajaxWrap.contains(e.target))) {
+        ajaxList.classList.add("hidden");
       }
     });
 
@@ -736,6 +842,10 @@
   window.refreshAllWarehouseData = async function (showFeedback) {
     const icon = document.getElementById("alm-refresh-icon");
     if (icon) icon.classList.add("animate-spin");
+    if (almProducts.length === 0 || showFeedback) {
+      catalogLoading = true;
+      renderDispatchCatalogSkeleton(12);
+    }
     try {
       const [prodRes, catRes, empRes, usersRes, asgRes, reqRes, assetRes, movRes, purchRes, instRes, trSedeRes] = await Promise.all([
         fetch("/api/inventory/products").then((r) => r.json()).catch(() => ({ data: [] })),
@@ -751,7 +861,11 @@
         fetch("/api/inventory/inter-tenant-transfers").then((r) => r.json()).catch(() => ({ data: [] })),
       ]);
 
-      almProducts = Array.isArray(prodRes.data) ? prodRes.data : [];
+      almProducts = (Array.isArray(prodRes.data) ? prodRes.data : []).map((p) => {
+        p._searchHaystack = `${p.name || ""} ${p.sku || ""} ${p.barcode || ""} ${p.location || ""}`.toLowerCase();
+        return p;
+      });
+      catalogLoading = false;
       almCategories = Array.isArray(catRes.data) ? catRes.data : [];
       almEmployees = mergeWarehousePersonnel(empRes.data, usersRes.data);
       almAssignments = Array.isArray(asgRes.data) ? asgRes.data : [];
@@ -1056,6 +1170,150 @@
     }
   }
 
+  // =========================================================================
+  // COMBOBOX AJAX M3 PARA TÉCNICO / PERSONAL (1 LÍNEA)
+  // =========================================================================
+  let dispatchTechAjaxIndex = -1;
+  let dispatchTechAjaxMatches = [];
+
+  function syncDispatchTechAjaxUI() {
+    const dispEmp = document.getElementById("dispatch-employee-select");
+    const chip = document.getElementById("dispatch-tech-selected-chip");
+    const inputBox = document.getElementById("dispatch-tech-ajax-input-box");
+    const results = document.getElementById("dispatch-tech-ajax-results");
+    const avEl = document.getElementById("dispatch-tech-selected-avatar");
+    const nameEl = document.getElementById("dispatch-tech-selected-name");
+    const roleEl = document.getElementById("dispatch-tech-selected-role");
+    if (!dispEmp || !chip || !inputBox) return;
+
+    const val = String(dispEmp.value || "");
+    if (!val) {
+      chip.classList.add("hidden");
+      chip.classList.remove("flex");
+      inputBox.classList.remove("hidden");
+      return;
+    }
+
+    const emp = almEmployees.find((e) => String(e.id) === val);
+    const empName = emp
+      ? getEmployeeDisplayName(emp)
+      : dispEmp.options[dispEmp.selectedIndex]?.getAttribute("data-name") || dispEmp.options[dispEmp.selectedIndex]?.text || "Personal";
+    const empRole = (emp && (emp.position || emp.roleName)) || "Personal asignado";
+
+    if (avEl) avEl.textContent = getUserInitials(empName);
+    if (nameEl) nameEl.textContent = empName;
+    if (roleEl) roleEl.textContent = empRole;
+
+    chip.classList.remove("hidden");
+    chip.classList.add("flex");
+    inputBox.classList.add("hidden");
+    if (results) results.classList.add("hidden");
+  }
+
+  window.openDispatchTechAjax = function () {
+    const inp = document.getElementById("dispatch-tech-ajax-input");
+    window.renderDispatchTechAjaxResults(inp ? inp.value : "");
+  };
+
+  window.renderDispatchTechAjaxResults = function (rawQuery) {
+    const results = document.getElementById("dispatch-tech-ajax-results");
+    if (!results) return;
+    const q = String(rawQuery || "").trim().toLowerCase();
+    dispatchTechAjaxMatches = almEmployees
+      .filter((e) => {
+        if (!q) return true;
+        const hay = `${getEmployeeDisplayName(e)} ${e.position || ""} ${e.roleName || ""} ${e.dni || ""} ${e.email || ""}`.toLowerCase();
+        return hay.includes(q);
+      })
+      .slice(0, 30);
+
+    dispatchTechAjaxIndex = dispatchTechAjaxMatches.length > 0 ? 0 : -1;
+    results.classList.remove("hidden");
+
+    if (dispatchTechAjaxMatches.length === 0) {
+      results.innerHTML = `<div class="px-3 py-3 text-center text-xs text-slate-400">Sin resultados para "${esc(rawQuery)}"</div>`;
+      return;
+    }
+
+    results.innerHTML = dispatchTechAjaxMatches
+      .map((e, idx) => {
+        const name = getEmployeeDisplayName(e);
+        const role = e.position || e.roleName || "Personal";
+        const initials = getUserInitials(name);
+        return `
+        <button
+          type="button"
+          role="option"
+          data-ajax-idx="${idx}"
+          onmousedown="event.preventDefault(); selectDispatchTechAjax('${esc(e.id)}')"
+          class="m3-ajax-option ${idx === 0 ? "is-highlighted" : ""}"
+        >
+          <span class="alm-brand-badge w-8 h-8 rounded-full flex items-center justify-center text-[11px] font-extrabold flex-shrink-0">${esc(initials)}</span>
+          <span class="min-w-0 flex-1 leading-tight">
+            <span class="block text-xs font-bold text-slate-900 dark:text-white truncate">${esc(name)}</span>
+            <span class="block text-[10px] text-slate-500 dark:text-slate-400 truncate">${esc(role)}</span>
+          </span>
+        </button>`;
+      })
+      .join("");
+  };
+
+  window.handleDispatchTechAjaxKeydown = function (e) {
+    const results = document.getElementById("dispatch-tech-ajax-results");
+    if (!results || results.classList.contains("hidden")) {
+      if (e.key === "ArrowDown") {
+        e.preventDefault();
+        window.openDispatchTechAjax();
+      }
+      return;
+    }
+    if (e.key === "Escape") {
+      e.preventDefault();
+      results.classList.add("hidden");
+      return;
+    }
+    if (dispatchTechAjaxMatches.length === 0) return;
+
+    if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+      e.preventDefault();
+      dispatchTechAjaxIndex =
+        (dispatchTechAjaxIndex + (e.key === "ArrowUp" ? -1 : 1) + dispatchTechAjaxMatches.length) %
+        dispatchTechAjaxMatches.length;
+      results.querySelectorAll(".m3-ajax-option").forEach((el, idx) => {
+        const active = idx === dispatchTechAjaxIndex;
+        el.classList.toggle("is-highlighted", active);
+        if (active) el.scrollIntoView({ block: "nearest" });
+      });
+    } else if (e.key === "Enter") {
+      e.preventDefault();
+      const target = dispatchTechAjaxMatches[Math.max(0, dispatchTechAjaxIndex)];
+      if (target) window.selectDispatchTechAjax(target.id);
+    }
+  };
+
+  window.selectDispatchTechAjax = function (empId) {
+    const dispEmp = document.getElementById("dispatch-employee-select");
+    const inp = document.getElementById("dispatch-tech-ajax-input");
+    const results = document.getElementById("dispatch-tech-ajax-results");
+    if (dispEmp) dispEmp.value = String(empId || "");
+    if (inp) inp.value = "";
+    if (results) results.classList.add("hidden");
+    handleDispatchTechChange();
+  };
+
+  window.clearDispatchTechAjax = function () {
+    const dispEmp = document.getElementById("dispatch-employee-select");
+    const inp = document.getElementById("dispatch-tech-ajax-input");
+    if (dispEmp) dispEmp.value = "";
+    handleDispatchTechChange();
+    if (inp) {
+      inp.removeAttribute("readonly");
+      inp.value = "";
+      inp.focus();
+      window.openDispatchTechAjax();
+    }
+  };
+
   window.handleDispatchTechChange = function () {
     const dispEmp = document.getElementById("dispatch-employee-select");
     const statusEl = document.getElementById("dispatch-tech-status");
@@ -1063,9 +1321,10 @@
     if (statusEl) {
       statusEl.textContent = hasTech ? "✓ Listo" : "Requerido";
       statusEl.className = hasTech
-        ? "text-[10px] font-bold text-emerald-500"
-        : "text-[10px] font-semibold text-amber-500";
+        ? "text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-600 dark:text-emerald-400"
+        : "text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-600 dark:text-amber-400";
     }
+    syncDispatchTechAjaxUI();
     updateCartTechWarnings();
     syncMobileCartBarUI();
   };
@@ -1091,8 +1350,7 @@
     document.querySelectorAll(".alm-mtab-btn").forEach((btn) => {
       const isAct = btn.getAttribute("data-mtab") === tab;
       btn.classList.toggle("alm-mtab-active", isAct);
-      btn.classList.toggle("text-slate-500", !isAct);
-      btn.classList.toggle("dark:text-slate-400", !isAct);
+      btn.setAttribute("aria-current", isAct ? "page" : "false");
     });
 
     syncMobileFabVisibility();
@@ -1116,8 +1374,13 @@
     liveSearchTerm = (val || "").trim();
     const clearBtn = document.getElementById("btn-clear-scan");
     if (clearBtn) clearBtn.classList.toggle("hidden", !liveSearchTerm);
-    if (activeTab === "dispatch") renderDispatchCatalog();
-    else if (activeTab === "returns") {
+    if (activeTab === "dispatch") {
+      if (liveSearchTimer) clearTimeout(liveSearchTimer);
+      liveSearchTimer = setTimeout(() => {
+        liveSearchTimer = null;
+        renderDispatchCatalog();
+      }, 65);
+    } else if (activeTab === "returns") {
       const rInp = document.getElementById("returns-search-input");
       if (rInp) rInp.value = liveSearchTerm;
       renderReturnsList();
@@ -1296,7 +1559,13 @@
       e.preventDefault();
       if (activeTab !== "dispatch") switchAlmacenTab("dispatch");
       if (isMobileSheetViewport() && !mobileCartOpen) window.openMobileCart();
-      document.getElementById("dispatch-employee-select")?.focus();
+      const ajaxInp = document.getElementById("dispatch-tech-ajax-input");
+      if (ajaxInp && !ajaxInp.closest(".hidden")) {
+        ajaxInp.focus();
+        window.openDispatchTechAjax();
+      } else {
+        window.clearDispatchTechAjax();
+      }
       showToast("Selecciona técnico (F4)", "info");
       return;
     }
@@ -1442,7 +1711,12 @@
   };
 
   function renderTechRequestsBanner() {
-    const pending = almRequests.filter((r) => r.status === "pendiente");
+    const pending = almRequests.filter(
+      (r) =>
+        r.status === "pendiente" &&
+        r.type !== "notificacion_despacho" &&
+        !/^Vale\s+DESP-/i.test(String(r.itemName || ""))
+    );
     const banner = document.getElementById("tech-requests-banner");
     const badge = document.getElementById("badge-pending-requests");
     const list = document.getElementById("tech-requests-list");
@@ -1568,166 +1842,267 @@
     return [10, 50, 100];
   }
 
+  function renderDispatchCatalogSkeleton(count) {
+    const grid = document.getElementById("dispatch-products-grid");
+    const sentinel = document.getElementById("dispatch-catalog-sentinel");
+    if (sentinel) {
+      sentinel.classList.add("hidden");
+      sentinel.innerHTML = "";
+    }
+    if (!grid) return;
+    const total = count || 12;
+    grid.className = "grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-4 gap-2.5 sm:gap-3";
+    let html = "";
+    for (let i = 0; i < total; i++) {
+      html += `
+      <div class="pos-card p-3 flex flex-col justify-between gap-3 pointer-events-none" aria-hidden="true">
+        <div>
+          <div class="flex items-center justify-between gap-2 mb-2.5">
+            <div class="m3-skeleton h-5 w-16 rounded-full"></div>
+            <div class="m3-skeleton h-3.5 w-12 rounded-full"></div>
+          </div>
+          <div class="m3-skeleton w-full h-20 sm:h-24 rounded-2xl mb-2.5"></div>
+          <div class="m3-skeleton h-3.5 w-4/5 rounded-full mb-1.5"></div>
+          <div class="m3-skeleton h-3 w-3/5 rounded-full"></div>
+        </div>
+        <div class="alm-divider-t pt-2.5 flex items-center justify-between gap-2">
+          <div class="m3-skeleton h-3 w-16 rounded-full"></div>
+          <div class="m3-skeleton h-7 w-20 rounded-full"></div>
+        </div>
+      </div>`;
+    }
+    grid.innerHTML = html;
+  }
+
+  function buildProductCardHtml(p, cartQtyByProd, reservations, index) {
+    const pidStr = String(p.id);
+    const pidAttr = esc(pidStr);
+    const stock = Number(p.stock || 0);
+    const reservedQty = Number(reservations[pidStr]?.meters || 0);
+    const isCritical = stock <= Number(p.stockCritical || 2);
+    const isLow = stock <= Number(p.stockMin || 5);
+    const stockBadge = isCritical
+      ? "alm-badge-crit"
+      : isLow
+      ? "alm-badge-warn"
+      : "alm-badge-ok";
+    const img = Array.isArray(p.images) && p.images[0] ? p.images[0] : "";
+    const unitLabel = p.type === "bulk" ? p.unitOfMeasure || "m" : "und";
+    const inCartQty = cartQtyByProd.get(pidStr) || 0;
+    const typeTag = p.type === "bulk" ? "GRANEL" : p.type === "epp" ? "EPP" : "EQUIPO";
+
+    const isMeterSpool = p.type === "bulk" && /m|metro|bobina|fibra|cable/i.test(`${unitLabel} ${p.name}`);
+    const isRetazo = isMeterSpool && stock > 0 && stock <= 120;
+    const nominalCapacity = isMeterSpool ? Math.max(stock, stock > 2000 ? 4000 : stock > 1000 ? 2000 : 1000) : Math.max(stock, 100);
+    const lifePct = Math.min(100, Math.max(3, Math.round((stock / nominalCapacity) * 100)));
+
+    const spoolBarHtml =
+      p.type === "bulk"
+        ? `<div class="mt-2 space-y-1">
+            <div class="flex items-center justify-between text-[9px] font-mono text-slate-400">
+              <span>${stock}/${nominalCapacity}${esc(unitLabel)} (${lifePct}%)</span>
+              ${reservedQty > 0 ? `<span class="text-amber-500 font-bold">Res: ${reservedQty}${esc(unitLabel)}</span>` : ""}
+            </div>
+            <div class="w-full h-1.5 rounded-full bg-slate-200 dark:bg-white/10 overflow-hidden">
+              <div class="h-full rounded-full ${isRetazo ? "bg-amber-500" : "bg-emerald-500"}" style="width:${lifePct}%"></div>
+            </div>
+          </div>`
+        : "";
+
+    const qVals = getCustomBulkQuickValues(p);
+    const quickBulkBtns =
+      p.type === "bulk"
+        ? `<div class="grid grid-cols-4 gap-1 mt-2">
+            ${qVals.map((v) => `<button type="button" onclick="event.stopPropagation(); addToDispatchCart('${pidAttr}', ${v})" class="pos-press alm-bulk-btn py-1 text-[10px] font-mono font-bold">+${v}</button>`).join("")}
+            <button type="button" onclick="event.stopPropagation(); openSpoolToolsModal('${pidAttr}')" title="Herramientas de Bobina" class="pos-press alm-brand-badge py-1 rounded-full text-[10px] font-bold">Bobina</button>
+          </div>`
+        : "";
+
+    const actionControl =
+      inCartQty > 0
+        ? `<div onclick="event.stopPropagation()" class="alm-brand-bg inline-flex items-center rounded-full p-0.5 shadow-sm">
+            <button type="button" onclick="adjustProductCartQty('${pidAttr}', -1)" aria-label="Restar" class="pos-press w-7 h-7 rounded-full hover:bg-black/15 font-extrabold text-xs flex items-center justify-center">−</button>
+            <span class="px-2 font-mono text-[11px] font-extrabold tabular-nums">${inCartQty}</span>
+            <button type="button" onclick="adjustProductCartQty('${pidAttr}', 1)" aria-label="Sumar" class="pos-press w-7 h-7 rounded-full hover:bg-black/15 font-extrabold text-xs flex items-center justify-center">+</button>
+          </div>`
+        : `<button type="button" onclick="event.stopPropagation(); addToDispatchCart('${pidAttr}', 1)" class="alm-btn-soft pos-press px-3 py-1.5 rounded-full text-[11px] font-bold flex items-center gap-1 flex-shrink-0">
+            <span>+ Agregar</span>
+          </button>`;
+
+    const deferClass = index >= 12 ? "pos-card-deferred" : "";
+
+    return `
+    <div data-prod-card="${pidAttr}" onclick="addToDispatchCart('${pidAttr}', 1)" class="pos-card ${deferClass} ${inCartQty > 0 ? "in-cart" : ""} cursor-pointer p-3 flex flex-col justify-between">
+      <div>
+        <div class="flex items-center justify-between gap-1.5 mb-2">
+          <div class="flex items-center gap-1">
+            <span class="px-2 py-0.5 rounded-full text-[10px] sm:text-[11px] font-mono font-bold ${stockBadge}">${stock} ${esc(unitLabel)}</span>
+            ${isRetazo ? `<span class="px-1.5 py-0.5 rounded-full text-[9px] font-mono font-extrabold bg-amber-500/20 text-amber-500">RETAZO</span>` : ""}
+          </div>
+          <span class="text-[10px] font-mono font-medium text-slate-400 uppercase tracking-wide truncate">${esc(p.location || typeTag)}</span>
+        </div>
+        ${
+          img
+            ? `<div class="w-full h-20 sm:h-24 rounded-2xl bg-slate-100 dark:bg-black/30 mb-2 overflow-hidden flex items-center justify-center"><img src="${esc(img)}" alt="${esc(p.name)}" class="pos-card-img w-full h-full object-cover" loading="lazy" decoding="async"></div>`
+            : `<div class="alm-icon-chip w-10 h-10 rounded-2xl mb-2 flex items-center justify-center">${getProductTypeIcon(p.type)}</div>`
+        }
+        <div class="text-xs font-bold text-slate-900 dark:text-slate-100 line-clamp-2 leading-snug tracking-tight">${esc(p.name)}</div>
+        ${spoolBarHtml}
+      </div>
+      <div class="mt-2.5">
+        <div class="alm-divider-t flex items-center justify-between gap-1.5 pt-2">
+          <span class="text-[10px] font-mono text-slate-500 dark:text-slate-400 truncate">${esc(p.sku)}</span>
+          ${actionControl}
+        </div>
+        ${quickBulkBtns}
+      </div>
+    </div>`;
+  }
+
+  function getCartQtyMap() {
+    const map = new Map();
+    for (const item of dispatchCart) {
+      const pid = String(item.productId);
+      map.set(pid, (map.get(pid) || 0) + Number(item.quantity || 0));
+    }
+    return map;
+  }
+
+  function updateCatalogCounterUI() {
+    const counter = document.getElementById("dispatch-catalog-counter");
+    if (!counter) return;
+    const total = filteredCatalogCache.length;
+    if (total === 0) {
+      counter.textContent = "";
+    } else if (renderedCatalogCount < total) {
+      counter.textContent = `${renderedCatalogCount} / ${total} productos`;
+    } else {
+      counter.textContent = `${total} productos`;
+    }
+  }
+
+  function appendNextCatalogBatch() {
+    const grid = document.getElementById("dispatch-products-grid");
+    const sentinel = document.getElementById("dispatch-catalog-sentinel");
+    if (!grid || renderedCatalogCount >= filteredCatalogCache.length) {
+      if (sentinel) {
+        sentinel.classList.add("hidden");
+        sentinel.innerHTML = "";
+      }
+      updateCatalogCounterUI();
+      return;
+    }
+
+    const cartQtyByProd = getCartQtyMap();
+    const reservations = getSpoolReservationsMap();
+    const start = renderedCatalogCount;
+    const end = Math.min(filteredCatalogCache.length, start + CATALOG_BATCH_SIZE);
+    let batchHtml = "";
+    for (let i = start; i < end; i++) {
+      batchHtml += buildProductCardHtml(filteredCatalogCache[i], cartQtyByProd, reservations, i);
+    }
+
+    if (start === 0) {
+      grid.innerHTML = batchHtml;
+    } else {
+      grid.insertAdjacentHTML("beforeend", batchHtml);
+    }
+    renderedCatalogCount = end;
+    updateCatalogCounterUI();
+
+    if (sentinel) {
+      const remaining = filteredCatalogCache.length - renderedCatalogCount;
+      if (remaining > 0) {
+        sentinel.classList.remove("hidden");
+        sentinel.innerHTML = `<button type="button" onclick="loadMoreCatalogProducts()" class="alm-btn-soft pos-press px-4 py-2 rounded-full text-xs font-bold">Cargar más (${remaining} restantes)</button>`;
+        if (catalogObserver) {
+          catalogObserver.disconnect();
+          catalogObserver.observe(sentinel);
+        }
+      } else {
+        sentinel.classList.add("hidden");
+        sentinel.innerHTML = "";
+        if (catalogObserver) catalogObserver.disconnect();
+      }
+    }
+  }
+
+  window.loadMoreCatalogProducts = function () {
+    appendNextCatalogBatch();
+  };
+
+  function updateSingleProductCardInDom(productId) {
+    const pid = String(productId);
+    const cardEl = document.querySelector(`[data-prod-card="${CSS.escape(pid)}"]`);
+    if (!cardEl) return false;
+    const prod = almProducts.find((p) => String(p.id) === pid);
+    if (!prod) return false;
+    const idx = filteredCatalogCache.indexOf(prod);
+    const html = buildProductCardHtml(prod, getCartQtyMap(), getSpoolReservationsMap(), idx >= 0 ? idx : 12);
+    const tpl = document.createElement("template");
+    tpl.innerHTML = html.trim();
+    const nextCard = tpl.content.firstElementChild;
+    if (nextCard) {
+      cardEl.replaceWith(nextCard);
+      return true;
+    }
+    return false;
+  }
+
   window.renderDispatchCatalog = function () {
     const grid = document.getElementById("dispatch-products-grid");
     if (!grid) return;
 
-    const countAll = document.getElementById("dcount-all");
-    if (countAll) countAll.textContent = almProducts.length > 0 ? String(almProducts.length) : "";
-
-    const catId = document.getElementById("dispatch-category-select")?.value || "";
-    const q = liveSearchTerm.toLowerCase();
-
-    const filtered = almProducts.filter((p) => {
-      if (catId && String(p.categoryId) !== String(catId)) return false;
-      if (dispatchFilter === "bulk" && p.type !== "bulk") return false;
-      if (dispatchFilter === "simple" && p.type !== "simple") return false;
-      if (dispatchFilter === "epp" && p.type !== "epp") return false;
-      if (dispatchFilter === "low" && Number(p.stock) > Number(p.stockMin || 5)) return false;
-      if (q) {
-        const hay = `${p.name || ""} ${p.sku || ""} ${p.barcode || ""} ${p.location || ""}`.toLowerCase();
-        if (!hay.includes(q)) return false;
-      }
-      return true;
-    });
-
-    const isList = catalogViewMode === "list";
-    grid.className = isList
-      ? "grid grid-cols-1 md:grid-cols-2 gap-2.5"
-      : "grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-4 gap-2.5 sm:gap-3";
-
-    if (filtered.length === 0) {
-      grid.innerHTML = `<div class="col-span-full alm-surface rounded-2xl border-dashed p-10 text-center text-xs text-slate-400">No hay productos que coincidan con el filtro actual.</div>`;
+    if (catalogLoading && almProducts.length === 0) {
+      renderDispatchCatalogSkeleton(12);
       return;
     }
 
-    const cartQtyByProd = new Map();
-    for (const item of dispatchCart) {
-      const pid = String(item.productId);
-      cartQtyByProd.set(pid, (cartQtyByProd.get(pid) || 0) + Number(item.quantity || 0));
+    const countAll = document.getElementById("dcount-all");
+    if (countAll) countAll.textContent = almProducts.length > 0 ? String(almProducts.length) : "";
+
+    const q = liveSearchTerm.toLowerCase();
+    const filtered = [];
+    for (let i = 0; i < almProducts.length; i++) {
+      const p = almProducts[i];
+      if (dispatchFilter === "bulk" && p.type !== "bulk") continue;
+      if (dispatchFilter === "simple" && p.type !== "simple") continue;
+      if (dispatchFilter === "epp" && p.type !== "epp") continue;
+      if (dispatchFilter === "low" && Number(p.stock) > Number(p.stockMin || 5)) continue;
+      if (q) {
+        const hay = p._searchHaystack || `${p.name || ""} ${p.sku || ""} ${p.barcode || ""} ${p.location || ""}`.toLowerCase();
+        if (!hay.includes(q)) continue;
+      }
+      filtered.push(p);
     }
 
-    const reservations = getSpoolReservationsMap();
+    grid.className = "grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-4 gap-2.5 sm:gap-3";
+    filteredCatalogCache = filtered;
+    renderedCatalogCount = 0;
 
-    grid.innerHTML = filtered
-      .map((p) => {
-        const pidStr = String(p.id);
-        const pidAttr = esc(pidStr);
-        const stock = Number(p.stock || 0);
-        const reservedQty = Number(reservations[pidStr]?.meters || 0);
-        const isCritical = stock <= Number(p.stockCritical || 2);
-        const isLow = stock <= Number(p.stockMin || 5);
-        const stockBadge = isCritical
-          ? "alm-badge-crit"
-          : isLow
-          ? "alm-badge-warn"
-          : "alm-badge-ok";
-        const img = Array.isArray(p.images) && p.images[0] ? p.images[0] : "";
-        const unitLabel = p.type === "bulk" ? p.unitOfMeasure || "m" : "und";
-        const inCartQty = cartQtyByProd.get(pidStr) || 0;
-        const typeTag = p.type === "bulk" ? "GRANEL" : p.type === "epp" ? "EPP" : "EQUIPO";
+    if (filtered.length === 0) {
+      const sentinel = document.getElementById("dispatch-catalog-sentinel");
+      if (sentinel) {
+        sentinel.classList.add("hidden");
+        sentinel.innerHTML = "";
+      }
+      updateCatalogCounterUI();
+      grid.innerHTML = `<div class="col-span-full alm-surface rounded-3xl border-dashed p-10 text-center text-xs text-slate-400">No hay productos que coincidan con el filtro actual.</div>`;
+      return;
+    }
 
-        // Auto-clasificación de RETAZO (< 120m en bobinas) + Barra visual de vida de bobina
-        const isMeterSpool = p.type === "bulk" && /m|metro|bobina|fibra|cable/i.test(`${unitLabel} ${p.name}`);
-        const isRetazo = isMeterSpool && stock > 0 && stock <= 120;
-        const nominalCapacity = isMeterSpool ? Math.max(stock, stock > 2000 ? 4000 : stock > 1000 ? 2000 : 1000) : Math.max(stock, 100);
-        const lifePct = Math.min(100, Math.max(3, Math.round((stock / nominalCapacity) * 100)));
+    if (!catalogObserver && "IntersectionObserver" in window) {
+      catalogObserver = new IntersectionObserver(
+        (entries) => {
+          if (entries.some((e) => e.isIntersecting)) {
+            appendNextCatalogBatch();
+          }
+        },
+        { rootMargin: "320px 0px" }
+      );
+    }
 
-        const spoolBarHtml =
-          p.type === "bulk"
-            ? `<div class="mt-1.5 space-y-1">
-                <div class="flex items-center justify-between text-[9px] font-mono text-slate-400">
-                  <span>${stock}/${nominalCapacity}${esc(unitLabel)} (${lifePct}%)</span>
-                  ${reservedQty > 0 ? `<span class="text-amber-500 font-bold">🔒 Res: ${reservedQty}${esc(unitLabel)}</span>` : ""}
-                </div>
-                <div class="w-full h-1.5 rounded-full bg-slate-200 dark:bg-white/10 overflow-hidden">
-                  <div class="h-full rounded-full ${isRetazo ? "bg-amber-500" : "bg-emerald-500"}" style="width:${lifePct}%"></div>
-                </div>
-              </div>`
-            : "";
-
-        const qVals = getCustomBulkQuickValues(p);
-        const quickBulkBtns =
-          p.type === "bulk"
-            ? `<div class="grid grid-cols-4 gap-1 mt-2">
-                ${qVals.map((v) => `<button type="button" onclick="event.stopPropagation(); addToDispatchCart('${pidAttr}', ${v})" class="pos-press alm-bulk-btn py-1 rounded-lg text-[10px] font-mono font-bold">+${v}</button>`).join("")}
-                <button type="button" onclick="event.stopPropagation(); openSpoolToolsModal('${pidAttr}')" title="Calculadora de Marcas, Balanza, Corte Sub-Bobina y Etiqueta Saldo" class="pos-press alm-brand-badge py-1 rounded-lg text-[10px] font-bold">⚙️ Bobina</button>
-              </div>`
-            : "";
-
-        const actionControl =
-          inCartQty > 0
-            ? `<div onclick="event.stopPropagation()" class="alm-brand-bg inline-flex items-center rounded-xl p-0.5 shadow-sm">
-                <button type="button" onclick="adjustProductCartQty('${pidAttr}', -1)" aria-label="Restar" class="pos-press w-6 h-6 rounded-lg hover:bg-black/15 font-extrabold text-xs flex items-center justify-center">−</button>
-                <span class="px-2 font-mono text-[11px] font-extrabold tabular-nums">${inCartQty}</span>
-                <button type="button" onclick="adjustProductCartQty('${pidAttr}', 1)" aria-label="Sumar" class="pos-press w-6 h-6 rounded-lg hover:bg-black/15 font-extrabold text-xs flex items-center justify-center">+</button>
-              </div>`
-            : `<button type="button" onclick="event.stopPropagation(); addToDispatchCart('${pidAttr}', 1)" class="alm-btn-soft pos-press px-2.5 py-1 rounded-xl text-[11px] font-bold flex items-center gap-1 flex-shrink-0">
-                <span>+ Agregar</span>
-              </button>`;
-
-        if (isList) {
-          return `
-          <div onclick="addToDispatchCart('${pidAttr}', 1)" class="pos-card ${inCartQty > 0 ? "in-cart" : ""} cursor-pointer rounded-2xl p-3 flex items-center justify-between gap-3">
-            <div class="flex items-center gap-3 min-w-0 flex-1">
-              ${
-                img
-                  ? `<div class="w-12 h-12 rounded-xl bg-slate-100 dark:bg-black/30 overflow-hidden flex-shrink-0 flex items-center justify-center"><img src="${esc(img)}" alt="${esc(p.name)}" class="w-full h-full object-cover" loading="lazy"></div>`
-                  : `<div class="alm-icon-chip w-11 h-11 rounded-xl flex-shrink-0 flex items-center justify-center">${getProductTypeIcon(p.type)}</div>`
-              }
-              <div class="min-w-0 flex-1">
-                <div class="flex items-center gap-1.5 flex-wrap">
-                  <span class="px-1.5 py-0.5 rounded-md text-[10px] font-mono font-bold ${stockBadge}">${stock} ${esc(unitLabel)}</span>
-                  ${isRetazo ? `<span class="px-1.5 py-0.5 rounded-md text-[9px] font-mono font-extrabold bg-amber-500/20 text-amber-500 border border-amber-500/30">RETAZO</span>` : ""}
-                  <span class="text-[10px] font-mono text-slate-400">${esc(p.sku)}</span>
-                  <span class="text-[10px] font-mono text-slate-400 uppercase">• ${esc(p.location || typeTag)}</span>
-                </div>
-                <div class="text-xs font-bold text-slate-900 dark:text-slate-100 leading-snug mt-1 line-clamp-2">${esc(p.name)}</div>
-                ${spoolBarHtml}
-              </div>
-            </div>
-            <div class="flex flex-col items-end gap-1.5 flex-shrink-0">
-              ${actionControl}
-              ${
-                p.type === "bulk"
-                  ? `<div class="flex items-center gap-1">
-                      ${qVals.map((v) => `<button type="button" onclick="event.stopPropagation(); addToDispatchCart('${pidAttr}', ${v})" class="pos-press alm-bulk-btn px-1.5 py-0.5 rounded-md text-[10px] font-mono font-bold">+${v}</button>`).join("")}
-                      <button type="button" onclick="event.stopPropagation(); openSpoolToolsModal('${pidAttr}')" class="pos-press alm-brand-badge px-1.5 py-0.5 rounded-md text-[10px] font-bold">⚙️</button>
-                    </div>`
-                  : ""
-              }
-            </div>
-          </div>`;
-        }
-
-        return `
-        <div onclick="addToDispatchCart('${pidAttr}', 1)" class="pos-card ${inCartQty > 0 ? "in-cart" : ""} cursor-pointer rounded-2xl p-3 flex flex-col justify-between">
-          <div>
-            <div class="flex items-center justify-between gap-1.5 mb-2">
-              <div class="flex items-center gap-1">
-                <span class="px-2 py-0.5 rounded-md text-[10px] sm:text-[11px] font-mono font-bold ${stockBadge}">${stock} ${esc(unitLabel)}</span>
-                ${isRetazo ? `<span class="px-1.5 py-0.5 rounded-md text-[9px] font-mono font-extrabold bg-amber-500/20 text-amber-500 border border-amber-500/30">RETAZO</span>` : ""}
-              </div>
-              <span class="text-[10px] font-mono font-medium text-slate-400 uppercase tracking-wide truncate">${esc(p.location || typeTag)}</span>
-            </div>
-            ${
-              img
-                ? `<div class="w-full h-20 sm:h-24 rounded-xl bg-slate-100 dark:bg-black/30 mb-2 overflow-hidden flex items-center justify-center"><img src="${esc(img)}" alt="${esc(p.name)}" class="pos-card-img w-full h-full object-cover" loading="lazy"></div>`
-                : `<div class="alm-icon-chip w-9 h-9 rounded-xl mb-2 flex items-center justify-center">${getProductTypeIcon(p.type)}</div>`
-            }
-            <div class="text-xs font-bold text-slate-900 dark:text-slate-100 line-clamp-2 leading-snug tracking-tight">${esc(p.name)}</div>
-            ${spoolBarHtml}
-          </div>
-          <div class="mt-2.5">
-            <div class="alm-divider-t flex items-center justify-between gap-1.5 pt-2">
-              <span class="text-[10px] font-mono text-slate-500 dark:text-slate-400 truncate">${esc(p.sku)}</span>
-              ${actionControl}
-            </div>
-            ${quickBulkBtns}
-          </div>
-        </div>`;
-      })
-      .join("");
+    appendNextCatalogBatch();
   };
 
   window.adjustProductCartQty = function (productId, delta) {
@@ -1824,7 +2199,7 @@
     speakFeedback(`${prod.name}, quedan ${Math.max(0, effectiveMaxStock - quantity)}`);
     updateCartTechWarnings();
     renderDispatchCart();
-    renderDispatchCatalog();
+    if (!updateSingleProductCardInDom(prod.id)) renderDispatchCatalog();
     renderCartHoldTabs();
   };
 
@@ -1842,7 +2217,7 @@
       .map((slot, idx) => {
         const isAct = idx === activeHoldSlot;
         const count = (idx === activeHoldSlot ? dispatchCart : slot.items).length;
-        return `<button type="button" onclick="switchCartHoldSlot(${idx})" class="pos-press px-2.5 py-1 rounded-lg text-[10px] font-mono font-bold ${isAct ? "alm-btn-primary" : "alm-surface text-slate-500"}">
+        return `<button type="button" onclick="switchCartHoldSlot(${idx})" class="pos-press px-3 py-1 rounded-full text-[11px] font-mono font-bold whitespace-nowrap ${isAct ? "alm-btn-primary" : "alm-surface text-slate-500 dark:text-slate-400"}">
           Canasta ${slot.label} ${count > 0 ? `(${count})` : ""}
         </button>`;
       })
@@ -2025,6 +2400,7 @@
   window.updateCartQty = function (idx, delta) {
     const it = dispatchCart[idx];
     if (!it) return;
+    const pid = it.productId;
     const next = it.quantity + delta;
     if (next <= 0) {
       dispatchCart.splice(idx, 1);
@@ -2035,12 +2411,14 @@
       showToast(`Stock máximo disponible: ${it.maxStock}`, "warn");
     }
     renderDispatchCart();
-    renderDispatchCatalog();
+    renderCartHoldTabs();
+    if (!updateSingleProductCardInDom(pid)) renderDispatchCatalog();
   };
 
   window.setCartQtyDirect = function (idx, rawValue) {
     const it = dispatchCart[idx];
     if (!it) return;
+    const pid = it.productId;
     const parsed = Math.floor(Number(rawValue));
     if (!Number.isFinite(parsed) || parsed <= 0) {
       dispatchCart.splice(idx, 1);
@@ -2051,7 +2429,8 @@
       it.quantity = parsed;
     }
     renderDispatchCart();
-    renderDispatchCatalog();
+    renderCartHoldTabs();
+    if (!updateSingleProductCardInDom(pid)) renderDispatchCatalog();
   };
 
   window.setCartItemVariant = function (idx, variantName) {
@@ -2070,9 +2449,11 @@
   };
 
   window.removeCartItem = function (idx) {
+    const pid = dispatchCart[idx]?.productId;
     dispatchCart.splice(idx, 1);
     renderDispatchCart();
-    renderDispatchCatalog();
+    renderCartHoldTabs();
+    if (!pid || !updateSingleProductCardInDom(pid)) renderDispatchCatalog();
   };
 
   window.clearDispatchCart = function () {
@@ -2161,57 +2542,78 @@
     }
 
     box.innerHTML = dispatchCart
-      .map(
-        (it, idx) => `
-      <div class="alm-cart-row alm-surface-inset rounded-xl p-2.5 space-y-2">
-        <div class="flex items-start justify-between gap-2">
-          <div class="min-w-0">
-            <div class="text-xs font-bold text-slate-900 dark:text-white leading-snug line-clamp-2">${esc(it.name)}</div>
-            <div class="text-[10px] font-mono text-slate-400 mt-0.5">${esc(it.unitSku || it.sku)} • Máx: ${it.maxStock} ${esc(it.type === "bulk" ? it.unitOfMeasure : "und")}</div>
+      .map((it, idx) => {
+        const unitLabel = it.type === "bulk" ? it.unitOfMeasure || "m" : "und";
+        const iconTint =
+          it.type === "bulk"
+            ? "bg-amber-500/12 text-amber-600 dark:text-amber-400"
+            : it.type === "epp"
+            ? "bg-emerald-500/12 text-emerald-600 dark:text-emerald-400"
+            : "bg-sky-500/12 text-sky-600 dark:text-sky-400";
+        const thumbHtml = it.image
+          ? `<div class="w-11 h-11 rounded-2xl bg-slate-100 dark:bg-black/30 overflow-hidden flex-shrink-0 border border-slate-200/70 dark:border-white/10"><img src="${esc(it.image)}" alt="${esc(it.name)}" class="w-full h-full object-cover" loading="lazy"></div>`
+          : `<div class="w-11 h-11 rounded-2xl ${iconTint} flex items-center justify-center flex-shrink-0">${getProductTypeIcon(it.type)}</div>`;
+
+        return `
+      <div class="alm-cart-row m3-cart-item-card p-3 space-y-2.5">
+        <!-- Fila superior: miniatura/icono + nombre + SKU/Stock + eliminar -->
+        <div class="flex items-start gap-2.5">
+          ${thumbHtml}
+          <div class="min-w-0 flex-1">
+            <div class="text-[13px] font-bold text-slate-900 dark:text-white leading-snug line-clamp-2">${esc(it.name)}</div>
+            <div class="flex items-center flex-wrap gap-1.5 mt-1">
+              <span class="px-2 py-0.5 rounded-md bg-slate-100 dark:bg-white/[0.07] text-[10px] font-mono font-semibold text-slate-600 dark:text-slate-300">${esc(it.unitSku || it.sku)}</span>
+              <span class="text-[10px] font-medium text-slate-400">Máx. ${it.maxStock} ${esc(unitLabel)}</span>
+            </div>
           </div>
-          <button type="button" onclick="removeCartItem(${idx})" aria-label="Quitar" class="pos-press p-1 rounded-lg text-slate-400 hover:text-rose-500 hover:bg-rose-500/10 flex-shrink-0">
-            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+          <button type="button" onclick="removeCartItem(${idx})" aria-label="Quitar producto" title="Quitar de la canasta" class="pos-press w-8 h-8 -mt-0.5 -mr-0.5 rounded-full text-slate-400 hover:text-rose-500 hover:bg-rose-500/12 inline-flex items-center justify-center flex-shrink-0">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/>
+            </svg>
           </button>
         </div>
-        <div class="flex items-center justify-between gap-2 flex-wrap">
+
+        <!-- Fila inferior: Stepper M3 tonal + selector de variante/unidad -->
+        <div class="flex items-center justify-between gap-2 pt-2 alm-divider-t flex-wrap">
           <div class="flex items-center gap-1.5">
-            <div class="alm-input inline-flex items-center gap-0.5 rounded-xl p-0.5">
-              <button type="button" onclick="updateCartQty(${idx}, -1)" class="pos-press w-7 h-7 rounded-lg hover:bg-slate-200/60 dark:hover:bg-white/10 font-bold text-sm">−</button>
+            <div class="m3-cart-stepper inline-flex items-center gap-0.5">
+              <button type="button" onclick="updateCartQty(${idx}, -1)" aria-label="Disminuir cantidad" class="pos-press m3-stepper-minus w-7 h-7 rounded-full font-extrabold text-sm flex items-center justify-center">−</button>
               <input
                 type="number"
+                inputmode="numeric"
                 min="1"
                 max="${it.maxStock}"
                 value="${it.quantity}"
                 onchange="setCartQtyDirect(${idx}, this.value)"
                 aria-label="Cantidad"
-                class="w-12 text-center bg-transparent border-0 focus:outline-none font-mono text-xs font-extrabold tabular-nums text-slate-900 dark:text-white"
+                class="w-10 text-center bg-transparent border-0 focus:outline-none font-mono text-[13px] font-extrabold tabular-nums text-slate-900 dark:text-white"
               />
-              <button type="button" onclick="updateCartQty(${idx}, 1)" class="pos-press w-7 h-7 rounded-lg hover:bg-slate-200/60 dark:hover:bg-white/10 font-bold text-sm">+</button>
+              <button type="button" onclick="updateCartQty(${idx}, 1)" aria-label="Aumentar cantidad" class="pos-press alm-brand-bg w-7 h-7 rounded-full font-extrabold text-sm flex items-center justify-center shadow-sm">+</button>
             </div>
             ${
               it.type === "bulk"
                 ? `<div class="inline-flex items-center gap-1">
-                    <button type="button" onclick="updateCartQty(${idx}, 10)" class="pos-press alm-bulk-btn px-1.5 py-1 rounded-lg text-[10px] font-mono font-bold">+10</button>
-                    <button type="button" onclick="updateCartQty(${idx}, 50)" class="pos-press alm-bulk-btn px-1.5 py-1 rounded-lg text-[10px] font-mono font-bold">+50</button>
+                    <button type="button" onclick="updateCartQty(${idx}, 10)" class="pos-press alm-bulk-btn px-2 py-1 text-[10px] font-mono font-bold">+10</button>
+                    <button type="button" onclick="updateCartQty(${idx}, 50)" class="pos-press alm-bulk-btn px-2 py-1 text-[10px] font-mono font-bold">+50</button>
                   </div>`
                 : ""
             }
           </div>
           ${
             it.variants && it.variants.length > 0
-              ? `<select onchange="setCartItemVariant(${idx}, this.value)" class="alm-input px-2 py-1 rounded-lg text-[11px] font-semibold">
+              ? `<select onchange="setCartItemVariant(${idx}, this.value)" class="m3-cart-select px-2.5 py-1.5 text-[11px] font-semibold max-w-[150px]">
                   ${it.variants.map((v) => `<option value="${esc(v.name)}" ${v.name === it.variantName ? "selected" : ""}>${esc(v.name)}</option>`).join("")}
                 </select>`
               : it.availableUnits && it.availableUnits.length > 0
-              ? `<select onchange="setCartItemUnit(${idx}, this.value)" class="alm-input max-w-[155px] px-2 py-1 rounded-lg text-[10px] font-mono">
+              ? `<select onchange="setCartItemUnit(${idx}, this.value)" class="m3-cart-select max-w-[155px] px-2.5 py-1.5 text-[11px] font-medium">
                   <option value="">Unidad genérica</option>
                   ${it.availableUnits.slice(0, 40).map((u) => `<option value="${esc(u.id)}" ${u.id === it.itemUnitId ? "selected" : ""}>${esc(u.sku)}${u.serialNumber ? " / " + esc(u.serialNumber) : ""}</option>`).join("")}
                 </select>`
-              : `<span class="text-[10px] font-mono text-slate-400">${esc(it.type === "bulk" ? it.unitOfMeasure : "und")}</span>`
+              : `<span class="px-2.5 py-1 rounded-full bg-slate-100 dark:bg-white/[0.06] text-[10px] font-mono font-semibold text-slate-500 dark:text-slate-400">${esc(unitLabel)}</span>`
           }
         </div>
-      </div>`
-      )
+      </div>`;
+      })
       .join("");
   }
 
@@ -2225,27 +2627,21 @@
       if (isMobileSheetViewport() && !mobileCartOpen) {
         window.openMobileCart();
       }
-      empSel?.focus();
+      const ajaxInp = document.getElementById("dispatch-tech-ajax-input");
+      if (ajaxInp) {
+        ajaxInp.focus();
+        window.openDispatchTechAjax();
+      }
       return;
     }
 
     const employeeName = empSel.options[empSel.selectedIndex]?.getAttribute("data-name") || empSel.options[empSel.selectedIndex]?.text || "Técnico";
-    const baseNotes = document.getElementById("dispatch-notes-input")?.value?.trim() || "Despacho desde TurboAlmacén POS";
-    const isLoan = document.getElementById("dispatch-is-loan")?.checked;
-    const loanTime = document.getElementById("dispatch-loan-time")?.value || "18:00";
     const techPin = document.getElementById("dispatch-tech-pin")?.value?.trim() || "";
-    const autoPrint = document.getElementById("dispatch-auto-print")?.checked;
-    const notifyChat = document.getElementById("dispatch-notify-chat")?.checked;
 
-    const extraParts = [baseNotes];
-    if (isLoan) extraParts.push(`⏱️ PRÉSTAMO (Devolver hoy ${loanTime})`);
-    if (loanPhotoName) extraParts.push(`📷 Foto Checklist: ${loanPhotoName}`);
-    if (techPin) extraParts.push(`🔐 Conformidad PIN/QR: ***${techPin.slice(-2)}`);
-    if (sigHasStrokes) extraParts.push(`✍️ Firmado digitalmente en pantalla`);
+    const extraParts = ["Despacho desde TurboAlmacén POS"];
+    if (techPin) extraParts.push(`Conformidad PIN/QR: ***${techPin.slice(-2)}`);
+    if (sigHasStrokes) extraParts.push("Firmado digitalmente en pantalla");
     const notes = extraParts.join(" • ");
-
-    const sigCanvas = document.getElementById("dispatch-signature-canvas");
-    const signatureDataUrl = sigHasStrokes && sigCanvas ? sigCanvas.toDataURL("image/png") : "";
 
     const btn = document.getElementById("btn-confirm-dispatch");
     if (btn) btn.disabled = true;
@@ -2270,13 +2666,6 @@
       })),
     };
 
-    const ticketItems = dispatchCart.map((it) => ({
-      name: it.name,
-      code: it.unitSku || it.sku,
-      qty: `${it.quantity} ${it.type === "bulk" ? it.unitOfMeasure : "und"}`,
-      extra: it.variantName ? `Talla/Var: ${it.variantName}` : "",
-    }));
-
     try {
       const res = await fetch("/api/inventory/personnel-assignments/batch", {
         method: "POST",
@@ -2289,8 +2678,8 @@
       }
 
       playBeep("ok");
-      speakFeedback(`Despacho confirmado para ${employeeName}`);
-      showToast(`✅ Despacho confirmado para ${employeeName}`, "success");
+      speakFeedback(`Despacho enviado directo a la mochila de ${employeeName}`);
+      showToast(`✅ Asignado directo a la mochila de ${employeeName}`, "success");
     } catch (err) {
       if (!navigator.onLine || /fetch|network|offline/i.test(String(err.message))) {
         const q = getOfflineDispatchQueue();
@@ -2306,31 +2695,11 @@
       }
     }
 
-    const opCode = `DESP-${Date.now().toString().slice(-6)}`;
-    if (notifyChat) {
-      sendTechDispatchNotification(employeeName, opCode, ticketItems, notes);
-    }
-
     dispatchCart = [];
     cartHoldSlots[activeHoldSlot].items = [];
-    loanPhotoName = "";
-    document.getElementById("dispatch-loan-photo-preview")?.classList.add("hidden");
     window.clearDispatchSignature();
-    if (document.getElementById("dispatch-notes-input")) document.getElementById("dispatch-notes-input").value = "";
     if (mobileCartOpen) window.closeMobileCart();
     await refreshAllWarehouseData(false);
-
-    if (autoPrint) {
-      openThermalTicket({
-        title: isLoan ? "VALE DE PRÉSTAMO DE HERRAMIENTA" : "VALE DE DESPACHO DE ALMACÉN",
-        code: opCode,
-        targetLabel: "ENTREGADO A",
-        targetName: employeeName,
-        notes,
-        signatureDataUrl,
-        items: ticketItems,
-      });
-    }
     if (btn) btn.disabled = dispatchCart.length === 0;
   };
 
@@ -4700,69 +5069,6 @@
       }
     }
   }
-
-  // =========================================================================
-  // ESCÁNER REMOTO DESDE EL CELULAR (EMPAREJAMIENTO QR + SSE EN VIVO)
-  // =========================================================================
-  window.openRemoteScannerModal = async function () {
-    const modal = document.getElementById("remote-scanner-modal");
-    const qrBox = document.getElementById("remote-scanner-qr-box");
-    const statusEl = document.getElementById("remote-scanner-status");
-    const urlEl = document.getElementById("remote-scanner-url");
-    if (!modal || !qrBox) return;
-
-    modal.classList.remove("hidden");
-    qrBox.innerHTML = "";
-    if (statusEl) statusEl.textContent = "Generando código de enlace en vivo...";
-
-    try {
-      const res = await fetch("/api/scanner/session", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ label: "TurboAlmacén POS", targetField: "global-scan-input" }),
-      });
-      const data = await res.json();
-      const session = data.data?.session;
-      const pairUrl = data.data?.urls?.lanUrl || data.data?.urls?.primaryUrl || `${window.location.origin}/?scannerSession=${session?.sessionId}`;
-
-      if (typeof window.QRCode === "function") {
-        new window.QRCode(qrBox, { text: pairUrl, width: 168, height: 168 });
-      }
-      if (urlEl) urlEl.textContent = pairUrl;
-      if (statusEl) statusEl.textContent = "🟢 Esperando escaneo desde el celular...";
-
-      if (remoteScannerEvtSource) remoteScannerEvtSource.close();
-      if (session?.sessionId) {
-        let sseErrors = 0;
-        remoteScannerEvtSource = new EventSource(`/api/scanner/session/${encodeURIComponent(session.sessionId)}/events`);
-        remoteScannerEvtSource.onmessage = function (ev) {
-          sseErrors = 0;
-          try {
-            const payload = JSON.parse(ev.data);
-            if (payload.type === "connected" && statusEl) {
-              statusEl.textContent = `📱 Conectado: ${payload.deviceInfo || "Celular en vivo"}`;
-              playBeep("ok");
-            } else if (payload.type === "scan" && payload.data?.code) {
-              processScannedCode(payload.data.code);
-            }
-          } catch (_) {}
-        };
-        remoteScannerEvtSource.onerror = function () {
-          sseErrors++;
-          if (!remoteScannerEvtSource || remoteScannerEvtSource.readyState === EventSource.CLOSED || sseErrors >= 3) {
-            try { remoteScannerEvtSource?.close(); } catch (_) {}
-            remoteScannerEvtSource = null;
-          }
-        };
-      }
-    } catch (err) {
-      if (statusEl) statusEl.textContent = "Error iniciando sesión remota";
-    }
-  };
-
-  window.closeRemoteScannerModal = function () {
-    document.getElementById("remote-scanner-modal")?.classList.add("hidden");
-  };
 
   // =========================================================================
   // REPORTE Z DE CIERRE DIARIO DE ALMACÉN

@@ -2,7 +2,8 @@
 <html lang="es" class="dark">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content">
+  <meta name="color-scheme" content="light dark">
   <title>TurboAlmacén POS • Apartado Rápido de Almacén</title>
 
   <script>
@@ -21,10 +22,13 @@
         } catch (e) {}
 
         var activeTheme = explicitTheme || (userPrefs && userPrefs.themeMode) || bObj.themeMode || 'dark';
+        var csMeta = document.querySelector('meta[name="color-scheme"]');
         if (activeTheme === 'light') {
           document.documentElement.classList.remove('dark');
+          if (csMeta) csMeta.content = 'light';
         } else {
           document.documentElement.classList.add('dark');
+          if (csMeta) csMeta.content = 'dark';
         }
 
         var activePri = (userPrefs && userPrefs.primaryColor) || bObj.primaryColor || '#2563eb';
@@ -45,7 +49,9 @@
   </script>
 
   <link rel="manifest" href="/manifest.json">
-  <meta id="alm-theme-color" name="theme-color" content="#2563eb">
+  <meta id="alm-theme-color" name="theme-color" content="#f7f9fc">
+  <meta name="theme-color" media="(prefers-color-scheme: light)" content="#f7f9fc">
+  <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#111318">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -63,10 +69,15 @@
 
   <style>
     :root {
-      /* Apple Fluid Interface curves (WWDC Designing Fluid Interfaces / Vaul) */
-      --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
-      --ease-spring: cubic-bezier(0.32, 0.72, 0, 1);
-      --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+      color-scheme: light dark;
+      /* Material Design 3 Motion Curves (Android M3 Emphasized & Standard) */
+      --m3-emphasized: cubic-bezier(0.2, 0, 0, 1);
+      --m3-emphasized-decel: cubic-bezier(0.05, 0.7, 0.1, 1);
+      --m3-emphasized-accel: cubic-bezier(0.3, 0, 0.8, 0.15);
+      --m3-standard: cubic-bezier(0.2, 0, 0, 1);
+      --ease-out: var(--m3-emphasized-decel);
+      --ease-spring: var(--m3-emphasized);
+      --ease-in-out: cubic-bezier(0.4, 0, 0.2, 1);
 
       /* Dynamic System Brand Colors */
       --brand-primary: #2563eb;
@@ -74,64 +85,125 @@
       --brand-accent: #059669;
       --brand-accent-rgb: 5, 150, 105;
 
-      /* Light theme Apple-inspired surface tokens */
-      --bg-canvas: #f2f4f8;
-      --bg-header: rgba(255, 255, 255, 0.78);
-      --bg-subbar: rgba(248, 250, 252, 0.84);
-      --bg-surface: #ffffff;
-      --bg-surface-2: #f1f5f9;
-      --bg-surface-3: #e2e8f0;
-      --bg-input: #f1f5f9;
-      --border-subtle: rgba(15, 23, 42, 0.075);
-      --border-strong: rgba(15, 23, 42, 0.14);
-      --text-primary: #0f172a;
-      --text-secondary: #475569;
-      --text-muted: #64748b;
+      /* Material Design 3 Light Tonal Surface Roles */
+      --md-surface: #f7f9fc;
+      --md-surface-container-lowest: #ffffff;
+      --md-surface-container-low: #f2f5fa;
+      --md-surface-container: #ecf0f7;
+      --md-surface-container-high: #e5eaf3;
+      --md-surface-container-highest: #dde3ee;
+      --md-outline: rgba(15, 23, 42, 0.22);
+      --md-outline-variant: rgba(15, 23, 42, 0.10);
+      --md-primary-container: rgba(var(--brand-primary-rgb), 0.13);
+      --md-on-primary-container: var(--brand-primary);
+
+      /* Mapped legacy tokens for full compatibility across all sub-modules */
+      --bg-canvas: var(--md-surface);
+      --bg-header: rgba(247, 249, 252, 0.92);
+      --bg-subbar: rgba(242, 245, 250, 0.92);
+      --bg-surface: var(--md-surface-container-lowest);
+      --bg-surface-2: var(--md-surface-container);
+      --bg-surface-3: var(--md-surface-container-highest);
+      --bg-input: var(--md-surface-container);
+      --border-subtle: var(--md-outline-variant);
+      --border-strong: var(--md-outline);
+      --text-primary: #111318;
+      --text-secondary: #43474e;
+      --text-muted: #6c727f;
       --accent: var(--brand-primary);
       --accent-hover: var(--brand-primary);
-      --accent-soft: rgba(var(--brand-primary-rgb), 0.12);
-      --shadow-card: 0 1px 2px rgba(15, 23, 42, 0.04), 0 4px 14px rgba(15, 23, 42, 0.035);
-      --shadow-panel: 0 10px 30px rgba(15, 23, 42, 0.07), 0 1px 3px rgba(15, 23, 42, 0.04);
-      --shadow-sheet: 0 -12px 44px rgba(15, 23, 42, 0.18), 0 -2px 10px rgba(15, 23, 42, 0.06);
-      --card-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.8);
+      --accent-soft: var(--md-primary-container);
+
+      /* M3 Elevation Levels */
+      --md-elev-1: 0 1px 2px rgba(15, 23, 42, 0.06), 0 1px 3px 1px rgba(15, 23, 42, 0.04);
+      --md-elev-2: 0 1px 2px rgba(15, 23, 42, 0.08), 0 2px 6px 2px rgba(15, 23, 42, 0.05);
+      --md-elev-3: 0 4px 10px 3px rgba(15, 23, 42, 0.08), 0 1px 3px rgba(15, 23, 42, 0.06);
+      --shadow-card: var(--md-elev-1);
+      --shadow-panel: var(--md-elev-2);
+      --shadow-sheet: 0 -8px 32px rgba(15, 23, 42, 0.16);
+      --card-highlight: none;
+    }
+
+    :root:has(> head > meta[name="color-scheme"][content="dark"]) {
+      color-scheme: dark;
+    }
+    :root:has(> head > meta[name="color-scheme"][content="light"]) {
+      color-scheme: light;
     }
 
     html.dark {
-      /* Apple macOS / iPadOS dark materials */
-      --bg-canvas: #090c12;
-      --bg-header: rgba(14, 18, 27, 0.78);
-      --bg-subbar: rgba(12, 16, 24, 0.85);
-      --bg-surface: #121723;
-      --bg-surface-2: #181f2e;
-      --bg-surface-3: #222b3d;
-      --bg-input: #0d111a;
-      --border-subtle: rgba(255, 255, 255, 0.08);
-      --border-strong: rgba(255, 255, 255, 0.15);
-      --text-primary: #f8fafc;
-      --text-secondary: #94a3b8;
-      --text-muted: #64748b;
+      /* Material Design 3 Dark Tonal Surface Roles */
+      --md-surface: #111318;
+      --md-surface-container-lowest: #0c0e13;
+      --md-surface-container-low: #191c22;
+      --md-surface-container: #1d2026;
+      --md-surface-container-high: #272a31;
+      --md-surface-container-highest: #32353c;
+      --md-outline: rgba(226, 232, 240, 0.20);
+      --md-outline-variant: rgba(226, 232, 240, 0.10);
+      --md-primary-container: rgba(var(--brand-primary-rgb), 0.22);
+      --md-on-primary-container: #dbeafe;
+
+      --bg-canvas: var(--md-surface);
+      --bg-header: rgba(17, 19, 24, 0.92);
+      --bg-subbar: rgba(25, 28, 34, 0.92);
+      --bg-surface: var(--md-surface-container-low);
+      --bg-surface-2: var(--md-surface-container-high);
+      --bg-surface-3: var(--md-surface-container-highest);
+      --bg-input: var(--md-surface-container-high);
+      --border-subtle: var(--md-outline-variant);
+      --border-strong: var(--md-outline);
+      --text-primary: #e2e2e9;
+      --text-secondary: #c4c6d0;
+      --text-muted: #8e9099;
       --accent: var(--brand-primary);
       --accent-hover: var(--brand-primary);
-      --accent-soft: rgba(var(--brand-primary-rgb), 0.15);
-      --shadow-card: 0 2px 6px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.045);
-      --shadow-panel: 0 16px 38px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.06);
-      --shadow-sheet: 0 -16px 52px rgba(0, 0, 0, 0.65), inset 0 1px 0 rgba(255, 255, 255, 0.1);
-      --card-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.05);
+      --accent-soft: var(--md-primary-container);
+
+      --md-elev-1: 0 1px 3px 1px rgba(0, 0, 0, 0.28), 0 1px 2px rgba(0, 0, 0, 0.40);
+      --md-elev-2: 0 2px 6px 2px rgba(0, 0, 0, 0.34), 0 1px 2px rgba(0, 0, 0, 0.45);
+      --md-elev-3: 0 6px 18px 4px rgba(0, 0, 0, 0.42), 0 2px 4px rgba(0, 0, 0, 0.36);
+      --shadow-card: var(--md-elev-1);
+      --shadow-panel: var(--md-elev-2);
+      --shadow-sheet: 0 -10px 40px rgba(0, 0, 0, 0.65);
+      --card-highlight: none;
     }
 
     * {
       box-sizing: border-box;
     }
 
+    html {
+      -webkit-tap-highlight-color: transparent;
+      -webkit-text-size-adjust: 100%;
+      overscroll-behavior: none;
+    }
+
     body {
-      font-family: -apple-system, BlinkMacSystemFont, 'Plus Jakarta Sans', system-ui, sans-serif;
+      font-family: 'Plus Jakarta Sans', 'Roboto', system-ui, -apple-system, sans-serif;
       background-color: var(--bg-canvas);
       color: var(--text-primary);
       -webkit-tap-highlight-color: transparent;
       -webkit-font-smoothing: antialiased;
       -moz-osx-font-smoothing: grayscale;
-      letter-spacing: -0.01em;
+      letter-spacing: -0.005em;
       overflow-x: hidden;
+      overscroll-behavior: none;
+    }
+
+    /* Native mobile ergonomics: prevent iOS zoom on focus & kill 300ms tap delay */
+    button, a, [role="button"], .dfilter-btn, .eppfilter-btn, .alm-tab-btn, .alm-mtab-btn {
+      touch-action: manipulation;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-touch-callout: none;
+    }
+    @media (pointer: coarse) {
+      input:not([type="checkbox"]):not([type="radio"]),
+      select,
+      textarea {
+        font-size: 16px !important;
+      }
     }
 
     .font-mono,
@@ -153,39 +225,78 @@
       -moz-appearance: textfield;
     }
 
-    /* Translucent Apple Materials */
+    /* =====================================================================
+     * MATERIAL DESIGN 3 SURFACES, APP BARS & ELEVATIONS
+     * ===================================================================== */
     .alm-header {
       background-color: var(--bg-header);
       border-bottom: 1px solid var(--border-subtle);
-      backdrop-filter: blur(22px) saturate(180%);
-      -webkit-backdrop-filter: blur(22px) saturate(180%);
+      backdrop-filter: blur(18px) saturate(160%);
+      -webkit-backdrop-filter: blur(18px) saturate(160%);
+      padding-top: env(safe-area-inset-top, 0px);
     }
 
     .alm-subbar {
       background-color: var(--bg-subbar);
       border-top: 1px solid var(--border-subtle);
-      backdrop-filter: blur(18px) saturate(180%);
-      -webkit-backdrop-filter: blur(18px) saturate(180%);
     }
 
+    /* M3 Bottom Navigation Bar (Android Native App Style) */
     .alm-bottom-nav {
-      background-color: var(--bg-header);
+      background-color: var(--md-surface-container);
       border-top: 1px solid var(--border-subtle);
-      backdrop-filter: blur(24px) saturate(190%);
-      -webkit-backdrop-filter: blur(24px) saturate(190%);
-      padding-bottom: max(0.375rem, env(safe-area-inset-bottom));
+      padding-bottom: max(0.5rem, env(safe-area-inset-bottom, 0px));
+      box-shadow: 0 -2px 12px rgba(0, 0, 0, 0.08);
+    }
+    html.dark .alm-bottom-nav {
+      background-color: var(--md-surface-container-low);
+      box-shadow: 0 -4px 18px rgba(0, 0, 0, 0.4);
+    }
+
+    .alm-mtab-btn {
+      position: relative;
+      color: var(--text-secondary);
+      transition: color 200ms var(--m3-standard);
+    }
+    .alm-mtab-btn .m3-nav-pill {
+      width: 52px;
+      height: 30px;
+      border-radius: 9999px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+      transition: background-color 220ms var(--m3-emphasized), transform 180ms var(--m3-emphasized);
+    }
+    .alm-mtab-btn:active .m3-nav-pill {
+      transform: scale(0.92);
+    }
+    .alm-mtab-btn.alm-mtab-active {
+      background-color: transparent;
+      color: var(--text-primary);
+    }
+    .alm-mtab-btn.alm-mtab-active .m3-nav-pill {
+      background-color: var(--md-primary-container);
+      color: var(--brand-primary);
+    }
+    html.dark .alm-mtab-btn.alm-mtab-active .m3-nav-pill {
+      color: #93c5fd;
+    }
+    .alm-mtab-btn.alm-mtab-active span.m3-nav-label {
+      font-weight: 700;
+      color: var(--text-primary);
     }
 
     .alm-surface {
       background-color: var(--bg-surface);
       border: 1px solid var(--border-subtle);
-      box-shadow: var(--shadow-card);
+      box-shadow: var(--md-elev-1);
     }
 
     .alm-panel-elevated {
       background-color: var(--bg-surface);
       border: 1px solid var(--border-subtle);
-      box-shadow: var(--shadow-panel);
+      box-shadow: var(--md-elev-2);
     }
 
     .alm-surface-inset {
@@ -194,8 +305,12 @@
     }
 
     .alm-modal-surface {
-      background-color: var(--bg-surface);
-      border: 1px solid var(--border-strong);
+      background-color: var(--md-surface-container-high);
+      border: 1px solid var(--border-subtle);
+      box-shadow: var(--md-elev-3);
+    }
+    html:not(.dark) .alm-modal-surface {
+      background-color: var(--md-surface-container-lowest);
     }
 
     .alm-divider-b {
@@ -213,105 +328,108 @@
 
     /* Semantic badges */
     .alm-badge-ok {
-      background-color: rgba(16, 185, 129, 0.13);
-      color: #059669;
-      border: 1px solid rgba(16, 185, 129, 0.25);
+      background-color: rgba(16, 185, 129, 0.14);
+      color: #047857;
     }
-    html.dark .alm-badge-ok { color: #34d399; }
+    html.dark .alm-badge-ok { color: #6ee7b7; background-color: rgba(16, 185, 129, 0.18); }
 
     .alm-badge-warn {
-      background-color: rgba(245, 158, 11, 0.13);
-      color: #d97706;
-      border: 1px solid rgba(245, 158, 11, 0.28);
+      background-color: rgba(245, 158, 11, 0.16);
+      color: #b45309;
     }
-    html.dark .alm-badge-warn { color: #fbbf24; }
+    html.dark .alm-badge-warn { color: #fcd34d; background-color: rgba(245, 158, 11, 0.18); }
 
     .alm-badge-crit {
-      background-color: rgba(244, 63, 94, 0.13);
-      color: #e11d48;
-      border: 1px solid rgba(244, 63, 94, 0.28);
+      background-color: rgba(244, 63, 94, 0.15);
+      color: #be123c;
     }
-    html.dark .alm-badge-crit { color: #fb7185; }
+    html.dark .alm-badge-crit { color: #fda4af; background-color: rgba(244, 63, 94, 0.20); }
 
     .alm-badge-sky {
-      background-color: rgba(14, 165, 233, 0.13);
-      color: #0284c7;
-      border: 1px solid rgba(14, 165, 233, 0.25);
+      background-color: rgba(14, 165, 233, 0.14);
+      color: #0369a1;
     }
-    html.dark .alm-badge-sky { color: #38bdf8; }
+    html.dark .alm-badge-sky { color: #7dd3fc; background-color: rgba(14, 165, 233, 0.18); }
 
     .alm-icon-chip {
       background-color: var(--bg-surface-2);
-      border: 1px solid var(--border-subtle);
     }
 
     .alm-bulk-btn {
       background-color: var(--bg-surface-2);
-      border: 1px solid var(--border-subtle);
       color: var(--text-secondary);
-      transition: transform 110ms var(--ease-out), background-color 140ms ease, color 140ms ease, border-color 140ms ease;
+      border-radius: 9999px;
+      transition: transform 140ms var(--m3-emphasized), background-color 160ms var(--m3-standard), color 160ms var(--m3-standard);
     }
     .alm-bulk-btn:active {
-      transform: scale(0.94);
+      transform: scale(0.93);
     }
     @media (hover: hover) and (pointer: fine) {
       .alm-bulk-btn:hover {
-        background-color: var(--accent);
-        border-color: var(--accent);
+        background-color: var(--brand-primary);
         color: #ffffff;
       }
     }
 
     .alm-toast-surface {
-      background-color: rgba(15, 20, 32, 0.92);
-      backdrop-filter: blur(18px) saturate(180%);
-      -webkit-backdrop-filter: blur(18px) saturate(180%);
+      background-color: #2c2f36;
+      color: #f1f5f9;
+      box-shadow: var(--md-elev-3);
     }
 
     .alm-banner-warn {
-      background-color: rgba(245, 158, 11, 0.09);
+      background-color: rgba(245, 158, 11, 0.10);
       border: 1px solid rgba(245, 158, 11, 0.28);
     }
 
     .alm-banner-sky {
-      background-color: rgba(14, 165, 233, 0.09);
+      background-color: rgba(14, 165, 233, 0.10);
     }
 
-    /* Inputs */
+    /* Material Design 3 Filled / Outlined Text Fields */
     .alm-input {
       background-color: var(--bg-input);
-      border: 1px solid var(--border-subtle);
+      border: 1.5px solid transparent;
       color: var(--text-primary);
-      transition: border-color 150ms ease, box-shadow 150ms ease, background-color 150ms ease;
+      transition: border-color 180ms var(--m3-standard), background-color 180ms var(--m3-standard), box-shadow 180ms var(--m3-standard);
     }
     .alm-input:focus {
       outline: none;
       border-color: var(--brand-primary);
-      box-shadow: 0 0 0 3px rgba(var(--brand-primary-rgb), 0.18);
+      background-color: var(--bg-surface);
+      box-shadow: 0 0 0 3px rgba(var(--brand-primary-rgb), 0.16);
     }
     .alm-input::placeholder {
       color: var(--text-muted);
     }
 
-    /* Dynamic Brand Primitives (follows system/tenant color) */
+    /* Material Design 3 Buttons (Filled, Tonal, Outlined) */
     .alm-btn-primary {
       background-color: var(--brand-primary);
       color: #ffffff;
-      box-shadow: 0 4px 14px rgba(var(--brand-primary-rgb), 0.28);
-    }
-    .alm-btn-primary:hover:not(:disabled) {
-      filter: brightness(1.08);
+      box-shadow: 0 2px 8px rgba(var(--brand-primary-rgb), 0.26);
+      transition: transform 140ms var(--m3-emphasized), filter 160ms var(--m3-standard), box-shadow 180ms var(--m3-standard);
     }
     .alm-btn-soft {
-      background-color: rgba(var(--brand-primary-rgb), 0.12);
+      background-color: var(--md-primary-container);
       color: var(--brand-primary);
-      border: 1px solid rgba(var(--brand-primary-rgb), 0.28);
+      border: 1px solid transparent;
+      transition: transform 140ms var(--m3-emphasized), background-color 160ms var(--m3-standard), color 160ms var(--m3-standard);
     }
-    .alm-btn-soft:hover:not(:disabled) {
-      background-color: var(--brand-primary);
-      color: #ffffff;
-      border-color: var(--brand-primary);
+    html.dark .alm-btn-soft {
+      color: #93c5fd;
     }
+    @media (hover: hover) and (pointer: fine) {
+      .alm-btn-primary:hover:not(:disabled) {
+        filter: brightness(1.07);
+        box-shadow: 0 4px 14px rgba(var(--brand-primary-rgb), 0.34);
+      }
+      .alm-btn-soft:hover:not(:disabled) {
+        background-color: var(--brand-primary);
+        color: #ffffff;
+      }
+    }
+
     .alm-brand-bg {
       background-color: var(--brand-primary);
       color: #ffffff;
@@ -319,143 +437,367 @@
     .alm-brand-text {
       color: var(--brand-primary);
     }
-    .alm-brand-badge {
-      background-color: rgba(var(--brand-primary-rgb), 0.14);
-      color: var(--brand-primary);
-      border: 1px solid rgba(var(--brand-primary-rgb), 0.25);
+    html.dark .alm-brand-text {
+      color: #93c5fd;
     }
-    .alm-mtab-active {
-      background-color: rgba(var(--brand-primary-rgb), 0.14);
+    .alm-brand-badge {
+      background-color: var(--md-primary-container);
       color: var(--brand-primary);
+    }
+    html.dark .alm-brand-badge {
+      color: #93c5fd;
     }
 
-    /* Spotlight-style Scanner Command Bar */
+    /* Material Design 3 Search Bar Pill */
     .alm-scanner-shell {
-      background-color: var(--bg-input);
-      border: 1px solid var(--border-strong);
-      box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.06);
-      transition: border-color 160ms ease, box-shadow 160ms ease, background-color 160ms ease;
+      background-color: var(--md-surface-container-high);
+      border: 1.5px solid transparent;
+      border-radius: 9999px;
+      transition: border-color 180ms var(--m3-standard), box-shadow 180ms var(--m3-standard), background-color 180ms var(--m3-standard);
     }
     .alm-scanner-shell:focus-within {
       border-color: var(--brand-primary);
       background-color: var(--bg-surface);
-      box-shadow: 0 0 0 3.5px rgba(var(--brand-primary-rgb), 0.18);
+      box-shadow: 0 2px 12px rgba(var(--brand-primary-rgb), 0.18);
     }
 
-    /* Tactile immediate press feedback (Apple §1 Response on pointer-down) */
+    /* M3 Tactile Press Feedback */
     .pos-press {
-      transition: transform 110ms var(--ease-out), background-color 140ms ease, border-color 140ms ease, color 140ms ease, box-shadow 150ms ease, opacity 140ms ease;
-      user-select: none;
+      transition: transform 140ms var(--m3-emphasized), background-color 160ms var(--m3-standard), border-color 160ms var(--m3-standard), color 160ms var(--m3-standard), box-shadow 180ms var(--m3-standard), opacity 160ms ease;
     }
     .pos-press:active:not(:disabled) {
-      transform: scale(0.965);
+      transform: scale(0.96);
     }
 
     .pos-icon-btn {
-      height: 34px;
-      min-width: 34px;
+      height: 40px;
+      min-width: 40px;
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      gap: 5px;
-      border-radius: 10px;
-      background-color: var(--bg-surface-2);
-      border: 1px solid var(--border-subtle);
+      gap: 6px;
+      border-radius: 9999px;
+      background-color: var(--md-surface-container-high);
+      border: 1px solid transparent;
       color: var(--text-secondary);
-      transition: transform 110ms var(--ease-out), background-color 140ms ease, border-color 140ms ease, color 140ms ease;
-      user-select: none;
+      transition: transform 140ms var(--m3-emphasized), background-color 160ms var(--m3-standard), color 160ms var(--m3-standard);
     }
     .pos-icon-btn:active {
-      transform: scale(0.93);
+      transform: scale(0.92);
     }
 
-    /* Product cards */
+    /* =====================================================================
+     * M3 BRAND / TENANT CARD & USER PROFILE CARD + POPOVER MENU
+     * ===================================================================== */
+    .m3-brand-card,
+    .m3-profile-card {
+      display: inline-flex;
+      align-items: center;
+      gap: 9px;
+      padding: 4px 12px 4px 5px;
+      border-radius: 9999px;
+      background-color: var(--md-surface-container-high);
+      border: 1px solid var(--border-subtle);
+      color: var(--text-primary);
+      transition: transform 140ms var(--m3-emphasized), background-color 160ms var(--m3-standard), border-color 160ms var(--m3-standard), box-shadow 180ms var(--m3-standard);
+    }
+    .m3-brand-card:active,
+    .m3-profile-card:active {
+      transform: scale(0.97);
+    }
+    .m3-brand-card[aria-expanded="true"],
+    .m3-profile-card[aria-expanded="true"] {
+      border-color: var(--brand-primary);
+      background-color: var(--md-primary-container);
+    }
+    .m3-brand-card[aria-expanded="true"] .m3-brand-chevron,
+    .m3-profile-card[aria-expanded="true"] .m3-profile-chevron {
+      transform: rotate(180deg);
+    }
+    .m3-brand-chevron,
+    .m3-profile-chevron {
+      transition: transform 220ms var(--m3-emphasized);
+    }
+
+    /* M3 AJAX Combobox Dropdown (Técnico / Personal) */
+    .m3-ajax-dropdown {
+      background-color: var(--md-surface-container-lowest);
+      border: 1px solid var(--border-subtle);
+      border-radius: 20px;
+      box-shadow: var(--md-elev-3);
+      overscroll-behavior: contain;
+    }
+    html.dark .m3-ajax-dropdown {
+      background-color: var(--md-surface-container-high);
+    }
+    .m3-ajax-option {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 8px 10px;
+      border-radius: 14px;
+      text-align: left;
+      transition: background-color 140ms var(--m3-standard);
+    }
+    .m3-ajax-option:active,
+    .m3-ajax-option.is-highlighted {
+      background-color: var(--md-primary-container);
+    }
+
+    /* Native Popover Menu with M3 Elevation, Anchor Positioning & @starting-style */
+    #alm-profile-menu {
+      margin: 0;
+      padding: 0;
+      border: 1px solid var(--border-subtle);
+      border-radius: 24px;
+      background-color: var(--md-surface-container-lowest);
+      color: var(--text-primary);
+      box-shadow: var(--md-elev-3);
+      width: min(300px, calc(100vw - 24px));
+      overflow: hidden;
+      inset: auto;
+    }
+    html.dark #alm-profile-menu {
+      background-color: var(--md-surface-container-high);
+    }
+
+    @supports (position-area: block-end) {
+      #alm-profile-menu {
+        position-area: block-end span-inline-start;
+        position-try-fallbacks: flip-block, flip-inline, flip-block flip-inline;
+        margin-top: 8px;
+      }
+    }
+    @supports not (position-area: block-end) {
+      #alm-profile-menu {
+        position: fixed;
+        inset: auto;
+        margin: 0;
+      }
+    }
+    @supports not selector(:popover-open) {
+      #alm-profile-menu:not(.\:popover-open) {
+        display: none;
+      }
+    }
+
+    @media (prefers-reduced-motion: no-preference) {
+      #alm-profile-menu {
+        opacity: 0;
+        transition: opacity 150ms var(--m3-emphasized-accel), translate 150ms var(--m3-emphasized-accel), display 150ms, overlay 150ms;
+        transition-behavior: allow-discrete;
+      }
+      @supports selector(:popover-open) {
+        #alm-profile-menu {
+          translate: 0 -8px;
+        }
+      }
+      #alm-profile-menu:is(:popover-open, .\:popover-open) {
+        opacity: 1;
+        translate: 0 0;
+        transition-duration: 220ms;
+        transition-timing-function: var(--m3-emphasized-decel);
+      }
+      @starting-style {
+        #alm-profile-menu:popover-open {
+          opacity: 0;
+          translate: 0 -8px;
+        }
+      }
+    }
+
+    .m3-menu-item {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 11px 14px;
+      border-radius: 16px;
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text-primary);
+      text-align: left;
+      transition: background-color 150ms var(--m3-standard), transform 120ms var(--m3-emphasized);
+    }
+    .m3-menu-item:active {
+      transform: scale(0.98);
+      background-color: var(--md-primary-container);
+    }
+    .m3-menu-item:focus-visible {
+      outline: 2px solid var(--brand-primary);
+      outline-offset: -2px;
+    }
+
+    /* Material Design 3 Switch inside Profile Menu */
+    .m3-switch {
+      width: 44px;
+      height: 26px;
+      border-radius: 9999px;
+      background-color: var(--md-surface-container-highest);
+      border: 2px solid var(--md-outline);
+      position: relative;
+      flex-shrink: 0;
+      transition: background-color 200ms var(--m3-emphasized), border-color 200ms var(--m3-emphasized);
+    }
+    .m3-switch::after {
+      content: "";
+      position: absolute;
+      top: 50%;
+      left: 4px;
+      width: 14px;
+      height: 14px;
+      border-radius: 9999px;
+      background-color: var(--text-muted);
+      transform: translateY(-50%);
+      transition: transform 220ms var(--m3-emphasized), width 180ms var(--m3-emphasized), height 180ms var(--m3-emphasized), background-color 180ms var(--m3-standard);
+    }
+    [aria-checked="true"] .m3-switch {
+      background-color: var(--brand-primary);
+      border-color: var(--brand-primary);
+    }
+    [aria-checked="true"] .m3-switch::after {
+      width: 18px;
+      height: 18px;
+      background-color: #ffffff;
+      transform: translate(16px, -50%);
+    }
+
+    /* =====================================================================
+     * M3 PRODUCT CARDS + FAST RENDERING (1000+ PRODUCTS) + SKELETON
+     * ===================================================================== */
     .pos-card {
       position: relative;
       background-color: var(--bg-surface);
       border: 1px solid var(--border-subtle);
-      box-shadow: var(--shadow-card);
-      transition: transform 140ms var(--ease-out), border-color 150ms ease, box-shadow 180ms ease, background-color 150ms ease;
+      border-radius: 20px;
+      box-shadow: var(--md-elev-1);
+      transition: transform 180ms var(--m3-emphasized), border-color 160ms var(--m3-standard), box-shadow 200ms var(--m3-standard), background-color 160ms var(--m3-standard);
       user-select: none;
     }
+    /* Deferred rendering for cards strictly below the initial fold (prevents 1000+ DOM jank) */
+    .pos-card-deferred {
+      content-visibility: auto;
+      contain-intrinsic-size: auto none auto 215px;
+    }
     .pos-card:active {
-      transform: scale(0.98);
+      transform: scale(0.97);
     }
     .pos-card.in-cart {
-      border-color: rgba(var(--brand-primary-rgb), 0.65);
-      box-shadow: 0 0 0 1.5px rgba(var(--brand-primary-rgb), 0.25), var(--shadow-card);
-      background-image: linear-gradient(180deg, rgba(var(--brand-primary-rgb), 0.05) 0%, transparent 60%);
+      border-color: var(--brand-primary);
+      box-shadow: 0 0 0 1.5px rgba(var(--brand-primary-rgb), 0.28), var(--md-elev-1);
+      background-color: var(--bg-surface);
+      background-image: linear-gradient(180deg, rgba(var(--brand-primary-rgb), 0.07) 0%, transparent 55%);
     }
 
     .pos-card-img {
-      transition: transform 240ms var(--ease-out);
+      transition: transform 280ms var(--m3-emphasized);
+    }
+
+    /* M3 Skeleton Loader */
+    .m3-skeleton {
+      position: relative;
+      overflow: hidden;
+      background-color: var(--md-surface-container-high);
+      border-radius: 12px;
+    }
+    .m3-skeleton::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      transform: translateX(-100%);
+      background: linear-gradient(90deg, transparent 0%, rgba(255, 255, 255, 0.35) 50%, transparent 100%);
+      animation: m3Shimmer 1.35s var(--m3-standard) infinite;
+    }
+    html.dark .m3-skeleton::after {
+      background: linear-gradient(90deg, transparent 0%, rgba(255, 255, 255, 0.08) 50%, transparent 100%);
+    }
+    @keyframes m3Shimmer {
+      100% { transform: translateX(100%); }
     }
 
     @media (hover: hover) and (pointer: fine) {
       .pos-icon-btn:hover {
-        border-color: var(--border-strong);
+        background-color: var(--md-surface-container-highest);
         color: var(--text-primary);
-        background-color: var(--bg-surface);
+      }
+      .m3-brand-card:hover,
+      .m3-profile-card:hover {
+        background-color: var(--md-surface-container-highest);
+      }
+      .m3-ajax-option:hover,
+      .m3-menu-item:hover {
+        background-color: var(--md-surface-container);
+      }
+      html.dark .m3-ajax-option:hover,
+      html.dark .m3-menu-item:hover {
+        background-color: rgba(255, 255, 255, 0.07);
       }
       .pos-card:hover {
         transform: translateY(-2px);
         border-color: rgba(var(--brand-primary-rgb), 0.45);
-        box-shadow: 0 10px 24px rgba(0, 0, 0, 0.16), var(--card-highlight);
-      }
-      html:not(.dark) .pos-card:hover {
-        box-shadow: 0 10px 22px rgba(15, 23, 42, 0.08);
+        box-shadow: var(--md-elev-2);
       }
       .pos-card:hover .pos-card-img {
-        transform: scale(1.03);
+        transform: scale(1.035);
       }
     }
 
-    /* Segmented Tabs (Desktop) */
+    /* M3 Desktop Navigation Pills */
     .alm-tab-btn {
       position: relative;
-      border: 1px solid transparent;
-      transition: transform 110ms var(--ease-out), background-color 150ms ease, color 150ms ease, border-color 150ms ease, box-shadow 150ms ease;
-      user-select: none;
+      border-radius: 9999px;
+      transition: transform 140ms var(--m3-emphasized), background-color 180ms var(--m3-standard), color 180ms var(--m3-standard);
     }
     .alm-tab-btn:active {
-      transform: scale(0.97);
+      transform: scale(0.96);
     }
     .alm-tab-btn.is-active {
-      background-color: var(--brand-primary);
-      color: #ffffff;
-      box-shadow: 0 2px 10px rgba(var(--brand-primary-rgb), 0.3);
+      background-color: var(--md-primary-container);
+      color: var(--brand-primary);
+      font-weight: 700;
+    }
+    html.dark .alm-tab-btn.is-active {
+      color: #93c5fd;
     }
     .alm-tab-btn:not(.is-active) {
       color: var(--text-secondary);
     }
     @media (hover: hover) and (pointer: fine) {
       .alm-tab-btn:not(.is-active):hover {
-        background-color: var(--bg-surface-2);
+        background-color: var(--md-surface-container-high);
         color: var(--text-primary);
       }
     }
 
-    /* Filter pills */
+    /* M3 Filter Chips */
     .dfilter-btn,
     .eppfilter-btn {
-      transition: transform 110ms var(--ease-out), background-color 150ms ease, border-color 150ms ease, color 150ms ease;
-      user-select: none;
+      border-radius: 12px;
+      border: 1px solid var(--border-subtle);
+      transition: transform 140ms var(--m3-emphasized), background-color 180ms var(--m3-standard), border-color 180ms var(--m3-standard), color 180ms var(--m3-standard);
       flex-shrink: 0;
     }
     .dfilter-btn:active,
     .eppfilter-btn:active {
       transform: scale(0.95);
     }
+    .dfilter-btn.alm-btn-primary,
+    .eppfilter-btn.alm-btn-primary {
+      border-color: transparent;
+    }
 
     /* =====================================================================
-     * RESPONSIVE CART: STICKY PANEL ON DESKTOP (>=1024px) &
-     * FLUID iOS BOTTOM SHEET DRAWER ON MOBILE/TABLET (<1024px)
+     * RESPONSIVE CART: ELEVATED M3 PANEL ON DESKTOP (>=1024px) &
+     * FULL-HEIGHT NATIVE M3 MODAL SHEET (100dvh) ON MOBILE/TABLET (<1024px)
      * ===================================================================== */
     @media (min-width: 1024px) {
       .alm-cart-sheet {
         position: sticky;
-        top: 112px;
-        max-height: calc(100vh - 7.75rem);
+        top: 122px;
+        max-height: calc(100vh - 8.25rem);
+        border-radius: 28px;
         transform: none !important;
       }
       .alm-cart-backdrop {
@@ -468,32 +810,32 @@
         position: fixed;
         inset: 0;
         z-index: 45;
-        background-color: rgba(2, 6, 23, 0.62);
-        backdrop-filter: blur(4px);
-        -webkit-backdrop-filter: blur(4px);
+        background-color: rgba(10, 12, 18, 0.56);
         opacity: 0;
         pointer-events: none;
-        transition: opacity 320ms var(--ease-spring);
+        transition: opacity 280ms var(--m3-standard);
       }
       .alm-cart-backdrop.is-open {
         opacity: 1;
         pointer-events: auto;
       }
 
+      /* Full-Height Native Android M3 Sheet */
       .alm-cart-sheet {
         position: fixed;
-        left: 0;
-        right: 0;
-        bottom: 0;
+        inset: 0;
         z-index: 50;
-        max-height: 86dvh;
-        height: auto;
-        border-radius: 24px 24px 0 0;
+        width: 100%;
+        height: 100dvh;
+        max-height: 100dvh;
+        border-radius: 0;
+        border: none;
+        background-color: var(--md-surface);
         box-shadow: var(--shadow-sheet);
-        border-top: 1px solid var(--border-strong);
-        transform: translate3d(0, 105%, 0);
-        transition: transform 420ms var(--ease-spring);
-        padding-bottom: env(safe-area-inset-bottom);
+        transform: translate3d(0, 100%, 0);
+        transition: transform 360ms var(--m3-emphasized-decel);
+        padding-top: env(safe-area-inset-top, 0px);
+        padding-bottom: env(safe-area-inset-bottom, 0px);
         will-change: transform;
       }
       .alm-cart-sheet.is-open {
@@ -504,48 +846,48 @@
       }
     }
 
-    /* Floating bottom Cart Pill Bar on mobile/tablet (<1024px) */
+    /* M3 Extended Floating Cart Bar on mobile/tablet (<1024px) */
     .alm-mobile-cart-bar {
-      background: var(--brand-primary);
-      backdrop-filter: blur(18px) saturate(180%);
-      -webkit-backdrop-filter: blur(18px) saturate(180%);
-      box-shadow: 0 12px 32px rgba(var(--brand-primary-rgb), 0.34), 0 2px 8px rgba(0, 0, 0, 0.25), inset 0 1px 0 rgba(255, 255, 255, 0.28);
-      transition: transform 280ms var(--ease-spring), opacity 220ms ease;
+      background-color: var(--brand-primary);
+      border-radius: 20px;
+      box-shadow: 0 6px 20px rgba(var(--brand-primary-rgb), 0.34), 0 2px 6px rgba(0, 0, 0, 0.18);
+      transition: transform 240ms var(--m3-emphasized), opacity 200ms ease, background-color 200ms var(--m3-standard);
     }
     .alm-mobile-cart-bar.is-empty {
-      background: var(--bg-surface);
-      border: 1px solid var(--border-strong);
-      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.22);
+      background-color: var(--md-surface-container-highest);
+      border: 1px solid var(--border-subtle);
+      box-shadow: var(--md-elev-3);
     }
 
     /* Scanner feedback pulse */
     .scanner-flash {
-      animation: scanFlash 380ms var(--ease-out);
+      animation: scanFlash 380ms var(--m3-emphasized-decel);
     }
     @keyframes scanFlash {
       0% { box-shadow: 0 0 0 0 rgba(var(--brand-primary-rgb), 0.65); }
-      55% { box-shadow: 0 0 0 6px rgba(var(--brand-primary-rgb), 0.2); }
+      55% { box-shadow: 0 0 0 6px rgba(var(--brand-primary-rgb), 0.22); }
       100% { box-shadow: 0 0 0 0 rgba(var(--brand-primary-rgb), 0); }
     }
 
-    /* Modals & Toasts */
+    /* Modals & Toasts (M3 Emphasized Motion) */
     .alm-modal-backdrop {
-      transition: opacity 200ms var(--ease-out);
+      transition: opacity 200ms var(--m3-standard);
     }
     .alm-modal-card {
       transform-origin: center;
-      transition: transform 240ms var(--ease-spring), opacity 180ms var(--ease-out);
+      border-radius: 28px;
+      transition: transform 280ms var(--m3-emphasized-decel), opacity 200ms var(--m3-standard);
     }
     @starting-style {
       .alm-modal-backdrop:not(.hidden) { opacity: 0; }
       .alm-modal-backdrop:not(.hidden) .alm-modal-card {
         opacity: 0;
-        transform: scale(0.95) translateY(8px);
+        transform: scale(0.94) translateY(10px);
       }
     }
 
     .alm-toast {
-      transition: transform 240ms var(--ease-spring), opacity 200ms ease;
+      transition: transform 260ms var(--m3-emphasized-decel), opacity 200ms ease;
       transform: translateY(0) scale(1);
       opacity: 1;
     }
@@ -557,16 +899,69 @@
     }
 
     .alm-cart-row {
-      transition: transform 180ms var(--ease-out), opacity 160ms ease, border-color 150ms ease;
+      transition: transform 200ms var(--m3-emphasized-decel), opacity 180ms ease, border-color 160ms var(--m3-standard), box-shadow 180ms var(--m3-standard);
     }
     @starting-style {
       .alm-cart-row {
         opacity: 0;
-        transform: translateY(4px) scale(0.985);
+        transform: translateY(6px) scale(0.98);
       }
     }
 
+    /* Mask PIN input without triggering browser password-manager autofill */
+    .m3-pin-masked {
+      -webkit-text-security: disc;
+      text-security: disc;
+    }
+    .m3-cart-item-card {
+      background-color: var(--md-surface-container-lowest);
+      border: 1px solid var(--border-subtle);
+      border-radius: 20px;
+      box-shadow: var(--md-elev-1);
+    }
+    html.dark .m3-cart-item-card {
+      background-color: var(--md-surface-container);
+    }
+    @media (hover: hover) and (pointer: fine) {
+      .m3-cart-item-card:hover {
+        border-color: rgba(var(--brand-primary-rgb), 0.35);
+        box-shadow: var(--md-elev-2);
+      }
+    }
+    .m3-cart-stepper {
+      background-color: var(--md-surface-container);
+      border: 1px solid var(--border-subtle);
+      border-radius: 9999px;
+      padding: 3px;
+    }
+    html.dark .m3-cart-stepper {
+      background-color: var(--md-surface-container-highest);
+    }
+    .m3-stepper-minus {
+      background-color: var(--md-surface-container-lowest);
+      color: var(--text-primary);
+      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
+    }
+    html.dark .m3-stepper-minus {
+      background-color: var(--md-surface-container-low);
+    }
+    .m3-cart-select {
+      background-color: var(--md-surface-container-low);
+      border: 1px solid var(--border-subtle);
+      color: var(--text-primary);
+      border-radius: 12px;
+      transition: border-color 160ms var(--m3-standard), background-color 160ms var(--m3-standard);
+    }
+    .m3-cart-select:focus {
+      outline: none;
+      border-color: var(--brand-primary);
+      background-color: var(--md-surface-container-lowest);
+    }
+
     /* Scrollbars */
+    .alm-scroll {
+      overscroll-behavior: contain;
+    }
     .alm-scroll::-webkit-scrollbar {
       width: 6px;
       height: 6px;
@@ -575,17 +970,17 @@
       background: transparent;
     }
     .alm-scroll::-webkit-scrollbar-thumb {
-      background: rgba(148, 163, 184, 0.24);
+      background: rgba(148, 163, 184, 0.28);
       border-radius: 999px;
     }
     .alm-scroll::-webkit-scrollbar-thumb:hover {
-      background: rgba(148, 163, 184, 0.4);
+      background: rgba(148, 163, 184, 0.45);
     }
 
     .no-scrollbar::-webkit-scrollbar { display: none; }
     .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
 
-    /* Accessibility: Reduced motion & transparency (Apple §14) */
+    /* Accessibility: Reduced motion & transparency */
     @media (prefers-reduced-motion: reduce) {
       *, *::before, *::after {
         animation-duration: 0.01ms !important;
@@ -595,7 +990,8 @@
       .pos-card:hover,
       .pos-card:active,
       .pos-press:active,
-      .pos-icon-btn:active {
+      .pos-icon-btn:active,
+      .m3-profile-card:active {
         transform: none !important;
       }
     }
@@ -663,62 +1059,71 @@
 <body class="min-h-screen flex flex-col selection:bg-emerald-500/30 selection:text-emerald-200">
 
   <!-- ===================================================================== -->
-  <!-- HEADER SUPERIOR TRANSLÚCIDO + BARRA DE ESCÁNER ESTILO SPOTLIGHT       -->
+  <!-- TOP APP BAR MATERIAL DESIGN 3 + SEARCH BAR + CARD DE PERFIL           -->
   <!-- ===================================================================== -->
   <header class="alm-header sticky top-0 z-30">
-    <div class="max-w-[1600px] mx-auto px-3 sm:px-5 py-2 flex flex-wrap items-center justify-between gap-2 sm:gap-3.5">
-      <!-- Marca + Logo del Tenant + Selector de Sede/Tenant (Izquierda) -->
-      <div class="relative flex items-center gap-2.5 min-w-0">
-        <div id="alm-brand-logo-box" class="alm-brand-bg w-8 h-8 sm:w-9 sm:h-9 rounded-xl flex items-center justify-center shadow-sm flex-shrink-0 overflow-hidden">
-          <img id="alm-brand-logo-img" src="" alt="Logo" class="hidden w-full h-full object-contain bg-white/95 p-0.5" />
-          <svg id="alm-brand-logo-fallback" class="w-4 h-4 sm:w-5 sm:h-5" fill="none" stroke="currentColor" stroke-width="2.1" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"/>
-          </svg>
-        </div>
-        <div class="leading-tight min-w-0">
-          <div class="flex items-center gap-1.5">
-            <span id="alm-brand-title" class="font-extrabold text-[14px] sm:text-[15px] tracking-tight text-slate-900 dark:text-white truncate max-w-[140px] sm:max-w-[200px]">TurboAlmacén</span>
-            <span class="alm-brand-badge px-1.5 py-0.5 rounded-md text-[9px] sm:text-[10px] font-mono font-bold">POS</span>
-          </div>
-          <button type="button" onclick="toggleTenantDropdown(event)" id="alm-tenant-switcher-btn" title="Cambiar empresa / sede" class="pos-press inline-flex items-center gap-1 text-[11px] text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white max-w-[175px] sm:max-w-[260px]">
-            <span id="alm-user-label" class="truncate">Cargando...</span>
-            <svg id="alm-tenant-chevron" class="hidden w-3 h-3 flex-shrink-0 transition-transform duration-150" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/>
+    <div class="max-w-[1600px] mx-auto px-3 sm:px-5 py-2.5 flex flex-wrap items-center justify-between gap-2.5 sm:gap-4">
+      <!-- Marca + Logo del Tenant + Selector de Sede/Tenant en Card M3 (Izquierda) -->
+      <div class="relative flex items-center min-w-0">
+        <button
+          type="button"
+          onclick="toggleTenantDropdown(event)"
+          id="alm-tenant-switcher-btn"
+          aria-expanded="false"
+          title="Cambiar empresa / sede"
+          class="m3-brand-card max-w-[240px] sm:max-w-[300px] min-w-0 text-left"
+        >
+          <span id="alm-brand-logo-box" class="alm-brand-bg w-8 h-8 rounded-full flex items-center justify-center shadow-sm flex-shrink-0 overflow-hidden">
+            <img id="alm-brand-logo-img" src="" alt="Logo" class="hidden w-full h-full object-contain bg-white/95 p-0.5" />
+            <svg id="alm-brand-logo-fallback" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.1" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"/>
             </svg>
-          </button>
-        </div>
+          </span>
+          <span class="leading-tight min-w-0 flex-1">
+            <span class="flex items-center gap-1.5 min-w-0">
+              <span id="alm-brand-title" class="font-extrabold text-[13px] sm:text-[14px] tracking-tight text-slate-900 dark:text-white truncate">TurboAlmacén</span>
+              <span class="alm-brand-badge px-1.5 py-0.5 rounded-full text-[9px] font-mono font-bold flex-shrink-0">POS</span>
+            </span>
+            <span id="alm-user-label" class="block text-[10px] text-slate-500 dark:text-slate-400 truncate">Cargando...</span>
+          </span>
+          <svg id="alm-tenant-chevron" class="m3-brand-chevron hidden w-4 h-4 text-slate-500 dark:text-slate-400 flex-shrink-0" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/>
+          </svg>
+        </button>
 
-        <!-- Dropdown de cambio rápido de Tenant -->
-        <div id="alm-tenant-dropdown" class="hidden alm-panel-elevated absolute left-0 top-full mt-2 w-72 rounded-2xl p-1.5 z-50">
-          <div class="px-2.5 py-1.5 text-[10px] font-bold uppercase tracking-wider text-slate-400">Cambiar empresa / sede</div>
-          <div id="alm-tenant-list" class="max-h-64 overflow-y-auto alm-scroll space-y-0.5"></div>
+        <!-- Dropdown M3 de cambio rápido de Tenant -->
+        <div id="alm-tenant-dropdown" class="hidden alm-modal-surface absolute left-0 top-full mt-2 w-72 rounded-3xl p-2 z-50">
+          <div class="px-3 py-1.5 text-[10px] font-bold uppercase tracking-wider text-slate-400">Cambiar empresa / sede</div>
+          <div id="alm-tenant-list" class="max-h-64 overflow-y-auto alm-scroll space-y-1"></div>
         </div>
       </div>
 
-      <!-- Barra de Escáner Láser / Buscador Instantáneo con Cámara Integrada -->
+      <!-- Barra de Escáner Láser / Buscador M3 SearchBar Pill con Cámara Integrada -->
       <form onsubmit="handleGlobalScanSubmit(event)" class="order-3 md:order-2 w-full md:flex-1 md:max-w-2xl">
-        <div id="global-scanner-wrap" class="alm-scanner-shell relative flex items-center rounded-xl p-1 pl-3 gap-1.5">
+        <div id="global-scanner-wrap" class="alm-scanner-shell relative flex items-center p-1.5 pl-4 gap-2">
           <span class="alm-brand-text pointer-events-none flex items-center flex-shrink-0">
-            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.1" viewBox="0 0 24 24">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
               <path stroke-linecap="round" stroke-linejoin="round" d="M3 7V5a2 2 0 012-2h2M17 3h2a2 2 0 012 2v2m0 10v2a2 2 0 01-2 2h-2M7 21H5a2 2 0 01-2-2v-2M7 8v8m3-8v8m4-8v8m3-8v8"/>
             </svg>
           </span>
           <input
             id="global-scan-input"
-            type="text"
+            type="search"
+            enterkeyhint="search"
             autocomplete="off"
+            autocorrect="off"
+            autocapitalize="none"
             placeholder="Escanea código o busca producto, SKU, serie..."
             oninput="handleLiveSearchInput(this.value)"
-            class="w-full bg-transparent border-0 focus:outline-none text-xs sm:text-[13px] font-medium text-slate-900 dark:text-white placeholder:text-slate-400 py-1.5"
+            class="w-full bg-transparent border-0 focus:outline-none text-xs sm:text-[13.5px] font-medium text-slate-900 dark:text-white placeholder:text-slate-400 py-1.5"
           />
-          <button type="button" onclick="clearGlobalSearch()" id="btn-clear-scan" aria-label="Limpiar búsqueda" class="hidden p-1.5 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-white flex-shrink-0">
-            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24">
+          <button type="button" onclick="clearGlobalSearch()" id="btn-clear-scan" aria-label="Limpiar búsqueda" class="hidden w-7 h-7 rounded-full inline-flex items-center justify-center text-slate-400 hover:text-slate-700 dark:hover:text-white flex-shrink-0">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24">
               <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/>
             </svg>
           </button>
-          <kbd class="hidden lg:inline-flex items-center px-1.5 py-0.5 rounded-md text-[10px] font-mono font-semibold text-slate-400 border border-slate-300/60 dark:border-white/10 pointer-events-none flex-shrink-0">⏎</kbd>
-          <button type="button" onclick="openCameraScanner()" title="Escanear con cámara QR / Barras" class="alm-btn-primary pos-press h-7 sm:h-8 px-2.5 sm:px-3 rounded-lg font-bold text-[11px] flex items-center gap-1.5 flex-shrink-0">
-            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.1" viewBox="0 0 24 24">
+          <button type="button" onclick="openCameraScanner()" title="Escanear con cámara QR / Barras" class="alm-btn-primary pos-press h-8 sm:h-9 px-3 sm:px-4 rounded-full font-bold text-xs flex items-center gap-1.5 flex-shrink-0">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.1" viewBox="0 0 24 24">
               <path stroke-linecap="round" stroke-linejoin="round" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z"/>
               <path stroke-linecap="round" stroke-linejoin="round" d="M15 13a3 3 0 11-6 0 3 3 0 016 0z"/>
             </svg>
@@ -727,70 +1132,122 @@
         </div>
       </form>
 
-      <!-- Controles rápidos compactos (Derecha - siempre en la fila 1 junto al logo) -->
-      <div class="order-2 md:order-3 flex items-center gap-1 sm:gap-1.5 flex-shrink-0">
+      <!-- Controles M3 Derecha: Cola Offline + Sync + Card de Perfil con Desplegable -->
+      <div class="order-2 md:order-3 flex items-center gap-1.5 sm:gap-2 flex-shrink-0">
         <!-- Cola Offline (IndexedDB / Local Queue) -->
-        <button type="button" onclick="syncOfflineDispatchQueue()" id="alm-offline-badge" title="Sincronizar cola offline pendiente" class="hidden pos-press h-[34px] px-2.5 rounded-xl bg-amber-500/15 border border-amber-500/35 text-amber-500 text-[10px] font-mono font-extrabold items-center gap-1">
+        <button type="button" onclick="syncOfflineDispatchQueue()" id="alm-offline-badge" title="Sincronizar cola offline pendiente" class="hidden pos-press h-10 px-3 rounded-full bg-amber-500/15 border border-amber-500/35 text-amber-500 text-[11px] font-mono font-extrabold items-center gap-1.5">
           <span class="w-2 h-2 rounded-full bg-amber-400 animate-ping"></span>
           <span id="alm-offline-count">0 Offline</span>
         </button>
-        <!-- Escáner Remoto desde Celular -->
-        <button type="button" onclick="openRemoteScannerModal()" id="btn-remote-scanner" title="Emparejar Celular como Escáner Remoto en vivo" class="pos-icon-btn px-2 text-[10px] sm:text-[11px] font-semibold">
-          <svg class="w-3.5 h-3.5 text-sky-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M12 18h.01M8 21h8a2 2 0 002-2V5a2 2 0 00-2-2H8a2 2 0 00-2 2v14a2 2 0 002 2z"/>
-          </svg>
-          <span class="hidden xl:inline">Celular QR</span>
-        </button>
-        <!-- Reporte Z (Cierre Diario) -->
-        <button type="button" onclick="printDailyZReport()" id="btn-reporte-z" title="Imprimir Reporte Z de Cierre Diario de Almacén" class="pos-icon-btn px-2 text-[10px] sm:text-[11px] font-mono font-bold">
-          <svg class="w-3.5 h-3.5 text-amber-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
-          </svg>
-          <span class="hidden lg:inline">Reporte Z</span>
-        </button>
-        <!-- Selector papel térmico 80mm / 58mm -->
-        <button type="button" onclick="togglePaperWidth()" id="btn-paper-width" title="Ancho de impresora térmica" class="pos-icon-btn px-2 text-[10px] sm:text-[11px] font-mono font-bold">
-          <svg class="w-3.5 h-3.5 text-slate-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"/>
-          </svg>
-          <span id="paper-width-label">80mm</span>
-        </button>
-        <!-- Sonido Beep -->
-        <button type="button" onclick="toggleBeepSound()" id="btn-beep-toggle" title="Sonido Beep al escanear" aria-label="Alternar sonido" class="pos-icon-btn text-emerald-500">
-          <svg id="beep-icon-on" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M15.536 8.464a5 5 0 010 7.072m2.828-9.9a9 9 0 010 12.728M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z"/>
-          </svg>
-          <svg id="beep-icon-off" class="w-4 h-4 hidden" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15zM17 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2"/>
-          </svg>
-        </button>
-        <!-- Feedback por Voz (Web Speech API) -->
-        <button type="button" onclick="toggleVoiceFeedback()" id="btn-voice-toggle" title="Anuncio por Voz en manos libres" aria-label="Alternar voz" class="pos-icon-btn text-slate-400">
-          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M19 11a7 7 0 01-7 7m0 0a7 7 0 01-7-7m7 7v4m0 0H8m4 0h4m-4-8a3 3 0 01-3-3V5a3 3 0 116 0v6a3 3 0 01-3 3z"/>
-          </svg>
-        </button>
+
         <!-- Recargar datos -->
         <button type="button" onclick="refreshAllWarehouseData(true)" title="Sincronizar inventario" aria-label="Sincronizar inventario" class="pos-icon-btn">
-          <svg id="alm-refresh-icon" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <svg id="alm-refresh-icon" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.1" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/>
           </svg>
         </button>
-        <!-- Tema Claro / Oscuro -->
-        <button type="button" onclick="toggleAlmacenTheme()" title="Cambiar tema" aria-label="Cambiar tema" class="pos-icon-btn">
-          <svg class="w-4 h-4 hidden dark:block" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z"/>
-          </svg>
-          <svg class="w-4 h-4 block dark:hidden" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z"/>
+
+        <!-- Card de Perfil de Usuario M3 (Trigger) -->
+        <button
+          id="alm-profile-trigger"
+          type="button"
+          aria-haspopup="menu"
+          aria-expanded="false"
+          commandfor="alm-profile-menu"
+          command="toggle-popover"
+          class="m3-profile-card"
+          title="Menú de usuario y preferencias"
+        >
+          <span id="alm-profile-avatar" class="alm-brand-bg w-8 h-8 rounded-full flex items-center justify-center text-xs font-extrabold tracking-tight flex-shrink-0">AL</span>
+          <span class="hidden sm:flex flex-col items-start text-left leading-tight max-w-[130px] min-w-0">
+            <span id="alm-profile-name" class="text-xs font-bold truncate w-full">Usuario</span>
+            <span id="alm-profile-role" class="text-[10px] text-slate-500 dark:text-slate-400 truncate w-full">Almacén POS</span>
+          </span>
+          <svg class="m3-profile-chevron w-4 h-4 text-slate-500 dark:text-slate-400 flex-shrink-0" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/>
           </svg>
         </button>
-        <!-- Cerrar sesión -->
-        <button type="button" onclick="almLogout(false)" title="Cerrar sesión" aria-label="Cerrar sesión" class="pos-press h-[34px] w-[34px] inline-flex items-center justify-center rounded-xl bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/20 text-rose-500">
-          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"/>
-          </svg>
-        </button>
+
+        <!-- Desplegable M3 del Usuario (inmediatamente después del trigger) -->
+        <div id="alm-profile-menu" popover="auto">
+          <!-- Cabecera de perfil dentro del desplegable -->
+          <div class="p-4 pb-3 bg-slate-500/[0.06] dark:bg-white/[0.03] alm-divider-b flex items-center gap-3">
+            <div id="alm-profile-menu-avatar" class="alm-brand-bg w-11 h-11 rounded-2xl flex items-center justify-center text-sm font-extrabold flex-shrink-0 shadow-sm">AL</div>
+            <div class="min-w-0 flex-1">
+              <div id="alm-profile-menu-name" class="text-sm font-extrabold truncate">Usuario</div>
+              <div id="alm-profile-menu-sub" class="text-[11px] text-slate-500 dark:text-slate-400 truncate">Almacén POS</div>
+            </div>
+          </div>
+
+          <div focusgroup="menu nomemory" aria-labelledby="alm-profile-trigger" class="p-2 space-y-0.5">
+            <!-- Reporte Z -->
+            <button type="button" onclick="handleProfileMenuAction('reporteZ')" class="m3-menu-item">
+              <span class="flex items-center gap-3 min-w-0">
+                <span class="w-9 h-9 rounded-xl bg-amber-500/15 text-amber-600 dark:text-amber-400 flex items-center justify-center flex-shrink-0">
+                  <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.1" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
+                  </svg>
+                </span>
+                <span class="min-w-0">
+                  <span class="block text-[13px] font-bold leading-tight">Reporte Z</span>
+                  <span class="block text-[11px] font-normal text-slate-500 dark:text-slate-400">Cierre diario de almacén</span>
+                </span>
+              </span>
+              <svg class="w-4 h-4 text-slate-400 flex-shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/>
+              </svg>
+            </button>
+
+            <!-- Modo Oscuro / Claro (M3 Switch - mantiene el menú abierto) -->
+            <button type="button" id="menu-theme-toggle" role="menuitemcheckbox" aria-checked="true" onclick="toggleAlmacenTheme()" class="m3-menu-item">
+              <span class="flex items-center gap-3 min-w-0">
+                <span class="w-9 h-9 rounded-xl bg-indigo-500/15 text-indigo-600 dark:text-indigo-300 flex items-center justify-center flex-shrink-0">
+                  <svg class="w-4 h-4 hidden dark:block" fill="none" stroke="currentColor" stroke-width="2.1" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z"/>
+                  </svg>
+                  <svg class="w-4 h-4 block dark:hidden" fill="none" stroke="currentColor" stroke-width="2.1" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z"/>
+                  </svg>
+                </span>
+                <span class="min-w-0">
+                  <span class="block text-[13px] font-bold leading-tight">Modo oscuro</span>
+                  <span id="menu-theme-state-label" class="block text-[11px] font-normal text-slate-500 dark:text-slate-400">Tema oscuro activo</span>
+                </span>
+              </span>
+              <span class="m3-switch" aria-hidden="true"></span>
+            </button>
+
+            <!-- Micrófono / Asistente de Voz (M3 Switch - mantiene el menú abierto) -->
+            <button type="button" id="btn-voice-toggle" role="menuitemcheckbox" aria-checked="false" onclick="toggleVoiceFeedback()" class="m3-menu-item">
+              <span class="flex items-center gap-3 min-w-0">
+                <span class="w-9 h-9 rounded-xl bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 flex items-center justify-center flex-shrink-0">
+                  <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.1" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M19 11a7 7 0 01-7 7m0 0a7 7 0 01-7-7m7 7v4m0 0H8m4 0h4m-4-8a3 3 0 01-3-3V5a3 3 0 116 0v6a3 3 0 01-3 3z"/>
+                  </svg>
+                </span>
+                <span class="min-w-0">
+                  <span class="block text-[13px] font-bold leading-tight">Micrófono / Voz</span>
+                  <span id="menu-voice-state-label" class="block text-[11px] font-normal text-slate-500 dark:text-slate-400">Desactivado</span>
+                </span>
+              </span>
+              <span class="m3-switch" aria-hidden="true"></span>
+            </button>
+
+            <hr aria-hidden="true" class="my-1.5 border-0 border-t border-slate-200 dark:border-white/10" />
+
+            <!-- Cerrar sesión -->
+            <button type="button" onclick="handleProfileMenuAction('logout')" class="m3-menu-item text-rose-600 dark:text-rose-400">
+              <span class="flex items-center gap-3 min-w-0">
+                <span class="w-9 h-9 rounded-xl bg-rose-500/12 text-rose-500 flex items-center justify-center flex-shrink-0">
+                  <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.1" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"/>
+                  </svg>
+                </span>
+                <span class="text-[13px] font-bold">Cerrar sesión</span>
+              </span>
+            </button>
+          </div>
+        </div>
       </div>
     </div>
 
@@ -876,188 +1333,180 @@
             <div id="tech-requests-list" class="grid grid-cols-1 sm:grid-cols-2 gap-2"></div>
           </div>
 
-          <!-- Barra unificada de filtros (1 sola fila deslizable en móvil + Categoría + Selector de Vista) -->
-          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-            <!-- Tira de filtros horizontal sin salto de línea en móvil -->
-            <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5 -mx-1 px-1">
-              <button onclick="setDispatchFilter('all')" data-dfilter="all" class="dfilter-btn alm-btn-primary px-3 py-1.5 rounded-xl text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap">
+          <!-- Barra M3 de Filter Chips (sin desplegable de categorías ni cambio de vista) -->
+          <div class="flex items-center justify-between gap-2">
+            <div class="flex items-center gap-2 overflow-x-auto no-scrollbar pb-0.5 -mx-1 px-1">
+              <button onclick="setDispatchFilter('all')" data-dfilter="all" class="dfilter-btn alm-btn-primary px-3.5 py-2 text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap">
                 <span>Todos</span>
                 <span id="dcount-all" class="text-[10px] font-mono opacity-85"></span>
               </button>
-              <button onclick="setDispatchFilter('bulk')" data-dfilter="bulk" class="dfilter-btn alm-surface px-3 py-1.5 rounded-xl text-xs font-semibold text-slate-600 dark:text-slate-300 flex items-center gap-1.5 whitespace-nowrap">
+              <button onclick="setDispatchFilter('bulk')" data-dfilter="bulk" class="dfilter-btn alm-surface px-3.5 py-2 text-xs font-semibold text-slate-600 dark:text-slate-300 flex items-center gap-1.5 whitespace-nowrap">
                 <svg class="w-3.5 h-3.5 text-amber-500" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z"/></svg>
                 <span>A Granel</span>
               </button>
-              <button onclick="setDispatchFilter('simple')" data-dfilter="simple" class="dfilter-btn alm-surface px-3 py-1.5 rounded-xl text-xs font-semibold text-slate-600 dark:text-slate-300 flex items-center gap-1.5 whitespace-nowrap">
+              <button onclick="setDispatchFilter('simple')" data-dfilter="simple" class="dfilter-btn alm-surface px-3.5 py-2 text-xs font-semibold text-slate-600 dark:text-slate-300 flex items-center gap-1.5 whitespace-nowrap">
                 <svg class="w-3.5 h-3.5 text-sky-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 12h14M5 12a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v4a2 2 0 01-2 2M5 12a2 2 0 00-2 2v4a2 2 0 002 2h14a2 2 0 002-2v-4a2 2 0 00-2-2"/></svg>
                 <span>Equipos / Series</span>
               </button>
-              <button onclick="setDispatchFilter('epp')" data-dfilter="epp" class="dfilter-btn alm-surface px-3 py-1.5 rounded-xl text-xs font-semibold text-slate-600 dark:text-slate-300 flex items-center gap-1.5 whitespace-nowrap">
+              <button onclick="setDispatchFilter('epp')" data-dfilter="epp" class="dfilter-btn alm-surface px-3.5 py-2 text-xs font-semibold text-slate-600 dark:text-slate-300 flex items-center gap-1.5 whitespace-nowrap">
                 <svg class="w-3.5 h-3.5 text-emerald-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"/></svg>
                 <span>EPP</span>
               </button>
-              <button onclick="setDispatchFilter('low')" data-dfilter="low" class="dfilter-btn alm-surface px-3 py-1.5 rounded-xl text-xs font-semibold text-rose-500 flex items-center gap-1.5 whitespace-nowrap">
+              <button onclick="setDispatchFilter('low')" data-dfilter="low" class="dfilter-btn alm-surface px-3.5 py-2 text-xs font-semibold text-rose-500 flex items-center gap-1.5 whitespace-nowrap">
                 <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/></svg>
                 <span>Stock Bajo</span>
               </button>
             </div>
-
-            <!-- Categoría + Selector de Vista (Tarjetas / Lista Compacta) -->
-            <div class="flex items-center gap-2 flex-shrink-0">
-              <select id="dispatch-category-select" onchange="renderDispatchCatalog()" class="alm-input flex-1 sm:flex-initial px-3 py-1.5 rounded-xl text-xs font-semibold min-w-[165px]">
-                <option value="">Todas las categorías</option>
-              </select>
-              <div class="alm-surface-inset inline-flex p-0.5 rounded-xl flex-shrink-0" role="group" aria-label="Modo de vista">
-                <button type="button" onclick="setCatalogViewMode('grid')" id="btn-view-grid" title="Vista cuadrícula" class="pos-press alm-btn-primary px-2.5 py-1 rounded-lg text-xs font-semibold flex items-center gap-1">
-                  <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zM14 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zM14 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z"/>
-                  </svg>
-                </button>
-                <button type="button" onclick="setCatalogViewMode('list')" id="btn-view-list" title="Vista lista rápida" class="pos-press px-2.5 py-1 rounded-lg text-xs font-semibold text-slate-500 dark:text-slate-400 flex items-center gap-1">
-                  <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16"/>
-                  </svg>
-                </button>
-              </div>
-            </div>
+            <span id="dispatch-catalog-counter" class="hidden sm:inline-block text-[11px] font-mono text-slate-400 whitespace-nowrap flex-shrink-0"></span>
           </div>
 
-          <!-- Grilla / Lista táctil de productos -->
+          <!-- Grilla M3 de productos con carga progresiva ultrarrápida y Skeleton -->
           <div id="dispatch-products-grid" class="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-4 gap-3">
-            <!-- Renderizado dinámico -->
+            <!-- Skeleton inicial mientras carga el inventario -->
           </div>
+          <div id="dispatch-catalog-sentinel" class="hidden py-3 flex items-center justify-center"></div>
         </div>
 
         <!-- BACKDROP DE CANASTA (Solo Móvil / Tablet < 1024px) -->
         <div id="dispatch-cart-backdrop" onclick="closeMobileCart()" class="alm-cart-backdrop"></div>
 
-        <!-- DERECHA (PC) / BOTTOM SHEET FLUIDO (MÓVIL & TABLET < 1024px): CANASTA DE DESPACHO -->
-        <aside id="dispatch-cart-panel" class="alm-panel-elevated alm-cart-sheet lg:col-span-4 lg:rounded-2xl overflow-hidden flex flex-col">
-          <!-- Handle de arrastre estilo iOS Sheet (solo visible en móvil/tablet < 1024px) -->
-          <div id="dispatch-cart-drag-handle" class="lg:hidden pt-2.5 pb-1 flex flex-col items-center justify-center cursor-grab active:cursor-grabbing select-none touch-none">
-            <div class="w-10 h-1.5 rounded-full bg-slate-300 dark:bg-white/20"></div>
+        <!-- DERECHA (PC) / FULL-HEIGHT M3 MODAL SHEET (MÓVIL & TABLET < 1024px): CANASTA DE DESPACHO -->
+        <aside id="dispatch-cart-panel" class="alm-panel-elevated alm-cart-sheet lg:col-span-4 overflow-hidden flex flex-col">
+          <!-- Handle de arrastre M3 (solo móvil/tablet < 1024px) -->
+          <div id="dispatch-cart-drag-handle" class="lg:hidden pt-2 pb-1 flex flex-col items-center justify-center cursor-grab active:cursor-grabbing select-none touch-none">
+            <div class="w-9 h-1 rounded-full bg-slate-400/40 dark:bg-white/25"></div>
           </div>
 
-          <!-- Canastas en Espera (Hold / Pausa Multi-Slot) -->
-          <div class="alm-divider-b px-3.5 py-2 bg-slate-100/70 dark:bg-black/25 flex items-center justify-between gap-1.5">
-            <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">En espera:</span>
-            <div id="cart-hold-tabs" class="flex items-center gap-1 flex-1 justify-end"></div>
-          </div>
-
-          <!-- Cabecera de Canasta -->
+          <!-- Top App Bar M3 de Canasta -->
           <div id="dispatch-cart-header" class="alm-divider-b px-4 py-3 flex items-center justify-between gap-2 select-none">
             <div class="flex items-center gap-2.5 min-w-0">
-              <div class="alm-brand-badge w-8 h-8 rounded-xl flex items-center justify-center flex-shrink-0">
-                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <button type="button" onclick="closeMobileCart()" aria-label="Volver al catálogo" class="lg:hidden pos-press w-10 h-10 -ml-1.5 rounded-full text-slate-700 dark:text-slate-200 hover:bg-slate-200/60 dark:hover:bg-white/10 inline-flex items-center justify-center flex-shrink-0">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"/>
+                </svg>
+              </button>
+              <div class="hidden lg:flex alm-brand-badge w-9 h-9 rounded-2xl items-center justify-center flex-shrink-0">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.1" viewBox="0 0 24 24">
                   <path stroke-linecap="round" stroke-linejoin="round" d="M3 3h2l.4 2M7 13h10l4-8H5.4M7 13L5.4 5M7 13l-2.293 2.293c-.63.63-.184 1.707.707 1.707H17m0 0a2 2 0 100 4 2 2 0 000-4zm-8 2a2 2 0 11-4 0 2 2 0 014 0z"/>
                 </svg>
               </div>
               <div class="min-w-0">
-                <h2 class="text-sm font-bold text-slate-900 dark:text-white leading-tight">Canasta de Despacho</h2>
+                <h2 class="text-[15px] font-extrabold text-slate-900 dark:text-white leading-tight truncate">Canasta de Despacho</h2>
                 <p class="text-[11px] text-slate-500 dark:text-slate-400 truncate" id="cart-summary-sub">Escanea o toca productos para agregar</p>
               </div>
             </div>
-            <div class="flex items-center gap-1.5">
-              <button type="button" onclick="openBurstSerialModal()" title="Escaneo en Ráfaga de Series/MACs o Cajas Master" class="pos-press text-[11px] font-bold alm-brand-badge px-2 py-1 rounded-lg"> Ráfaga</button>
-              <button type="button" onclick="clearDispatchCart()" class="pos-press text-[11px] font-semibold text-slate-400 hover:text-rose-500 hover:bg-rose-500/10 px-2 py-1 rounded-lg">Vaciar</button>
-              <button type="button" onclick="closeMobileCart()" aria-label="Cerrar canasta" class="lg:hidden pos-press w-7 h-7 rounded-full bg-slate-200/70 dark:bg-white/10 text-slate-600 dark:text-slate-300 inline-flex items-center justify-center">
-                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24">
-                  <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/>
-                </svg>
-              </button>
+            <div class="flex items-center gap-1.5 flex-shrink-0">
+              <button type="button" onclick="openBurstSerialModal()" title="Escaneo en Ráfaga de Series/MACs o Cajas Master" class="pos-press text-[11px] font-bold alm-brand-badge px-3 py-1.5 rounded-full">Ráfaga</button>
+              <button type="button" onclick="clearDispatchCart()" class="pos-press text-[11px] font-semibold text-slate-500 dark:text-slate-400 hover:text-rose-500 hover:bg-rose-500/10 px-2.5 py-1.5 rounded-full">Vaciar</button>
             </div>
           </div>
 
-          <!-- Paso 1: Selector de Técnico / Personal + Clonar Último + Alertas -->
-          <div class="alm-divider-b p-3.5 space-y-2 bg-slate-50/40 dark:bg-white/[0.015]">
-            <div>
-              <div class="flex items-center justify-between mb-1 gap-1">
-                <label for="dispatch-employee-select" class="block text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">1. Entregar a Técnico / Personal *</label>
-                <div class="flex items-center gap-1.5">
-                  <button type="button" onclick="repeatLastTechDispatch()" title="Clonar el último despacho entregado a este técnico" class="pos-press text-[10px] font-bold alm-brand-text hover:underline">↺ Clonar último</button>
-                  <span id="dispatch-tech-status" class="text-[10px] font-semibold text-amber-500">Requerido</span>
+          <!-- Canastas en Espera (M3 Segmented Pills) -->
+          <div class="alm-divider-b px-4 py-2.5 bg-slate-500/[0.04] dark:bg-white/[0.02] flex items-center justify-between gap-2">
+            <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400 flex-shrink-0">En espera</span>
+            <div id="cart-hold-tabs" class="flex items-center gap-1.5 flex-1 justify-end overflow-x-auto no-scrollbar"></div>
+          </div>
+
+          <!-- Paso 1: Selector AJAX en una línea M3 de Técnico / Personal -->
+          <div class="alm-divider-b px-4 py-3 space-y-2 bg-slate-500/[0.02] dark:bg-white/[0.015]">
+            <div class="flex items-center justify-between gap-2">
+              <label for="dispatch-tech-ajax-input" class="block text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">Entregar a Técnico / Personal *</label>
+              <div class="flex items-center gap-2">
+                <button type="button" onclick="repeatLastTechDispatch()" title="Clonar el último despacho entregado a este técnico" class="pos-press text-[11px] font-bold alm-brand-text hover:underline">↺ Clonar último</button>
+                <span id="dispatch-tech-status" class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-600 dark:text-amber-400">Requerido</span>
+              </div>
+            </div>
+
+            <!-- Combobox AJAX M3 compacto -->
+            <div id="dispatch-tech-ajax-wrap" class="relative">
+              <!-- Estado seleccionado (chip M3 compacto) -->
+              <div id="dispatch-tech-selected-chip" class="hidden items-center justify-between gap-2 px-3 py-2 rounded-2xl alm-brand-badge">
+                <div class="flex items-center gap-2.5 min-w-0">
+                  <span id="dispatch-tech-selected-avatar" class="alm-brand-bg w-7 h-7 rounded-full flex items-center justify-center text-[11px] font-extrabold flex-shrink-0">TE</span>
+                  <div class="min-w-0 leading-tight">
+                    <div id="dispatch-tech-selected-name" class="text-xs font-extrabold truncate">Técnico</div>
+                    <div id="dispatch-tech-selected-role" class="text-[10px] opacity-80 truncate">Personal</div>
+                  </div>
                 </div>
+                <button type="button" onclick="clearDispatchTechAjax()" aria-label="Cambiar técnico" title="Cambiar técnico" class="pos-press w-7 h-7 rounded-full hover:bg-black/10 dark:hover:bg-white/10 inline-flex items-center justify-center flex-shrink-0">
+                  <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+                </button>
               </div>
-              <div class="relative mb-1.5">
-                <svg class="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35"/></svg>
-                <input type="search" id="dispatch-employee-search" data-select-search="dispatch-employee-select" placeholder="Buscar técnico o personal..." aria-label="Buscar técnico o personal para despacho" autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false" class="alm-input w-full pl-8 pr-3 py-1.5 rounded-xl text-xs" />
+
+              <!-- Input de búsqueda AJAX (1 sola línea) -->
+              <div id="dispatch-tech-ajax-input-box" class="relative">
+                <svg class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35"/></svg>
+                <input
+                  type="search"
+                  id="dispatch-tech-ajax-input"
+                  name="alm_tech_filter_query"
+                  readonly
+                  placeholder="Buscar y seleccionar técnico o personal..."
+                  aria-label="Buscar y seleccionar técnico o personal"
+                  aria-autocomplete="list"
+                  aria-controls="dispatch-tech-ajax-results"
+                  autocomplete="off"
+                  autocorrect="off"
+                  autocapitalize="none"
+                  spellcheck="false"
+                  onpointerdown="this.removeAttribute('readonly')"
+                  onfocus="this.removeAttribute('readonly'); openDispatchTechAjax()"
+                  onclick="this.removeAttribute('readonly'); openDispatchTechAjax()"
+                  oninput="renderDispatchTechAjaxResults(this.value)"
+                  onkeydown="handleDispatchTechAjaxKeydown(event)"
+                  class="alm-input w-full pl-10 pr-4 py-2.5 rounded-2xl text-xs font-semibold"
+                />
               </div>
-              <select id="dispatch-employee-select" onchange="handleDispatchTechChange()" class="alm-input w-full px-3 py-2 rounded-xl text-xs font-semibold">
+
+              <!-- Desplegable AJAX de coincidencias -->
+              <div id="dispatch-tech-ajax-results" role="listbox" class="hidden m3-ajax-dropdown absolute left-0 right-0 top-full mt-1.5 p-1.5 max-h-56 overflow-y-auto alm-scroll z-40 space-y-0.5"></div>
+
+              <!-- Select oculto sincronizado para retrocompatibilidad interna -->
+              <select id="dispatch-employee-select" onchange="handleDispatchTechChange()" class="hidden" aria-hidden="true" tabindex="-1">
                 <option value="">— Seleccionar técnico / personal —</option>
               </select>
             </div>
+
             <!-- Alertas preventivas de mochila duplicada o EPP vencido -->
-            <div id="cart-duplicate-alert" class="hidden rounded-xl bg-amber-500/10 border border-amber-500/30 px-2.5 py-1.5 text-[11px] text-amber-600 dark:text-amber-300 font-medium"></div>
-            <div id="cart-epp-risk-alert" class="hidden rounded-xl bg-rose-500/10 border border-rose-500/30 px-2.5 py-1.5 text-[11px] text-rose-600 dark:text-rose-300 font-semibold"></div>
-            <input id="dispatch-notes-input" type="text" placeholder="Nota / Ticket OT (ej: OT-4052 • Cuadrilla Norte)" class="alm-input w-full px-3 py-1.5 rounded-xl text-xs" />
+            <div id="cart-duplicate-alert" class="hidden rounded-2xl bg-amber-500/12 border border-amber-500/30 px-3 py-2 text-[11px] text-amber-700 dark:text-amber-300 font-medium"></div>
+            <div id="cart-epp-risk-alert" class="hidden rounded-2xl bg-rose-500/12 border border-rose-500/30 px-3 py-2 text-[11px] text-rose-700 dark:text-rose-300 font-semibold"></div>
           </div>
 
-          <!-- Paso 2: Lista de ítems en canasta -->
-          <div id="dispatch-cart-items" class="alm-scroll flex-1 overflow-y-auto p-3.5 space-y-2 min-h-[160px] max-h-[38vh] lg:max-h-none">
+          <!-- Paso 2: Lista de ítems en canasta (ocupa todo el alto disponible en móvil) -->
+          <div id="dispatch-cart-items" class="alm-scroll flex-1 overflow-y-auto p-4 space-y-2.5 min-h-[140px]">
             <!-- Renderizado dinámico -->
           </div>
 
-          <!-- Opciones avanzadas plegables: Préstamo por horas + Firma / PIN del Técnico -->
-          <div class="alm-divider-t px-3.5 py-2 bg-slate-100/50 dark:bg-white/[0.02] space-y-2">
-            <div class="flex items-center justify-between gap-2">
-              <button type="button" onclick="toggleCartExtras('loan')" class="pos-press text-[11px] font-semibold text-slate-600 dark:text-slate-300 flex items-center gap-1">
-                <span><i class="ri-timer-line" aria-hidden="true"></i> Préstamo / Foto Herramienta</span>
+          <!-- Opción plegable: Firma / PIN del Técnico -->
+          <div class="alm-divider-t px-4 py-2.5 bg-slate-500/[0.04] dark:bg-white/[0.02] space-y-2">
+            <div class="flex items-center justify-end">
+              <button type="button" onclick="toggleCartExtras('sign')" class="pos-press px-3.5 py-1.5 rounded-full alm-brand-badge text-[11px] font-bold flex items-center gap-1.5">
+                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z"/></svg>
+                <span>Firma / PIN Técnico</span>
               </button>
-              <button type="button" onclick="toggleCartExtras('sign')" class="pos-press text-[11px] font-semibold alm-brand-text flex items-center gap-1">
-                <span>✍️ Firma / PIN Técnico</span>
-              </button>
-            </div>
-
-            <!-- Panel Préstamo de Herramienta & Checklist Fotográfico -->
-            <div id="cart-tool-loan-box" class="hidden alm-surface-inset rounded-xl p-2.5 space-y-2 text-xs">
-              <div class="flex items-center justify-between gap-2">
-                <label class="flex items-center gap-1.5 font-semibold text-[11px]">
-                  <input type="checkbox" id="dispatch-is-loan" class="rounded">
-                  <span>Es préstamo con devolución hoy</span>
-                </label>
-                <input type="time" id="dispatch-loan-time" value="18:00" class="alm-input px-2 py-1 rounded-lg text-[11px] font-mono font-bold" />
-              </div>
-              <div class="flex items-center justify-between gap-2">
-                <label class="text-[11px] text-slate-500">Checklist Foto (Maletín/Electrodos):</label>
-                <label class="pos-press px-2.5 py-1 rounded-lg alm-brand-badge text-[10px] font-bold cursor-pointer">
-                  <span><i class="ri-camera-line" aria-hidden="true"></i> Adjuntar Foto</span>
-                  <input type="file" id="dispatch-loan-photo" accept="image/*" capture="environment" onchange="handleLoanPhotoInput(this)" class="hidden" />
-                </label>
-              </div>
-              <div id="dispatch-loan-photo-preview" class="hidden text-[10px] font-mono text-emerald-500 truncate"></div>
             </div>
 
             <!-- Panel Conformidad con PIN/QR y Firma Táctil en Pantalla -->
-            <div id="cart-signature-box" class="hidden alm-surface-inset rounded-xl p-2.5 space-y-2">
-              <div class="flex items-center gap-1.5">
-                <input type="password" id="dispatch-tech-pin" maxlength="8" placeholder="PIN o Fotocheck QR del técnico" class="alm-input flex-1 px-2.5 py-1.5 rounded-lg text-xs font-mono" />
-                <button type="button" onclick="clearDispatchSignature()" class="pos-press px-2 py-1 rounded-lg text-[10px] font-semibold text-slate-400 hover:text-rose-500">Limpiar Firma</button>
+            <div id="cart-signature-box" class="hidden alm-surface-inset rounded-2xl p-3 space-y-2">
+              <div class="flex items-center gap-2">
+                <input type="text" id="dispatch-tech-pin" name="alm_tech_pin_code" inputmode="numeric" autocomplete="off" maxlength="8" placeholder="PIN o Fotocheck QR del técnico" class="alm-input m3-pin-masked flex-1 px-3 py-2 rounded-xl text-xs font-mono" />
+                <button type="button" onclick="clearDispatchSignature()" class="pos-press px-2.5 py-1.5 rounded-full text-[11px] font-semibold text-slate-400 hover:text-rose-500">Limpiar</button>
               </div>
-              <div class="rounded-xl bg-white border border-slate-300 overflow-hidden relative">
+              <div class="rounded-2xl bg-white border border-slate-300 overflow-hidden relative">
                 <canvas id="dispatch-signature-canvas" width="280" height="84" class="w-full h-[84px] touch-none cursor-crosshair"></canvas>
-                <span class="pointer-events-none absolute bottom-1 right-2 text-[9px] font-mono text-slate-400">Firma táctil del técnico aquí</span>
+                <span class="pointer-events-none absolute bottom-1.5 right-2.5 text-[9px] font-mono text-slate-400">Firma táctil del técnico aquí</span>
               </div>
             </div>
           </div>
 
-          <!-- Paso 3: Footer de confirmación -->
-          <div class="alm-divider-t p-3.5 sm:p-4 bg-slate-50/80 dark:bg-black/25 space-y-2.5">
-            <div class="flex items-center justify-between gap-2">
-              <label class="flex items-center gap-2 text-xs font-medium text-slate-600 dark:text-slate-300 cursor-pointer select-none">
-                <input type="checkbox" id="dispatch-auto-print" checked class="w-4 h-4 rounded">
-                <span>Imprimir ticket térmico</span>
-              </label>
-              <label class="flex items-center gap-1.5 text-[11px] font-medium text-slate-500 cursor-pointer select-none">
-                <input type="checkbox" id="dispatch-notify-chat" checked class="w-3.5 h-3.5 rounded">
-                <span>Notificar Chat/WA</span>
-              </label>
-            </div>
-            <button type="button" onclick="confirmDispatchCart()" id="btn-confirm-dispatch" class="alm-btn-primary pos-press w-full py-3 rounded-xl disabled:opacity-40 disabled:cursor-not-allowed font-bold text-xs tracking-wide uppercase flex items-center justify-center gap-2">
-              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24">
+          <!-- Paso 3: Bottom Dock M3 de confirmación -->
+          <div class="alm-divider-t p-4 bg-slate-500/[0.04] dark:bg-black/25">
+            <button type="button" onclick="confirmDispatchCart()" id="btn-confirm-dispatch" class="alm-btn-primary pos-press w-full h-12 rounded-full disabled:opacity-40 disabled:cursor-not-allowed font-extrabold text-xs tracking-wide uppercase flex items-center justify-center gap-2">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
                 <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/>
               </svg>
               <span>Confirmar Despacho (F9)</span>
-              <span id="cart-total-badge" class="px-2 py-0.5 rounded-md bg-black/20 font-mono text-[11px] font-bold">0 ítems</span>
+              <span id="cart-total-badge" class="px-2.5 py-0.5 rounded-full bg-black/20 font-mono text-[11px] font-bold">0 ítems</span>
             </button>
           </div>
         </aside>
@@ -1610,17 +2059,17 @@
   </main>
 
   <!-- ===================================================================== -->
-  <!-- BARRA FLOTANTE DE CANASTA ESTILO APPLE (MÓVIL Y TABLET < 1024px)      -->
+  <!-- BARRA FLOTANTE DE CANASTA MATERIAL DESIGN 3 (MÓVIL Y TABLET < 1024px) -->
   <!-- ===================================================================== -->
-  <div id="mobile-cart-fab-wrap" class="lg:hidden fixed bottom-[68px] sm:bottom-5 inset-x-3 sm:inset-x-auto sm:right-5 sm:w-80 z-30 pointer-events-none">
+  <div id="mobile-cart-fab-wrap" class="lg:hidden fixed bottom-[82px] sm:bottom-5 inset-x-3 sm:inset-x-auto sm:right-5 sm:w-80 z-30 pointer-events-none">
     <button
       type="button"
       onclick="openMobileCart()"
       id="mobile-cart-fab"
-      class="alm-mobile-cart-bar is-empty pos-press pointer-events-auto w-full px-4 py-3 rounded-2xl flex items-center justify-between gap-3 text-left"
+      class="alm-mobile-cart-bar is-empty pos-press pointer-events-auto w-full px-4 py-3 flex items-center justify-between gap-3 text-left"
     >
-      <div class="flex items-center gap-2.5 min-w-0">
-        <div id="mobile-cart-icon-pill" class="w-8 h-8 rounded-xl bg-emerald-500/15 text-emerald-500 flex items-center justify-center flex-shrink-0">
+      <div class="flex items-center gap-3 min-w-0">
+        <div id="mobile-cart-icon-pill" class="alm-brand-badge w-9 h-9 rounded-2xl flex items-center justify-center flex-shrink-0">
           <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" d="M3 3h2l.4 2M7 13h10l4-8H5.4M7 13L5.4 5M7 13l-2.293 2.293c-.63.63-.184 1.707.707 1.707H17m0 0a2 2 0 100 4 2 2 0 000-4zm-8 2a2 2 0 11-4 0 2 2 0 014 0z"/>
           </svg>
@@ -1631,7 +2080,7 @@
         </div>
       </div>
       <div class="flex items-center gap-2 flex-shrink-0">
-        <span id="mobile-cart-count" class="px-2.5 py-1 rounded-xl bg-emerald-600 text-white font-mono text-xs font-extrabold">0</span>
+        <span id="mobile-cart-count" class="px-2.5 py-1 rounded-full bg-slate-200 dark:bg-white/10 text-slate-700 dark:text-slate-200 font-mono text-xs font-extrabold">0</span>
         <svg id="mobile-cart-chevron" class="w-4 h-4 text-slate-400" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24">
           <path stroke-linecap="round" stroke-linejoin="round" d="M5 15l7-7 7 7"/>
         </svg>
@@ -1640,32 +2089,44 @@
   </div>
 
   <!-- ===================================================================== -->
-  <!-- NAVEGACIÓN INFERIOR MÓVIL (< 640px) ESTILO iOS TAB BAR                -->
+  <!-- NAVEGACIÓN INFERIOR MÓVIL (< 640px) MATERIAL DESIGN 3 NAVIGATION BAR  -->
   <!-- ===================================================================== -->
-  <nav class="alm-bottom-nav sm:hidden fixed bottom-0 inset-x-0 z-30 px-1.5 pt-1.5 grid grid-cols-6 gap-1">
-    <button data-mtab="dispatch" onclick="switchAlmacenTab('dispatch')" class="alm-mtab-btn pos-press flex flex-col items-center justify-center gap-0.5 py-1.5 rounded-xl text-[10px] font-semibold">
-      <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 3h2l.4 2M7 13h10l4-8H5.4M7 13L5.4 5M7 13l-2.293 2.293c-.63.63-.184 1.707.707 1.707H17"/></svg>
-      <span>Despacho</span>
+  <nav aria-label="Navegación principal" class="alm-bottom-nav sm:hidden fixed bottom-0 inset-x-0 z-30 px-1 pt-2 grid grid-cols-6 gap-0.5">
+    <button data-mtab="dispatch" onclick="switchAlmacenTab('dispatch')" class="alm-mtab-btn flex flex-col items-center justify-center gap-1 py-1 text-[10px] font-medium">
+      <span class="m3-nav-pill">
+        <svg class="w-[19px] h-[19px]" fill="none" stroke="currentColor" stroke-width="2.1" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 3h2l.4 2M7 13h10l4-8H5.4M7 13L5.4 5M7 13l-2.293 2.293c-.63.63-.184 1.707.707 1.707H17"/></svg>
+      </span>
+      <span class="m3-nav-label leading-none">Despacho</span>
     </button>
-    <button data-mtab="returns" onclick="switchAlmacenTab('returns')" class="alm-mtab-btn pos-press flex flex-col items-center justify-center gap-0.5 py-1.5 rounded-xl text-[10px] font-semibold">
-      <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 10h10a8 8 0 018 8v2M3 10l6 6m-6-6l6-6"/></svg>
-      <span>Devol.</span>
+    <button data-mtab="returns" onclick="switchAlmacenTab('returns')" class="alm-mtab-btn flex flex-col items-center justify-center gap-1 py-1 text-[10px] font-medium">
+      <span class="m3-nav-pill">
+        <svg class="w-[19px] h-[19px]" fill="none" stroke="currentColor" stroke-width="2.1" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 10h10a8 8 0 018 8v2M3 10l6 6m-6-6l6-6"/></svg>
+      </span>
+      <span class="m3-nav-label leading-none">Devol.</span>
     </button>
-    <button data-mtab="purchases" onclick="switchAlmacenTab('purchases')" class="alm-mtab-btn pos-press flex flex-col items-center justify-center gap-0.5 py-1.5 rounded-xl text-[10px] font-semibold">
-      <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M20 13V6a2 2 0 00-2-2H6a2 2 0 00-2 2v7m16 0v5a2 2 0 01-2 2H6a2 2 0 01-2-2v-5"/></svg>
-      <span>Compras</span>
+    <button data-mtab="purchases" onclick="switchAlmacenTab('purchases')" class="alm-mtab-btn flex flex-col items-center justify-center gap-1 py-1 text-[10px] font-medium">
+      <span class="m3-nav-pill">
+        <svg class="w-[19px] h-[19px]" fill="none" stroke="currentColor" stroke-width="2.1" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M20 13V6a2 2 0 00-2-2H6a2 2 0 00-2 2v7m16 0v5a2 2 0 01-2 2H6a2 2 0 01-2-2v-5"/></svg>
+      </span>
+      <span class="m3-nav-label leading-none">Compras</span>
     </button>
-    <button data-mtab="transfers" onclick="switchAlmacenTab('transfers')" class="alm-mtab-btn pos-press flex flex-col items-center justify-center gap-0.5 py-1.5 rounded-xl text-[10px] font-semibold">
-      <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4 4m-4-4l4-4"/></svg>
-      <span>Trasl.</span>
+    <button data-mtab="transfers" onclick="switchAlmacenTab('transfers')" class="alm-mtab-btn flex flex-col items-center justify-center gap-1 py-1 text-[10px] font-medium">
+      <span class="m3-nav-pill">
+        <svg class="w-[19px] h-[19px]" fill="none" stroke="currentColor" stroke-width="2.1" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4 4m-4-4l4-4"/></svg>
+      </span>
+      <span class="m3-nav-label leading-none">Trasl.</span>
     </button>
-    <button data-mtab="epp" onclick="switchAlmacenTab('epp')" class="alm-mtab-btn pos-press flex flex-col items-center justify-center gap-0.5 py-1.5 rounded-xl text-[10px] font-semibold">
-      <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622"/></svg>
-      <span>EPP</span>
+    <button data-mtab="epp" onclick="switchAlmacenTab('epp')" class="alm-mtab-btn flex flex-col items-center justify-center gap-1 py-1 text-[10px] font-medium">
+      <span class="m3-nav-pill">
+        <svg class="w-[19px] h-[19px]" fill="none" stroke="currentColor" stroke-width="2.1" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622"/></svg>
+      </span>
+      <span class="m3-nav-label leading-none">EPP</span>
     </button>
-    <button data-mtab="verify" onclick="switchAlmacenTab('verify')" class="alm-mtab-btn pos-press flex flex-col items-center justify-center gap-0.5 py-1.5 rounded-xl text-[10px] font-semibold">
-      <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
-      <span>Verif.</span>
+    <button data-mtab="verify" onclick="switchAlmacenTab('verify')" class="alm-mtab-btn flex flex-col items-center justify-center gap-1 py-1 text-[10px] font-medium">
+      <span class="m3-nav-pill">
+        <svg class="w-[19px] h-[19px]" fill="none" stroke="currentColor" stroke-width="2.1" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
+      </span>
+      <span class="m3-nav-label leading-none">Verif.</span>
     </button>
   </nav>
 
@@ -1792,22 +2253,6 @@
   </div>
 
   <!-- ===================================================================== -->
-  <!-- MODAL ESCÁNER REMOTO DESDE EL CELULAR (EMPAREJAMIENTO QR + SSE)       -->
-  <!-- ===================================================================== -->
-  <div id="remote-scanner-modal" class="alm-modal-backdrop fixed inset-0 z-50 hidden bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
-    <div class="alm-modal-card alm-panel-elevated w-full max-w-sm rounded-2xl p-5 space-y-3.5 text-center">
-      <div class="flex items-center justify-between">
-        <h3 class="text-sm font-bold text-slate-900 dark:text-white"><i class="ri-smartphone-line" aria-hidden="true"></i> Celular como Pistola Láser Remota</h3>
-        <button type="button" onclick="closeRemoteScannerModal()" class="pos-press p-1 rounded-lg text-slate-400 hover:text-white">✕</button>
-      </div>
-      <p class="text-xs text-slate-500">Escanea este QR con tu teléfono. Todo lo que escanees con la cámara del celular entrará en vivo a la canasta de esta PC.</p>
-      <div id="remote-scanner-qr-box" class="mx-auto w-48 h-48 rounded-2xl bg-white p-3 flex items-center justify-center shadow-inner"></div>
-      <div id="remote-scanner-status" class="text-xs font-mono font-bold text-amber-500">Creando sesión en vivo...</div>
-      <div id="remote-scanner-url" class="text-[10px] font-mono text-slate-400 break-all"></div>
-    </div>
-  </div>
-
-  <!-- ===================================================================== -->
   <!-- MODAL CREACIÓN RÁPIDA DE PRODUCTO DESDE COMPRAS                       -->
   <!-- ===================================================================== -->
   <div id="quick-product-modal" class="alm-modal-backdrop fixed inset-0 z-50 hidden bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
@@ -1855,6 +2300,6 @@
   <!-- ===================================================================== -->
   <div id="thermal-print-area"></div>
 
-  <script src="/js/almacen-pos.js?v=6"></script>
+  <script src="/js/almacen-pos.js?v=10"></script>
 </body>
 </html>
