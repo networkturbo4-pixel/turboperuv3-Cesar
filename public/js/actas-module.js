@@ -720,6 +720,11 @@
   function setVal(id, val) {
     const el = document.getElementById(id);
     if (el) el.value = val ?? "";
+    if (id === "acta-cliente-nombre" || id === "acta-cliente-dni") {
+      if (typeof window.syncActaUnifiedCustomerUI === "function") window.syncActaUnifiedCustomerUI();
+    } else if (id === "acta-cliente-lat" || id === "acta-cliente-lng" || id === "acta-cliente-direccion" || id === "acta-cliente-distrito") {
+      if (typeof window.syncActaLocationCardUI === "function") window.syncActaLocationCardUI();
+    }
   }
 
   function getVal(id) {
@@ -754,34 +759,133 @@
   // ==========================================================================
   // AUTOCOMPLETADO, RENIEC/SUNAT, GPS + MAPAS FTTH (NAP CERCANA), OCR
   // ==========================================================================
+  let _actaFacturaloSearchTimer = null;
+  let _actaFacturaloLastDoc = "";
+  let _actaFacturaloLastResult = null;
+
+  window.applyFacturaloSearchResultForActa = function () {
+    const r = _actaFacturaloLastResult;
+    document.getElementById("acta-cliente-autocomplete")?.classList.add("hidden");
+    if (!r) return;
+    setVal("acta-cliente-dni", r.doc);
+    setVal("acta-cliente-nombre", r.name);
+    if (r.address) setVal("acta-cliente-direccion", r.address);
+    if (r.district) setVal("acta-cliente-distrito", r.district);
+    setVal("acta-firma-cliente-nombre", r.name);
+    window.syncActaUnifiedCustomerUI();
+    toast("Datos del cliente completados desde Facturalo API", "success");
+  };
+
   window.searchCustomersForActa = function (query) {
     const box = document.getElementById("acta-cliente-autocomplete");
     if (!box) return;
-    const q = (query || "").trim().toLowerCase();
+    const raw = (query || "").trim();
+    const q = raw.toLowerCase();
     if (q.length < 2) {
       box.classList.add("hidden");
       return;
     }
+
     const matches = state.customers.filter((c) => {
       const hay = `${c.name || ""} ${c.fullName || ""} ${c.dni || ""} ${c.ruc || ""} ${c.identification || ""} ${c.customerCode || ""}`.toLowerCase();
       return hay.includes(q);
     }).slice(0, 8);
 
-    if (!matches.length) {
-      box.innerHTML = `<div class="p-3 text-xs text-slate-400">Sin clientes coincidentes</div>`;
+    const digits = raw.replace(/\D/g, "");
+    const isExactDoc = /^\d{8}$/.test(raw) || /^\d{11}$/.test(raw);
+
+    const renderDropdown = (facturaloHtml = "") => {
+      const localHtml = matches.map((c) => `
+        <button type="button" onclick="selectCustomerForActa('${safeEsc(c.id)}')"
+          class="w-full text-left px-3.5 py-2.5 hover:bg-slate-100 dark:hover:bg-white/[0.08] border-b border-slate-200/70 dark:border-white/10 last:border-0 transition">
+          <div class="text-xs font-bold text-slate-900 dark:text-white">${safeEsc(c.fullName || c.name)}</div>
+          <div class="text-[11px] text-slate-600 dark:text-slate-300 font-mono mt-0.5">
+            ${c.identification || c.dni || c.ruc ? `Doc: ${safeEsc(c.identification || c.dni || c.ruc)}` : ""} ${c.phone ? `· Tel: ${safeEsc(c.phone)}` : ""} ${c.address ? `· ${safeEsc(c.address)}` : ""}
+          </div>
+        </button>`).join("");
+
+      if (!localHtml && !facturaloHtml) {
+        box.innerHTML = `<div class="p-3.5 text-xs text-slate-600 dark:text-slate-300">Sin clientes locales. Escribe un DNI (8) o RUC (11) para consultar en Facturalo API.</div>`;
+      } else {
+        box.innerHTML = facturaloHtml + localHtml;
+      }
       box.classList.remove("hidden");
+    };
+
+    if (!isExactDoc) {
+      renderDropdown("");
       return;
     }
 
-    box.innerHTML = matches.map((c) => `
-      <button type="button" onclick="selectCustomerForActa('${safeEsc(c.id)}')"
-        class="w-full text-left px-3 py-2.5 hover:bg-blue-500/10 border-b border-slate-200/50 dark:border-white/5 last:border-0 transition">
-        <div class="text-xs font-bold text-slate-900 dark:text-white">${safeEsc(c.fullName || c.name)}</div>
-        <div class="text-[11px] text-slate-500 dark:text-slate-400 font-mono">
-          ${c.identification || c.dni || c.ruc ? `Doc: ${safeEsc(c.identification || c.dni || c.ruc)}` : ""} ${c.phone ? `· Tel: ${safeEsc(c.phone)}` : ""} ${c.address ? `· ${safeEsc(c.address)}` : ""}
-        </div>
-      </button>`).join("");
-    box.classList.remove("hidden");
+    // Si el usuario ingresó un DNI (8) o RUC (11), consultar en vivo a Facturalo API v3
+    if (_actaFacturaloLastDoc === digits && _actaFacturaloLastResult) {
+      const r = _actaFacturaloLastResult;
+      renderDropdown(`
+        <button type="button" onclick="applyFacturaloSearchResultForActa()"
+          class="w-full text-left px-3.5 py-3 bg-emerald-50/90 dark:bg-emerald-500/15 hover:bg-emerald-100/90 dark:hover:bg-emerald-500/25 border-b border-emerald-200 dark:border-emerald-500/30 transition">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-xs font-bold text-slate-900 dark:text-white">${safeEsc(r.name)}</span>
+            <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-600 text-white">Facturalo ${digits.length === 11 ? "SUNAT" : "RENIEC"}</span>
+          </div>
+          <div class="text-[11px] font-mono text-slate-700 dark:text-slate-200 mt-0.5">${digits.length === 11 ? "RUC" : "DNI"}: ${safeEsc(r.doc)}${r.address ? ` · ${safeEsc(r.address)}` : ""}</div>
+        </button>
+      `);
+      return;
+    }
+
+    renderDropdown(`
+      <div class="px-3.5 py-2.5 text-xs font-medium text-slate-700 dark:text-slate-200 bg-slate-50 dark:bg-white/[0.04] border-b border-slate-200/70 dark:border-white/10 flex items-center gap-2">
+        <i class="ri-loader-4-line animate-spin"></i>
+        <span>Consultando ${digits.length === 11 ? "RUC" : "DNI"} ${safeEsc(digits)} en Facturalo API...</span>
+      </div>
+    `);
+
+    clearTimeout(_actaFacturaloSearchTimer);
+    _actaFacturaloSearchTimer = setTimeout(async () => {
+      try {
+        const endpoint = digits.length === 11
+          ? `/api/facturalo/consulta/ruc/${digits}`
+          : `/api/facturalo/consulta/dni/${digits}`;
+        const res = await api(endpoint);
+        if (res?.success && res?.data) {
+          const d = res.data;
+          const name = digits.length === 11
+            ? (d.razonSocial || d.nombre || "")
+            : (d.nombreCompleto || d.nombre || `${d.nombres || ""} ${d.apellidoPaterno || ""} ${d.apellidoMaterno || ""}`.trim());
+          if (name) {
+            _actaFacturaloLastDoc = digits;
+            _actaFacturaloLastResult = {
+              doc: digits,
+              name,
+              address: d.direccion || d.direccionCompleta || "",
+              district: d.distrito || "",
+            };
+            renderDropdown(`
+              <button type="button" onclick="applyFacturaloSearchResultForActa()"
+                class="w-full text-left px-3.5 py-3 bg-emerald-50/90 dark:bg-emerald-500/15 hover:bg-emerald-100/90 dark:hover:bg-emerald-500/25 border-b border-emerald-200 dark:border-emerald-500/30 transition">
+                <div class="flex items-center justify-between gap-2">
+                  <span class="text-xs font-bold text-slate-900 dark:text-white">${safeEsc(name)}</span>
+                  <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-600 text-white">Facturalo ${digits.length === 11 ? "SUNAT" : "RENIEC"}</span>
+                </div>
+                <div class="text-[11px] font-mono text-slate-700 dark:text-slate-200 mt-0.5">${digits.length === 11 ? "RUC" : "DNI"}: ${safeEsc(digits)}${d.direccion ? ` · ${safeEsc(d.direccion)}` : ""}</div>
+              </button>
+            `);
+            return;
+          }
+        }
+        renderDropdown(`
+          <div class="px-3.5 py-2.5 text-[11px] text-amber-700 dark:text-amber-300 bg-amber-50 dark:bg-amber-500/10 border-b border-amber-200/70 dark:border-amber-500/20">
+            ${safeEsc(res?.message || "No se encontró el documento en Facturalo API")}
+          </div>
+        `);
+      } catch (err) {
+        renderDropdown(`
+          <div class="px-3.5 py-2.5 text-[11px] text-rose-700 dark:text-rose-300 bg-rose-50 dark:bg-rose-500/10 border-b border-rose-200/70 dark:border-rose-500/20">
+            Error consultando Facturalo API: ${safeEsc(err.message)}
+          </div>
+        `);
+      }
+    }, 320);
   };
 
   window.selectCustomerForActa = function (customerId) {
@@ -808,26 +912,170 @@
     toast("Datos del cliente autocompletados", "success");
   };
 
-  window.lookupActaSunatReniec = async function () {
-    const doc = getVal("acta-cliente-dni").replace(/\D/g, "");
-    if (doc.length !== 8 && doc.length !== 11) {
-      return toast("Ingresa un DNI (8 dígitos) o RUC (11 dígitos)", "error");
+  // ==========================================================================
+  // CAMPO UNIFICADO DE CLIENTE (BUSCADOR + NOMBRE + DNI/RUC) Y CARD GPS M3
+  // ==========================================================================
+  window.syncActaUnifiedCustomerUI = function (skipUnifiedInput = false) {
+    const nombre = getVal("acta-cliente-nombre");
+    const dni = getVal("acta-cliente-dni");
+    const unifiedEl = document.getElementById("acta-cliente-unified");
+    const clearBtn = document.getElementById("acta-cliente-unified-clear");
+    const chip = document.getElementById("acta-cliente-summary-chip");
+    const chipName = document.getElementById("acta-cliente-chip-name");
+    const chipDni = document.getElementById("acta-cliente-chip-dni");
+
+    if (!skipUnifiedInput && unifiedEl) {
+      if (nombre && dni) unifiedEl.value = `${nombre} · ${dni}`;
+      else if (nombre) unifiedEl.value = nombre;
+      else if (dni) unifiedEl.value = dni;
+      else unifiedEl.value = "";
     }
+    if (clearBtn) {
+      const hasAny = Boolean((unifiedEl && unifiedEl.value.trim()) || nombre || dni);
+      clearBtn.classList.toggle("hidden", !hasAny);
+    }
+    if (chip) {
+      if (nombre || dni) {
+        chip.classList.remove("hidden");
+        if (chipName) chipName.textContent = nombre || "Titular pendiente (pulsa Sunat/Reniec o escribe nombre)";
+        if (chipDni) chipDni.textContent = dni ? (dni.length === 11 ? `RUC: ${dni}` : `DNI / Doc: ${dni}`) : "Sin DNI / RUC asignado";
+      } else {
+        chip.classList.add("hidden");
+      }
+    }
+  };
+
+  window.onActaUnifiedCustomerInput = function (rawVal) {
+    const val = (rawVal || "").trim();
+    const clearBtn = document.getElementById("acta-cliente-unified-clear");
+    if (clearBtn) clearBtn.classList.toggle("hidden", !val);
+
+    // Sincronizar campos ocultos inteligentemente:
+    const digitsOnly = val.replace(/\D/g, "");
+    if (/^\d{6,11}$/.test(val)) {
+      const dniEl = document.getElementById("acta-cliente-dni");
+      if (dniEl) dniEl.value = digitsOnly;
+    } else if (val.includes("·")) {
+      const parts = val.split("·").map((s) => s.trim());
+      const nameEl = document.getElementById("acta-cliente-nombre");
+      const dniEl = document.getElementById("acta-cliente-dni");
+      if (nameEl && parts[0]) nameEl.value = parts[0];
+      if (dniEl && parts[1]) dniEl.value = parts[1].replace(/\D/g, "");
+    } else {
+      const nameEl = document.getElementById("acta-cliente-nombre");
+      if (nameEl) nameEl.value = val;
+      const docMatch = val.match(/\b(\d{8}|\d{11})\b/);
+      if (docMatch) {
+        const dniEl = document.getElementById("acta-cliente-dni");
+        if (dniEl) dniEl.value = docMatch[1];
+      }
+    }
+    window.syncActaUnifiedCustomerUI(true);
+    window.searchCustomersForActa(val);
+  };
+
+  window.clearActaUnifiedCustomer = function () {
+    ["acta-cliente-unified", "acta-cliente-search", "acta-cliente-id", "acta-cliente-nombre", "acta-cliente-dni"].forEach((id) => {
+      const el = document.getElementById(id);
+      if (el) el.value = "";
+    });
+    document.getElementById("acta-cliente-autocomplete")?.classList.add("hidden");
+    window.syncActaUnifiedCustomerUI();
+    document.getElementById("acta-cliente-unified")?.focus();
+  };
+
+  window.toggleActaCustomerManualEdit = function () {
+    const box = document.getElementById("acta-cliente-manual-fields");
+    if (box) box.classList.toggle("hidden");
+  };
+
+  window.syncActaLocationCardUI = function (skipLocInput = false) {
+    const latStr = getVal("acta-cliente-lat");
+    const lngStr = getVal("acta-cliente-lng");
+    const lat = parseFloat(latStr);
+    const lng = parseFloat(lngStr);
+    const hasCoords = !isNaN(lat) && !isNaN(lng);
+
+    const locInput = document.getElementById("acta-cliente-location-input");
+    const card = document.getElementById("acta-location-card");
+    const badge = document.getElementById("acta-location-coords-badge");
+    const preview = document.getElementById("acta-location-address-preview");
+    const link = document.getElementById("acta-location-maps-link");
+
+    if (!skipLocInput && locInput) {
+      locInput.value = hasCoords ? `${lat.toFixed(6)}, ${lng.toFixed(6)}` : "";
+    }
+
+    if (card) {
+      if (hasCoords) {
+        card.classList.remove("hidden");
+        if (badge) badge.textContent = `${lat.toFixed(6)}, ${lng.toFixed(6)}`;
+        const addr = [getVal("acta-cliente-direccion"), getVal("acta-cliente-distrito")].filter(Boolean).join(" · ");
+        if (preview) preview.textContent = addr || "Coordenadas listas para vincular a Mapas FTTH y sugerir NAP cercana";
+        if (link) link.href = `https://www.google.com/maps?q=${lat},${lng}`;
+      } else {
+        card.classList.add("hidden");
+      }
+    }
+  };
+
+  window.onActaLocationInputChange = function (rawVal) {
+    const m = String(rawVal || "").match(/(-?\d+(?:\.\d+)?)\s*[,;\s]\s*(-?\d+(?:\.\d+)?)/);
+    const latEl = document.getElementById("acta-cliente-lat");
+    const lngEl = document.getElementById("acta-cliente-lng");
+    if (m) {
+      if (latEl) latEl.value = m[1];
+      if (lngEl) lngEl.value = m[2];
+    } else if (!String(rawVal || "").trim()) {
+      if (latEl) latEl.value = "";
+      if (lngEl) lngEl.value = "";
+    }
+    window.syncActaLocationCardUI(true);
+  };
+
+  window.clearActaLocation = function () {
+    const latEl = document.getElementById("acta-cliente-lat");
+    const lngEl = document.getElementById("acta-cliente-lng");
+    const locEl = document.getElementById("acta-cliente-location-input");
+    if (latEl) latEl.value = "";
+    if (lngEl) lngEl.value = "";
+    if (locEl) locEl.value = "";
+    window.syncActaLocationCardUI(true);
+  };
+
+  window.lookupActaSunatReniec = async function () {
+    const fromDni = getVal("acta-cliente-dni").replace(/\D/g, "");
+    const fromUnified = getVal("acta-cliente-unified").replace(/\D/g, "");
+    const doc = (fromDni.length === 8 || fromDni.length === 11) ? fromDni : fromUnified;
+    if (doc.length !== 8 && doc.length !== 11) {
+      return toast("Ingresa un DNI (8 dígitos) o RUC (11 dígitos) en el campo Cliente", "error");
+    }
+    setVal("acta-cliente-dni", doc);
     try {
-      const endpoint = doc.length === 11
-        ? `/api/settings/connections/jsonpe/ruc/${doc}`
-        : `/api/settings/connections/jsonpe/dni/${doc}`;
-      const res = await api(endpoint);
+      // 1. Intentar con Facturalo API v3 primero
+      const factEndpoint = doc.length === 11
+        ? `/api/facturalo/consulta/ruc/${doc}`
+        : `/api/facturalo/consulta/dni/${doc}`;
+      let res = await api(factEndpoint).catch(() => null);
+      // 2. Fallback a JSON.pe si Facturalo no está configurado
+      if (!res || !res.success || !res.data) {
+        const jsonpeEndpoint = doc.length === 11
+          ? `/api/settings/connections/jsonpe/ruc/${doc}`
+          : `/api/settings/connections/jsonpe/dni/${doc}`;
+        res = await api(jsonpeEndpoint);
+      }
       if (res?.success && res?.data) {
         const d = res.data;
         if (doc.length === 11) {
-          setVal("acta-cliente-nombre", d.razonSocial || "");
+          setVal("acta-cliente-nombre", d.razonSocial || d.nombre || "");
           if (d.direccion) setVal("acta-cliente-direccion", d.direccion);
         } else {
-          const full = d.nombreCompleto || `${d.nombres || ""} ${d.apellidoPaterno || ""} ${d.apellidoMaterno || ""}`.trim();
+          const full = d.nombreCompleto || d.nombre || `${d.nombres || ""} ${d.apellidoPaterno || ""} ${d.apellidoMaterno || ""}`.trim();
           setVal("acta-cliente-nombre", full);
+          if (d.direccion) setVal("acta-cliente-direccion", d.direccion);
         }
         setVal("acta-firma-cliente-nombre", getVal("acta-cliente-nombre"));
+        window.syncActaUnifiedCustomerUI();
         toast("Consulta RENIEC / SUNAT exitosa", "success");
       } else {
         toast(res?.message || "No se encontró el documento", "error");
@@ -950,26 +1198,38 @@
     toast("Código de rotulado generado: " + code, "success");
   };
 
+  async function getCameraStreamWithFallback() {
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      throw new Error("Cámara no disponible en este navegador o requiere HTTPS");
+    }
+    try {
+      return await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: { ideal: "environment" } },
+        audio: false,
+      });
+    } catch (_) {
+      return await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
+    }
+  }
+
   // ==========================================================================
-  // ESCÁNER QR / CÓDIGO DE BARRAS EN VIVO (BarcodeDetector + jsQR)
+  // ESCÁNER QR / CÓDIGO DE BARRAS EN VIVO (BarcodeDetector + jsQR + Archivo)
   // ==========================================================================
   window.openActaQrScanner = async function (onResult) {
     state.qrCallback = onResult;
     const modal = document.getElementById("acta-qr-modal");
     const video = document.getElementById("acta-qr-video");
-    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-      return toast("Cámara no disponible en este navegador", "error");
-    }
+    const statusText = document.getElementById("acta-qr-status-text");
+    modal?.classList.remove("hidden");
 
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({
-        video: { facingMode: { ideal: "environment" } },
-        audio: false,
-      });
+      const stream = await getCameraStreamWithFallback();
       state.qrStream = stream;
-      video.srcObject = stream;
-      await video.play();
-      modal?.classList.remove("hidden");
+      if (video) {
+        video.srcObject = stream;
+        await video.play();
+      }
+      if (statusText) statusText.textContent = "Apunta la cámara al código QR o código de barras del equipo.";
 
       const detector = ("BarcodeDetector" in window)
         ? new window.BarcodeDetector({ formats: ["qr_code", "code_128", "code_39", "ean_13"] })
@@ -979,7 +1239,7 @@
 
       const scanFrame = async () => {
         if (!state.qrStream) return;
-        if (video.readyState >= 2) {
+        if (video && video.readyState >= 2 && video.videoWidth > 0) {
           if (detector) {
             try {
               const codes = await detector.detect(video);
@@ -1011,7 +1271,47 @@
       };
       state.qrRafId = requestAnimationFrame(scanFrame);
     } catch (err) {
-      toast("No se pudo abrir la cámara: " + err.message, "error");
+      if (statusText) statusText.textContent = "No se pudo abrir la cámara (" + err.message + "). Puedes usar 'Subir imagen QR'.";
+      toast("Cámara no disponible: puedes subir una foto con el QR", "warning");
+    }
+  };
+
+  window.scanActaQrFromFile = async function (file) {
+    try {
+      const img = await new Promise((resolve, reject) => {
+        const i = new Image();
+        i.onload = () => resolve(i);
+        i.onerror = reject;
+        i.src = URL.createObjectURL(file);
+      });
+      const canvas = document.createElement("canvas");
+      canvas.width = img.naturalWidth || img.width;
+      canvas.height = img.naturalHeight || img.height;
+      const ctx = canvas.getContext("2d");
+      ctx.drawImage(img, 0, 0);
+
+      let found = "";
+      if ("BarcodeDetector" in window) {
+        try {
+          const det = new window.BarcodeDetector({ formats: ["qr_code", "code_128", "code_39", "ean_13"] });
+          const res = await det.detect(canvas);
+          if (res && res[0]?.rawValue) found = res[0].rawValue.trim();
+        } catch {}
+      }
+      if (!found && typeof jsQR !== "undefined") {
+        const data = ctx.getImageData(0, 0, canvas.width, canvas.height);
+        const qr = jsQR(data.data, data.width, data.height);
+        if (qr && qr.data) found = qr.data.trim();
+      }
+      if (found) {
+        stopActaQrScanner();
+        if (state.qrCallback) state.qrCallback(found);
+        toast("Código detectado: " + found, "success");
+      } else {
+        toast("No se detectó un código QR válido en la imagen", "warning");
+      }
+    } catch (err) {
+      toast("Error leyendo imagen QR: " + err.message, "error");
     }
   };
 
@@ -1027,56 +1327,132 @@
     document.getElementById("acta-qr-modal")?.classList.add("hidden");
   };
 
-  window.runActaOcrScan = function (mode) {
-    const input = document.createElement("input");
-    input.type = "file";
-    input.accept = "image/*";
-    input.capture = "environment";
-    input.onchange = async () => {
-      const file = input.files?.[0];
-      if (!file) return;
-      if (typeof Tesseract === "undefined") {
-        return toast("Motor OCR no disponible", "error");
+  // ==========================================================================
+  // ESCÁNER OCR EN VIVO + ARCHIVO (Tesseract.js)
+  // ==========================================================================
+  let _actaOcrMode = "dni";
+  let _actaOcrStream = null;
+
+  window.stopActaOcrModal = function () {
+    if (_actaOcrStream) {
+      _actaOcrStream.getTracks().forEach((t) => t.stop());
+      _actaOcrStream = null;
+    }
+    document.getElementById("acta-ocr-modal")?.classList.add("hidden");
+    document.getElementById("acta-ocr-progress-wrap")?.classList.add("hidden");
+  };
+
+  window.runActaOcrScan = async function (mode) {
+    _actaOcrMode = mode || "dni";
+    const modal = document.getElementById("acta-ocr-modal");
+    const video = document.getElementById("acta-ocr-video");
+    const titleEl = document.getElementById("acta-ocr-modal-title");
+    const capBtn = document.getElementById("acta-ocr-capture-btn");
+
+    if (titleEl) {
+      const label = _actaOcrMode === "dni" ? "Escanear DNI / RUC (OCR)" : _actaOcrMode === "ssid" ? "Escanear Red Wi-Fi / SSID (OCR)" : "Escanear Contraseña Wi-Fi (OCR)";
+      titleEl.innerHTML = `<i class="ri-text-spacing text-base"></i> ${label}`;
+    }
+
+    if (!modal) {
+      const input = document.createElement("input");
+      input.type = "file";
+      input.accept = "image/*";
+      input.capture = "environment";
+      input.onchange = () => { if (input.files?.[0]) window.processActaOcrSource(input.files[0]); };
+      input.click();
+      return;
+    }
+
+    modal.classList.remove("hidden");
+    try {
+      const stream = await getCameraStreamWithFallback();
+      _actaOcrStream = stream;
+      if (video) {
+        video.srcObject = stream;
+        await video.play();
       }
-      toast("Analizando imagen con OCR...", "info");
-      try {
-        const result = await Tesseract.recognize(file, "eng");
-        const text = result?.data?.text || "";
-        if (mode === "dni") {
-          const dniMatch = text.match(/\b\d{8}\b/);
-          if (dniMatch) {
-            setVal("acta-cliente-dni", dniMatch[0]);
-            toast("DNI detectado: " + dniMatch[0], "success");
-            lookupActaSunatReniec();
-          } else {
-            toast("No se detectó un DNI de 8 dígitos claro", "warning");
+      if (capBtn) capBtn.disabled = false;
+    } catch (err) {
+      if (capBtn) capBtn.disabled = true;
+      toast("Sin cámara disponible: usa el botón 'Subir foto' en el modal OCR", "warning");
+    }
+  };
+
+  window.captureActaOcrFrame = function () {
+    const video = document.getElementById("acta-ocr-video");
+    if (!video || !video.videoWidth) {
+      return toast("Cámara aún no lista. Puedes usar 'Subir foto'.", "warning");
+    }
+    const c = document.createElement("canvas");
+    c.width = video.videoWidth;
+    c.height = video.videoHeight;
+    c.getContext("2d").drawImage(video, 0, 0);
+    window.processActaOcrSource(c);
+  };
+
+  window.processActaOcrSource = async function (source) {
+    if (typeof Tesseract === "undefined") {
+      return toast("Motor OCR (Tesseract.js) no está cargado", "error");
+    }
+    const progWrap = document.getElementById("acta-ocr-progress-wrap");
+    const progBar = document.getElementById("acta-ocr-bar");
+    const progPct = document.getElementById("acta-ocr-pct");
+    const progStatus = document.getElementById("acta-ocr-status");
+    if (progWrap) progWrap.classList.remove("hidden");
+    if (progBar) progBar.style.width = "10%";
+    if (progPct) progPct.textContent = "10%";
+    if (progStatus) progStatus.textContent = "Iniciando análisis OCR...";
+
+    try {
+      const result = await Tesseract.recognize(source, "eng", {
+        logger: (m) => {
+          if (m && typeof m.progress === "number") {
+            const p = Math.max(10, Math.round(m.progress * 100));
+            if (progBar) progBar.style.width = `${p}%`;
+            if (progPct) progPct.textContent = `${p}%`;
+            if (progStatus && m.status) progStatus.textContent = `OCR: ${m.status}...`;
           }
-        } else if (mode === "ssid") {
-          const ssidMatch = text.match(/SSID[:\s]*([^\s\n]+)/i);
-          if (ssidMatch) {
-            setVal("acta-ssid", ssidMatch[1]);
-            toast("SSID detectado: " + ssidMatch[1], "success");
-          } else {
-            const firstLine = text.split("\n").map((l) => l.trim()).find((l) => l.length >= 4);
-            if (firstLine) setVal("acta-ssid", firstLine);
-            toast("Texto OCR extraído", "info");
-          }
-        } else if (mode === "pass") {
-          const passMatch = text.match(/(?:PASS(?:WORD)?|KEY|CLAVE|WPA)[:\s]*([^\s\n]+)/i);
-          if (passMatch) {
-            setVal("acta-wifi-pass", passMatch[1]);
-            toast("Clave detectada", "success");
-          } else {
-            const firstLine = text.split("\n").map((l) => l.trim()).find((l) => l.length >= 6);
-            if (firstLine) setVal("acta-wifi-pass", firstLine);
-            toast("Texto OCR extraído", "info");
-          }
+        },
+      });
+      const text = result?.data?.text || "";
+      if (_actaOcrMode === "dni") {
+        const rucMatch = text.match(/\b(10|20)\d{9}\b/);
+        const dniMatch = text.match(/\b\d{8}\b/);
+        const doc = rucMatch ? rucMatch[0] : (dniMatch ? dniMatch[0] : "");
+        if (doc) {
+          setVal("acta-cliente-dni", doc);
+          window.syncActaUnifiedCustomerUI();
+          stopActaOcrModal();
+          toast("Documento detectado por OCR: " + doc, "success");
+          lookupActaSunatReniec();
+        } else {
+          toast("No se detectó un DNI (8) o RUC (11) claro. Intenta acercar más la cámara.", "warning");
         }
-      } catch (err) {
-        toast("Error en OCR: " + err.message, "error");
+      } else if (_actaOcrMode === "ssid") {
+        const ssidMatch = text.match(/SSID[:\s]*([^\s\n]+)/i);
+        const val = ssidMatch ? ssidMatch[1] : text.split("\n").map((l) => l.trim()).find((l) => l.length >= 4);
+        if (val) {
+          setVal("acta-ssid", val);
+          stopActaOcrModal();
+          toast("SSID detectado: " + val, "success");
+        } else {
+          toast("No se detectó texto SSID claro", "warning");
+        }
+      } else if (_actaOcrMode === "pass") {
+        const passMatch = text.match(/(?:PASS(?:WORD)?|KEY|CLAVE|WPA)[:\s]*([^\s\n]+)/i);
+        const val = passMatch ? passMatch[1] : text.split("\n").map((l) => l.trim()).find((l) => l.length >= 6);
+        if (val) {
+          setVal("acta-wifi-pass", val);
+          stopActaOcrModal();
+          toast("Clave Wi-Fi detectada", "success");
+        } else {
+          toast("No se detectó una contraseña clara", "warning");
+        }
       }
-    };
-    input.click();
+    } catch (err) {
+      toast("Error en OCR: " + err.message, "error");
+    }
   };
 
   // ==========================================================================
@@ -1465,10 +1841,7 @@
     }
 
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({
-        video: { facingMode: { ideal: "environment" } },
-        audio: false,
-      });
+      const stream = await getCameraStreamWithFallback();
       state.cameraStream = stream;
       if (video) {
         video.srcObject = stream;

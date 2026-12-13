@@ -41,6 +41,7 @@
   <script src="/js/mapbox-gl.js"></script>
   <script src="/js/turbo-calls.js"></script>
   <script src="/js/facturalo-v3.js"></script>
+  <script src="/js/acta-m3-controls.js"></script>
   <script src="/js/xlsx.full.min.js"></script>
 
   <!-- Motor Háptico Nativo Temprano (Feedback físico instantáneo en móvil) -->
@@ -9360,97 +9361,197 @@
             transform: scale(0.97);
             transition: transform 90ms var(--acta-ease);
           }
+          /* ============================================================
+             MATERIAL DESIGN 3 — FORMULARIO ACTA DE INSTALACIÓN
+             Conectado dinámicamente a las variables de Marca (--surface-dark/light, --brand-primary)
+             ============================================================ */
+          #tab-actas {
+            --m3-surface-light: var(--bg-light, #f6f8fc);
+            --m3-surface-container-light: var(--surface-light, #ffffff);
+            --m3-surface-variant-light: var(--surface-light-subtle, #f1f5f9);
+            --m3-outline-light: var(--border-light, rgba(15, 23, 42, 0.16));
+            --m3-surface-dark: var(--bg-dark, #0d0d10);
+            --m3-surface-container-dark: var(--surface-dark, #141418);
+            --m3-surface-variant-dark: var(--surface-dark-subtle, rgba(255, 255, 255, 0.06));
+            --m3-outline-dark: var(--border-dark, rgba(255, 255, 255, 0.14));
+          }
           #tab-actas .acta-card {
-            background-color: var(--surface-light, #ffffff);
-            border: 1px solid var(--border-light, rgba(0, 0, 0, 0.08));
-            border-radius: 16px;
-            box-shadow: var(--card-shadow-light);
+            background-color: var(--m3-surface-container-light);
+            border: 1px solid var(--border-light, rgba(15, 23, 42, 0.10));
+            border-radius: 28px;
+            box-shadow: var(--card-shadow-light, 0 1px 3px rgba(15, 23, 42, 0.05));
             color: #0f172a;
+            transition: box-shadow 200ms var(--acta-ease), border-color 200ms var(--acta-ease);
           }
           html.dark #tab-actas .acta-card {
-            background-color: var(--surface-dark, #0e121b);
-            border: 1px solid var(--border-dark, rgba(255, 255, 255, 0.08));
-            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.32), inset 0 1px 0 rgba(255, 255, 255, 0.045);
+            background-color: var(--m3-surface-container-dark);
+            border: 1px solid var(--border-dark, rgba(255, 255, 255, 0.10));
+            box-shadow: 0 4px 16px rgba(0, 0, 0, 0.36), inset 0 1px 0 rgba(255, 255, 255, 0.04);
             color: #f8fafc;
           }
           #tab-actas .acta-step-num {
             display: inline-flex;
             align-items: center;
             justify-content: center;
-            width: 22px;
-            height: 22px;
-            border-radius: 7px;
-            font-size: 11px;
-            font-weight: 600;
+            width: 30px;
+            height: 30px;
+            border-radius: 9999px;
+            font-size: 12px;
+            font-weight: 700;
             font-variant-numeric: tabular-nums;
             background: rgba(var(--brand-primary-rgb, 37, 99, 235), 0.14);
-            color: var(--brand-primary, #3b82f6);
+            color: var(--brand-primary, #2563eb);
+            border: 1px solid rgba(var(--brand-primary-rgb, 37, 99, 235), 0.25);
           }
-          #tab-actas input:not([type="checkbox"]):not([type="file"]),
+          html.dark #tab-actas .acta-step-num {
+            background: rgba(var(--brand-primary-rgb, 37, 99, 235), 0.26);
+            color: #ffffff;
+            border-color: rgba(var(--brand-primary-rgb, 37, 99, 235), 0.45);
+          }
+          #tab-actas input:not([type="checkbox"]):not([type="file"]):not([type="hidden"]),
           #tab-actas select,
           #tab-actas textarea {
-            border-radius: 10px;
-            transition: border-color 150ms var(--acta-ease), box-shadow 150ms var(--acta-ease), background-color 150ms var(--acta-ease);
+            border-radius: 16px;
+            min-height: 44px;
+            font-size: 13px;
+            transition: border-color 160ms var(--acta-ease), box-shadow 160ms var(--acta-ease), background-color 160ms var(--acta-ease);
           }
-          html:not(.dark) #tab-actas input:not([type="checkbox"]):not([type="file"]),
+          html:not(.dark) #tab-actas input:not([type="checkbox"]):not([type="file"]):not([type="hidden"]),
           html:not(.dark) #tab-actas select,
           html:not(.dark) #tab-actas textarea {
-            background-color: var(--surface-light-subtle, #f1f5f9) !important;
-            border: 1px solid var(--border-light, rgba(0, 0, 0, 0.12)) !important;
+            background-color: var(--m3-surface-variant-light) !important;
+            border: 1.5px solid var(--m3-outline-light) !important;
             color: #0f172a !important;
           }
-          html.dark #tab-actas input:not([type="checkbox"]):not([type="file"]),
+          html:not(.dark) #tab-actas input:not([type="checkbox"]):not([type="file"]):not([type="hidden"]):hover,
+          html:not(.dark) #tab-actas select:hover,
+          html:not(.dark) #tab-actas textarea:hover {
+            background-color: #e9eff7 !important;
+            border-color: rgba(15, 23, 42, 0.28) !important;
+          }
+          html.dark #tab-actas input:not([type="checkbox"]):not([type="file"]):not([type="hidden"]),
           html.dark #tab-actas select,
           html.dark #tab-actas textarea {
-            background-color: var(--surface-dark-subtle, #141925) !important;
-            border: 1px solid var(--border-dark, rgba(255, 255, 255, 0.10)) !important;
+            background-color: var(--m3-surface-variant-dark) !important;
+            border: 1.5px solid var(--m3-outline-dark) !important;
             color: #f8fafc !important;
           }
-          #tab-actas input::placeholder,
-          #tab-actas textarea::placeholder {
+          html.dark #tab-actas input:not([type="checkbox"]):not([type="file"]):not([type="hidden"]):hover,
+          html.dark #tab-actas select:hover,
+          html.dark #tab-actas textarea:hover {
+            background-color: rgba(255, 255, 255, 0.09) !important;
+            border-color: rgba(255, 255, 255, 0.24) !important;
+          }
+          html:not(.dark) #tab-actas input::placeholder,
+          html:not(.dark) #tab-actas textarea::placeholder {
             color: #64748b;
           }
-          #tab-actas input:not([type="checkbox"]):not([type="file"]):focus,
+          html.dark #tab-actas input::placeholder,
+          html.dark #tab-actas textarea::placeholder {
+            color: #94a3b8;
+          }
+          #tab-actas input:not([type="checkbox"]):not([type="file"]):not([type="hidden"]):focus,
           #tab-actas select:focus,
           #tab-actas textarea:focus {
             outline: none;
+            background-color: var(--m3-surface-container-light) !important;
             border-color: var(--brand-primary, #2563eb) !important;
-            box-shadow: 0 0 0 3px rgba(var(--brand-primary-rgb, 37, 99, 235), 0.16);
+            box-shadow: 0 0 0 3px rgba(var(--brand-primary-rgb, 37, 99, 235), 0.20);
+          }
+          html.dark #tab-actas input:not([type="checkbox"]):not([type="file"]):not([type="hidden"]):focus,
+          html.dark #tab-actas select:focus,
+          html.dark #tab-actas textarea:focus {
+            background-color: var(--bg-dark, #0d0d10) !important;
+            border-color: var(--brand-primary, #3b82f6) !important;
+            box-shadow: 0 0 0 3px rgba(var(--brand-primary-rgb, 37, 99, 235), 0.28);
           }
           #tab-actas .acta-chip-btn {
             display: inline-flex;
             align-items: center;
-            gap: 4px;
-            padding: 3px 9px;
-            border-radius: 8px;
-            font-size: 11px;
+            gap: 6px;
+            padding: 6px 14px;
+            border-radius: 9999px;
+            font-size: 12px;
             font-weight: 600;
-            background: var(--surface-light-subtle, #f1f5f9);
-            color: #334155;
-            border: 1px solid var(--border-light, rgba(0, 0, 0, 0.08));
-            transition: background-color 150ms var(--acta-ease), color 150ms var(--acta-ease), border-color 150ms var(--acta-ease), transform 90ms var(--acta-ease);
+            letter-spacing: 0.01em;
+            background: var(--surface-light-subtle, #eef2f8);
+            color: #1e293b;
+            border: 1px solid var(--border-light, rgba(15, 23, 42, 0.14));
+            transition: background-color 160ms var(--acta-ease), color 160ms var(--acta-ease), border-color 160ms var(--acta-ease), transform 90ms var(--acta-ease);
           }
           html.dark #tab-actas .acta-chip-btn {
-            background: var(--surface-dark-subtle, #141925);
-            color: #cbd5e1;
-            border-color: var(--border-dark, rgba(255, 255, 255, 0.08));
+            background: var(--surface-dark-subtle, rgba(255, 255, 255, 0.08));
+            color: #f1f5f9;
+            border-color: var(--border-dark, rgba(255, 255, 255, 0.14));
           }
           #tab-actas .acta-chip-btn:hover {
             background: rgba(var(--brand-primary-rgb, 37, 99, 235), 0.14);
-            border-color: rgba(var(--brand-primary-rgb, 37, 99, 235), 0.35);
-            color: var(--brand-primary, #60a5fa);
+            border-color: rgba(var(--brand-primary-rgb, 37, 99, 235), 0.42);
+            color: var(--brand-primary, #1d4ed8);
+          }
+          html.dark #tab-actas .acta-chip-btn:hover {
+            background: rgba(var(--brand-primary-rgb, 37, 99, 235), 0.30);
+            border-color: rgba(var(--brand-primary-rgb, 37, 99, 235), 0.55);
+            color: #ffffff;
+          }
+          #tab-actas .acta-chip-btn.btn-brand-primary,
+          html.dark #tab-actas .acta-chip-btn.btn-brand-primary {
+            background: var(--brand-primary, #2563eb) !important;
+            color: #ffffff !important;
+            border-color: transparent !important;
+          }
+          #tab-actas .m3-field-label {
+            display: block;
+            font-size: 12px;
+            font-weight: 600;
+            letter-spacing: 0.01em;
+            color: #334155;
+            margin-bottom: 6px;
+          }
+          html.dark #tab-actas .m3-field-label {
+            color: #e2e8f0;
+          }
+          html:not(.dark) #tab-actas .m3-select-trigger {
+            background-color: var(--m3-surface-variant-light);
+            border: 1.5px solid var(--m3-outline-light);
+            color: #0f172a;
+          }
+          html:not(.dark) #tab-actas .m3-select-trigger:hover {
+            background-color: #e9eff7;
+            border-color: rgba(15, 23, 42, 0.28);
+          }
+          html.dark #tab-actas .m3-select-trigger {
+            background-color: var(--m3-surface-variant-dark);
+            border: 1.5px solid var(--m3-outline-dark);
+            color: #f8fafc;
+          }
+          html.dark #tab-actas .m3-select-trigger:hover {
+            background-color: rgba(255, 255, 255, 0.09);
+            border-color: rgba(255, 255, 255, 0.24);
+          }
+          #tab-actas .m3-location-card {
+            border-radius: 22px;
+            background: var(--surface-light-subtle, #f1f5fb);
+            border: 1.5px solid rgba(var(--brand-primary-rgb, 37, 99, 235), 0.28);
+            color: #0f172a;
+          }
+          html.dark #tab-actas .m3-location-card {
+            background: var(--surface-dark-subtle, rgba(255, 255, 255, 0.05));
+            border: 1.5px solid rgba(var(--brand-primary-rgb, 37, 99, 235), 0.42);
+            color: #f8fafc;
           }
           #tab-actas .acta-sticky-bar {
-            background: var(--header-light, rgba(248, 250, 252, 0.92));
+            background: var(--header-light, rgba(255, 255, 255, 0.96));
             backdrop-filter: blur(22px) saturate(180%);
             -webkit-backdrop-filter: blur(22px) saturate(180%);
-            border: 1px solid var(--border-light, rgba(0, 0, 0, 0.08));
-            box-shadow: 0 10px 30px rgba(15, 23, 42, 0.10);
+            border-radius: 9999px;
+            border: 1px solid var(--border-light, rgba(15, 23, 42, 0.12));
+            box-shadow: 0 12px 32px rgba(15, 23, 42, 0.14);
           }
           html.dark #tab-actas .acta-sticky-bar {
-            background: var(--header-dark, rgba(9, 10, 15, 0.90));
-            border: 1px solid var(--border-dark, rgba(255, 255, 255, 0.08));
-            box-shadow: 0 16px 40px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+            background: var(--header-dark, rgba(16, 16, 20, 0.94));
+            border: 1px solid var(--border-dark, rgba(255, 255, 255, 0.12));
+            box-shadow: 0 16px 40px rgba(0, 0, 0, 0.62), inset 0 1px 0 rgba(255, 255, 255, 0.06);
           }
           #tab-actas .tabular-nums {
             font-variant-numeric: tabular-nums;
@@ -9628,114 +9729,176 @@
               <div id="acta-history-summary" class="flex items-center gap-2"></div>
             </div>
 
-            <!-- 1. DATOS DEL CLIENTE -->
-            <div class="acta-card p-4 sm:p-5 space-y-4">
-              <div class="flex items-center justify-between gap-2 border-b border-slate-200/60 dark:border-white/[0.08] pb-3">
-                <div class="flex items-center gap-2.5">
+            <!-- 1. DATOS DEL CLIENTE (Material Design 3) -->
+            <div class="acta-card p-5 sm:p-6 space-y-5">
+              <div class="flex items-center justify-between gap-2 pb-3 border-b border-slate-200/70 dark:border-white/[0.08]">
+                <div class="flex items-center gap-3">
                   <span class="acta-step-num">01</span>
-                  <h3 class="text-sm font-semibold tracking-tight text-slate-900 dark:text-white">Datos del cliente</h3>
+                  <div>
+                    <h3 class="text-[15px] font-bold tracking-tight text-slate-900 dark:text-white leading-tight">Datos del cliente</h3>
+                    <p class="text-[11px] text-slate-500 dark:text-slate-400">Busca, consulta RENIEC/SUNAT o ingresa el titular y su ubicación</p>
+                  </div>
                 </div>
                 <button type="button" onclick="runActaOcrScan('dni')" class="acta-chip-btn">
                   <i class="ri-camera-line"></i> Escanear DNI
                 </button>
               </div>
 
-              <div class="relative">
-                <label class="block text-xs font-bold text-slate-600 dark:text-slate-300 mb-1">Buscador de Cliente (Autocompletar)</label>
-                <input id="acta-cliente-search" type="text" placeholder="Buscar cliente por nombre, DNI o CIZ..."
-                  oninput="searchCustomersForActa(this.value)"
-                  class="w-full px-3 py-2.5 rounded-xl text-xs bg-white dark:bg-[#0f131c] border border-slate-200 dark:border-white/10 text-slate-900 dark:text-white" />
-                <div id="acta-cliente-autocomplete" class="hidden absolute z-30 left-0 right-0 mt-1 max-h-60 overflow-y-auto rounded-xl bg-white dark:bg-[#161b26] border border-slate-200 dark:border-white/15 shadow-xl"></div>
-              </div>
-
-              <div>
-                <label class="block text-xs font-bold text-slate-600 dark:text-slate-300 mb-1">Nombre Completo / Razón Social <span class="text-rose-500">*</span></label>
-                <input id="acta-cliente-nombre" type="text" placeholder="Nombre completo o razón social del cliente"
-                  class="w-full px-3 py-2.5 rounded-xl text-xs bg-white dark:bg-[#0f131c] border border-slate-200 dark:border-white/10 text-slate-900 dark:text-white" />
-              </div>
-
-              <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div>
-                  <div class="flex items-center justify-between mb-1">
-                    <label class="text-xs font-medium text-slate-600 dark:text-slate-300">DNI / RUC</label>
-                    <button type="button" onclick="lookupActaSunatReniec()" class="acta-chip-btn">
-                      <i class="ri-search-line"></i> Sunat/Reniec
+              <!-- FILA 1: CAMPO UNIFICADO CLIENTE (Buscador + Nombre + DNI/RUC) + ROTULADO QR -->
+              <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+                <div class="lg:col-span-8 relative">
+                  <div class="flex items-center justify-between gap-2 mb-1.5">
+                    <label for="acta-cliente-unified" class="m3-field-label !mb-0">
+                      Cliente (Buscar, Nombre Completo o DNI / RUC) <span class="text-rose-500">*</span>
+                    </label>
+                    <button type="button" onclick="lookupActaSunatReniec()" class="acta-chip-btn !py-1 !px-3 !text-[11px]">
+                      <i class="ri-search-eye-line"></i> Sunat / Reniec
                     </button>
                   </div>
-                  <input id="acta-cliente-dni" type="text" placeholder="8 u 11 dígitos"
-                    class="w-full px-3 py-2.5 rounded-xl text-xs font-mono bg-white dark:bg-[#0f131c] border border-slate-200 dark:border-white/10 text-slate-900 dark:text-white" />
+                  <div class="relative">
+                    <i class="ri-user-search-line absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-base pointer-events-none"></i>
+                    <input id="acta-cliente-unified" type="text"
+                      placeholder="Escribe nombre, DNI (8) o RUC (11) para buscar o consultar..."
+                      oninput="onActaUnifiedCustomerInput(this.value)"
+                      onkeydown="if(event.key==='Enter'){ const d=this.value.replace(/\D/g,''); if(d.length===8||d.length===11){ event.preventDefault(); lookupActaSunatReniec(); } }"
+                      class="w-full pl-10 pr-10 py-2.5" />
+                    <button type="button" id="acta-cliente-unified-clear" onclick="clearActaUnifiedCustomer()" title="Limpiar cliente"
+                      class="hidden absolute right-2.5 top-1/2 -translate-y-1/2 w-7 h-7 rounded-full flex items-center justify-center text-slate-400 hover:text-slate-700 dark:hover:text-white hover:bg-slate-200/70 dark:hover:bg-white/10">
+                      <i class="ri-close-line text-base"></i>
+                    </button>
+                  </div>
+                  <div id="acta-cliente-autocomplete" class="hidden absolute z-30 left-0 right-0 mt-1.5 max-h-64 overflow-y-auto rounded-2xl bg-white dark:bg-[#161b26] border border-slate-200 dark:border-white/15 shadow-2xl"></div>
+
+                  <!-- Chip M3 resumen de identidad (Nombre + DNI sincronizados) -->
+                  <div id="acta-cliente-summary-chip" class="hidden mt-2.5 px-3.5 py-2 rounded-2xl bg-slate-100/90 dark:bg-white/[0.05] border border-slate-200/80 dark:border-white/10 flex items-center justify-between gap-2 flex-wrap">
+                    <div class="flex items-center gap-2.5 min-w-0">
+                      <span class="w-7 h-7 rounded-full dynamic-primary-subtle flex items-center justify-center flex-shrink-0 text-xs font-bold">
+                        <i class="ri-verified-badge-line"></i>
+                      </span>
+                      <div class="min-w-0">
+                        <div id="acta-cliente-chip-name" class="text-xs font-bold text-slate-900 dark:text-white truncate"></div>
+                        <div id="acta-cliente-chip-dni" class="text-[11px] font-mono text-slate-500 dark:text-slate-400"></div>
+                      </div>
+                    </div>
+                    <button type="button" onclick="toggleActaCustomerManualEdit()" class="text-[11px] font-semibold dynamic-primary-text hover:underline px-2 py-1 rounded-full">
+                      Editar nombre / DNI
+                    </button>
+                  </div>
+
+                  <!-- Inputs originales sincronizados (ocultos por defecto para mantener un solo campo limpio, desplegables si se edita) -->
+                  <div id="acta-cliente-manual-fields" class="hidden grid grid-cols-1 sm:grid-cols-12 gap-3 mt-2.5 p-3 rounded-2xl bg-slate-50 dark:bg-white/[0.03] border border-slate-200/70 dark:border-white/10">
+                    <input id="acta-cliente-search" type="hidden" value="" />
+                    <div class="sm:col-span-7">
+                      <label class="m3-field-label">Nombre Completo / Razón Social</label>
+                      <input id="acta-cliente-nombre" type="text" placeholder="Nombre completo o razón social" oninput="syncActaUnifiedCustomerUI(true)" class="w-full px-3.5 py-2" />
+                    </div>
+                    <div class="sm:col-span-5">
+                      <label class="m3-field-label">DNI / RUC</label>
+                      <input id="acta-cliente-dni" type="text" placeholder="8 u 11 dígitos" oninput="syncActaUnifiedCustomerUI(true)" class="w-full px-3.5 py-2 font-mono" />
+                    </div>
+                  </div>
                 </div>
-                <div>
-                  <div class="flex items-center justify-between mb-1">
-                    <label class="text-xs font-medium text-slate-600 dark:text-slate-300">Rotulado (QR)</label>
-                    <div class="flex items-center gap-1.5">
-                      <button type="button" onclick="openActaQrScanner((code) => { document.getElementById('acta-cliente-qr').value = code; })" title="Escanear QR con cámara" class="acta-chip-btn">
+
+                <!-- Rotulado (QR) -->
+                <div class="lg:col-span-4">
+                  <div class="flex items-center justify-between gap-1.5 mb-1.5">
+                    <label for="acta-cliente-qr" class="m3-field-label !mb-0">Rotulado (QR)</label>
+                    <div class="flex items-center gap-1">
+                      <button type="button" onclick="openActaQrScanner((code) => { document.getElementById('acta-cliente-qr').value = code; })" title="Escanear QR con cámara" class="acta-chip-btn !py-1 !px-2.5 !text-[11px]">
                         <i class="ri-qr-scan-2-line"></i> Escanear
                       </button>
-                      <button type="button" onclick="generateActaRotuladoQr()" title="Generar código QR" class="acta-chip-btn">
+                      <button type="button" onclick="generateActaRotuladoQr()" title="Generar código QR" class="acta-chip-btn !py-1 !px-2.5 !text-[11px]">
                         <i class="ri-qr-code-line"></i> Generar
                       </button>
                     </div>
                   </div>
-                  <input id="acta-cliente-qr" type="text" placeholder="Código de rotulado / etiqueta"
-                    class="w-full px-3 py-2.5 rounded-xl text-xs font-mono bg-white dark:bg-[#0f131c] border border-slate-200 dark:border-white/10 text-slate-900 dark:text-white" />
+                  <input id="acta-cliente-qr" type="text" placeholder="Código de rotulado / etiqueta" class="w-full px-3.5 py-2.5 font-mono" />
                 </div>
               </div>
 
-              <div>
-                <label class="block text-xs font-bold text-slate-600 dark:text-slate-300 mb-1">Dirección de Instalación</label>
-                <input id="acta-cliente-direccion" type="text" placeholder="Av. / Jr. / Calle / Mz. / Lt."
-                  class="w-full px-3 py-2.5 rounded-xl text-xs bg-white dark:bg-[#0f131c] border border-slate-200 dark:border-white/10 text-slate-900 dark:text-white" />
-              </div>
-
-              <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div>
-                  <label class="block text-xs font-bold text-slate-600 dark:text-slate-300 mb-1">Distrito</label>
-                  <input id="acta-cliente-distrito" list="acta-distrito-list" type="text" placeholder="Distrito / Zona"
-                    class="w-full px-3 py-2.5 rounded-xl text-xs bg-white dark:bg-[#0f131c] border border-slate-200 dark:border-white/10 text-slate-900 dark:text-white" />
+              <!-- FILA 2: DIRECCIÓN Y DISTRITO -->
+              <div class="grid grid-cols-1 md:grid-cols-12 gap-4">
+                <div class="md:col-span-8">
+                  <label for="acta-cliente-direccion" class="m3-field-label">Dirección de Instalación</label>
+                  <input id="acta-cliente-direccion" type="text" placeholder="Av. / Jr. / Calle / Mz. / Lt." oninput="syncActaLocationCardUI()" class="w-full px-3.5 py-2.5" />
+                </div>
+                <div class="md:col-span-4">
+                  <label for="acta-cliente-distrito" class="m3-field-label">Distrito</label>
+                  <input id="acta-cliente-distrito" list="acta-distrito-list" type="text" placeholder="Distrito / Zona" oninput="syncActaLocationCardUI()" class="w-full px-3.5 py-2.5" />
                   <datalist id="acta-distrito-list"></datalist>
                 </div>
+              </div>
+
+              <!-- FILA 3: REFERENCIA, WHATSAPP Y CELULAR ALTERNATIVO -->
+              <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
                 <div>
-                  <label class="block text-xs font-bold text-slate-600 dark:text-slate-300 mb-1">Referencia</label>
-                  <input id="acta-cliente-referencia" type="text" placeholder="Referencia de ubicación"
-                    class="w-full px-3 py-2.5 rounded-xl text-xs bg-white dark:bg-[#0f131c] border border-slate-200 dark:border-white/10 text-slate-900 dark:text-white" />
+                  <label for="acta-cliente-referencia" class="m3-field-label">Referencia</label>
+                  <input id="acta-cliente-referencia" type="text" placeholder="Referencia de ubicación" class="w-full px-3.5 py-2.5" />
+                </div>
+                <div>
+                  <label for="acta-cliente-whatsapp" class="m3-field-label">WhatsApp Principal</label>
+                  <input id="acta-cliente-whatsapp" type="text" placeholder="Ej: 987654321" class="w-full px-3.5 py-2.5 font-mono" />
+                </div>
+                <div>
+                  <label for="acta-cliente-celular" class="m3-field-label">Celular Alternativo</label>
+                  <input id="acta-cliente-celular" type="text" placeholder="Teléfono secundario" class="w-full px-3.5 py-2.5 font-mono" />
                 </div>
               </div>
 
-              <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div>
-                  <label class="block text-xs font-bold text-slate-600 dark:text-slate-300 mb-1">WhatsApp Principal</label>
-                  <input id="acta-cliente-whatsapp" type="text" placeholder="Ej: 987654321"
-                    class="w-full px-3 py-2.5 rounded-xl text-xs font-mono bg-white dark:bg-[#0f131c] border border-slate-200 dark:border-white/10 text-slate-900 dark:text-white" />
-                </div>
-                <div>
-                  <label class="block text-xs font-bold text-slate-600 dark:text-slate-300 mb-1">Celular Alternativo</label>
-                  <input id="acta-cliente-celular" type="text" placeholder="Teléfono secundario"
-                    class="w-full px-3 py-2.5 rounded-xl text-xs font-mono bg-white dark:bg-[#0f131c] border border-slate-200 dark:border-white/10 text-slate-900 dark:text-white" />
-                </div>
-              </div>
-
-              <div>
-                <div class="flex items-center justify-between mb-1">
-                  <label class="text-xs font-medium text-slate-600 dark:text-slate-300">Geolocalización GPS</label>
-                  <div class="flex items-center gap-1.5">
+              <!-- FILA 4: UBICACIÓN EN UN SOLO CAMPO GEOLOCALIZABLE + CARD MODERNO M3 -->
+              <div class="space-y-3">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                  <label for="acta-cliente-location-input" class="m3-field-label !mb-0">Ubicación GPS</label>
+                  <div class="flex items-center gap-2 flex-wrap">
                     <button type="button" onclick="suggestNearestNapsFromMaps()" class="acta-chip-btn">
                       <i class="ri-node-tree"></i> Sugerir NAP cercana
                     </button>
-                    <button type="button" onclick="captureActaGps()" class="acta-chip-btn">
-                      <i class="ri-map-pin-user-line"></i> Capturar GPS
+                    <button type="button" onclick="captureActaGps()" class="acta-chip-btn btn-brand-primary !text-white !border-transparent">
+                      <i class="ri-crosshair-2-line"></i> Geolocalizar
                     </button>
                   </div>
                 </div>
-                <div class="grid grid-cols-2 gap-3">
-                  <input id="acta-cliente-lat" type="text" placeholder="Latitud"
-                    class="w-full px-3 py-2.5 rounded-xl text-xs font-mono bg-white dark:bg-[#0f131c] border border-slate-200 dark:border-white/10 text-slate-900 dark:text-white" />
-                  <input id="acta-cliente-lng" type="text" placeholder="Longitud"
-                    class="w-full px-3 py-2.5 rounded-xl text-xs font-mono bg-white dark:bg-[#0f131c] border border-slate-200 dark:border-white/10 text-slate-900 dark:text-white" />
+
+                <!-- Campo único de ubicación -->
+                <div class="relative">
+                  <i class="ri-map-pin-2-line absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-base pointer-events-none"></i>
+                  <input id="acta-cliente-location-input" type="text"
+                    placeholder="Pulsa Geolocalizar o pega coordenadas (ej: -12.046374, -77.042793)"
+                    oninput="onActaLocationInputChange(this.value)"
+                    class="w-full pl-10 pr-4 py-2.5 font-mono" />
+                  <input id="acta-cliente-lat" type="hidden" value="" />
+                  <input id="acta-cliente-lng" type="hidden" value="" />
+                </div>
+
+                <!-- Card moderno M3 con la ubicación geolocalizada -->
+                <div id="acta-location-card" class="hidden m3-location-card p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div class="flex items-start gap-3 min-w-0">
+                    <div class="w-11 h-11 rounded-2xl dynamic-primary-bg text-white flex items-center justify-center flex-shrink-0 shadow-sm">
+                      <i class="ri-map-pin-range-fill text-xl"></i>
+                    </div>
+                    <div class="min-w-0 space-y-0.5">
+                      <div class="flex items-center gap-2 flex-wrap">
+                        <span class="text-xs font-bold text-slate-900 dark:text-white">Ubicación geolocalizada</span>
+                        <span id="acta-location-coords-badge" class="px-2.5 py-0.5 rounded-full text-[11px] font-mono font-semibold bg-white/80 dark:bg-black/30 text-slate-700 dark:text-slate-200 border border-slate-200/70 dark:border-white/10"></span>
+                      </div>
+                      <p id="acta-location-address-preview" class="text-xs text-slate-600 dark:text-slate-300 truncate"></p>
+                    </div>
+                  </div>
+                  <div class="flex items-center gap-2 flex-shrink-0 flex-wrap">
+                    <a id="acta-location-maps-link" href="#" target="_blank" rel="noopener noreferrer" class="acta-chip-btn">
+                      <i class="ri-external-link-line"></i> Ver en Maps
+                    </a>
+                    <button type="button" onclick="captureActaGps()" class="acta-chip-btn" title="Actualizar GPS">
+                      <i class="ri-refresh-line"></i> Actualizar
+                    </button>
+                    <button type="button" onclick="clearActaLocation()" class="acta-chip-btn !text-rose-600 dark:!text-rose-400 !border-rose-500/25 !bg-rose-500/10" title="Quitar ubicación">
+                      <i class="ri-delete-bin-line"></i>
+                    </button>
+                  </div>
                 </div>
               </div>
 
-              <label id="acta-save-customer-wrap" class="inline-flex items-center gap-2 text-xs font-semibold text-slate-600 dark:text-slate-300 cursor-pointer pt-1">
+              <label id="acta-save-customer-wrap" class="inline-flex items-center gap-2.5 text-xs font-semibold text-slate-600 dark:text-slate-300 cursor-pointer pt-1">
                 <input id="acta-save-customer-check" type="checkbox" class="rounded border-slate-400 text-blue-600" />
                 <span>Guardar también como cliente nuevo en el módulo de Clientes (si no existe)</span>
               </label>
@@ -10066,18 +10229,18 @@
             </div>
           </div>
 
-          <!-- Modal Cámara en Vivo para Evidencias -->
-          <div id="acta-camera-modal" class="hidden fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-4">
-            <div class="bg-[#111622] border border-white/10 rounded-2xl max-w-lg w-full overflow-hidden shadow-2xl">
-              <div class="px-4 py-3 border-b border-white/10 flex items-center justify-between">
-                <span class="text-sm font-bold text-white"><i class="ri-camera-line mr-1"></i> Tomar Foto de Evidencia</span>
-                <button type="button" onclick="stopCameraModal()" class="text-slate-400 hover:text-white"><i class="ri-close-line text-lg"></i></button>
+          <!-- Modal Cámara en Vivo para Evidencias (Material Design 3) -->
+          <div id="acta-camera-modal" role="dialog" aria-modal="true" class="hidden fixed inset-0 z-[260] bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+            <div class="bg-white dark:bg-[#141925] border border-slate-200 dark:border-white/15 rounded-[28px] max-w-lg w-full overflow-hidden shadow-2xl">
+              <div class="px-5 py-4 border-b border-slate-200 dark:border-white/10 flex items-center justify-between">
+                <span class="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2"><i class="ri-camera-line text-base"></i> Tomar Foto de Evidencia</span>
+                <button type="button" onclick="stopCameraModal()" class="w-8 h-8 rounded-full flex items-center justify-center text-slate-500 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-white/10"><i class="ri-close-line text-lg"></i></button>
               </div>
               <div class="p-4 space-y-3">
-                <video id="acta-camera-video" autoplay playsinline class="w-full rounded-xl bg-black max-h-[60vh] object-contain"></video>
+                <video id="acta-camera-video" autoplay playsinline muted class="w-full rounded-2xl bg-black max-h-[60vh] object-contain"></video>
                 <div class="flex justify-end gap-2">
-                  <button type="button" onclick="stopCameraModal()" class="px-4 py-2 rounded-xl text-xs font-bold bg-white/10 text-slate-200">Cancelar</button>
-                  <button type="button" onclick="capturePhotoFromActaCamera()" class="px-5 py-2 rounded-xl text-xs font-bold bg-blue-600 hover:bg-blue-500 text-white inline-flex items-center gap-1.5">
+                  <button type="button" onclick="stopCameraModal()" class="px-4 py-2 rounded-full text-xs font-bold bg-slate-100 dark:bg-white/10 text-slate-700 dark:text-slate-200">Cancelar</button>
+                  <button type="button" onclick="capturePhotoFromActaCamera()" class="px-5 py-2 rounded-full text-xs font-bold btn-brand-primary text-white inline-flex items-center gap-1.5">
                     <i class="ri-camera-3-line"></i> Capturar Foto
                   </button>
                 </div>
@@ -10085,25 +10248,73 @@
             </div>
           </div>
 
-          <!-- Modal Escáner QR / Código de Barras (jsQR + BarcodeDetector) -->
-          <div id="acta-qr-modal" class="hidden fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-4">
-            <div class="bg-[#111622] border border-white/10 rounded-2xl max-w-md w-full overflow-hidden shadow-2xl">
-              <div class="px-4 py-3 border-b border-white/10 flex items-center justify-between">
-                <span class="text-sm font-bold text-white"><i class="ri-qr-scan-2-line mr-1"></i> Escanear Código QR / Serie / MAC</span>
-                <button type="button" onclick="stopActaQrScanner()" class="text-slate-400 hover:text-white"><i class="ri-close-line text-lg"></i></button>
+          <!-- Modal Escáner QR / Código de Barras (BarcodeDetector + jsQR + Subir Imagen) -->
+          <div id="acta-qr-modal" role="dialog" aria-modal="true" class="hidden fixed inset-0 z-[260] bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+            <div class="bg-white dark:bg-[#141925] border border-slate-200 dark:border-white/15 rounded-[28px] max-w-md w-full overflow-hidden shadow-2xl">
+              <div class="px-5 py-4 border-b border-slate-200 dark:border-white/10 flex items-center justify-between">
+                <span class="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2"><i class="ri-qr-scan-2-line text-base"></i> Escanear Código QR / Serie / MAC</span>
+                <button type="button" onclick="stopActaQrScanner()" class="w-8 h-8 rounded-full flex items-center justify-center text-slate-500 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-white/10"><i class="ri-close-line text-lg"></i></button>
               </div>
               <div class="p-4 space-y-3">
-                <video id="acta-qr-video" autoplay playsinline class="w-full rounded-xl bg-black max-h-[50vh] object-cover"></video>
-                <p class="text-[11px] text-slate-400 text-center">Apunta la cámara al código QR o código de barras del equipo.</p>
-                <div class="flex justify-end">
-                  <button type="button" onclick="stopActaQrScanner()" class="px-4 py-2 rounded-xl text-xs font-bold bg-white/10 text-slate-200">Cerrar</button>
+                <div class="relative rounded-2xl overflow-hidden bg-black">
+                  <video id="acta-qr-video" autoplay playsinline muted class="w-full max-h-[48vh] object-cover"></video>
+                  <div class="pointer-events-none absolute inset-0 flex items-center justify-center">
+                    <div class="w-48 h-48 rounded-2xl border-2 border-emerald-400/80 shadow-[0_0_0_999px_rgba(0,0,0,0.35)]"></div>
+                  </div>
+                </div>
+                <p id="acta-qr-status-text" class="text-xs text-slate-600 dark:text-slate-300 text-center">Apunta la cámara al código QR o código de barras del equipo.</p>
+                <div class="flex items-center justify-between gap-2 flex-wrap">
+                  <label class="px-3.5 py-2 rounded-full text-xs font-semibold bg-slate-100 dark:bg-white/10 text-slate-700 dark:text-slate-200 cursor-pointer inline-flex items-center gap-1.5 hover:opacity-90">
+                    <i class="ri-image-add-line"></i> Subir imagen QR
+                    <input type="file" accept="image/*" class="hidden" onchange="if(this.files?.[0]) scanActaQrFromFile(this.files[0]); this.value='';" />
+                  </label>
+                  <button type="button" onclick="stopActaQrScanner()" class="px-4 py-2 rounded-full text-xs font-bold bg-slate-200 dark:bg-white/10 text-slate-800 dark:text-slate-200">Cerrar</button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Modal Escáner OCR en Vivo (DNI / SSID / Password Wi-Fi) -->
+          <div id="acta-ocr-modal" role="dialog" aria-modal="true" class="hidden fixed inset-0 z-[260] bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+            <div class="bg-white dark:bg-[#141925] border border-slate-200 dark:border-white/15 rounded-[28px] max-w-lg w-full overflow-hidden shadow-2xl">
+              <div class="px-5 py-4 border-b border-slate-200 dark:border-white/10 flex items-center justify-between">
+                <span id="acta-ocr-modal-title" class="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2"><i class="ri-text-spacing text-base"></i> Escáner OCR</span>
+                <button type="button" onclick="stopActaOcrModal()" class="w-8 h-8 rounded-full flex items-center justify-center text-slate-500 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-white/10"><i class="ri-close-line text-lg"></i></button>
+              </div>
+              <div class="p-4 space-y-3">
+                <div class="relative rounded-2xl overflow-hidden bg-black">
+                  <video id="acta-ocr-video" autoplay playsinline muted class="w-full max-h-[48vh] object-cover"></video>
+                  <div class="pointer-events-none absolute inset-0 flex items-center justify-center p-6">
+                    <div class="w-full max-w-xs h-32 rounded-2xl border-2 border-dashed border-sky-400/90"></div>
+                  </div>
+                </div>
+                <div id="acta-ocr-progress-wrap" class="hidden space-y-1.5">
+                  <div class="flex items-center justify-between text-xs font-semibold text-slate-700 dark:text-slate-200">
+                    <span id="acta-ocr-status">Analizando imagen con Tesseract OCR...</span>
+                    <span id="acta-ocr-pct" class="font-mono">0%</span>
+                  </div>
+                  <div class="w-full h-2 rounded-full bg-slate-200 dark:bg-white/10 overflow-hidden">
+                    <div id="acta-ocr-bar" class="h-full dynamic-primary-bg transition-all" style="width:0%"></div>
+                  </div>
+                </div>
+                <div class="flex items-center justify-between gap-2 flex-wrap pt-1">
+                  <label class="px-3.5 py-2 rounded-full text-xs font-semibold bg-slate-100 dark:bg-white/10 text-slate-700 dark:text-slate-200 cursor-pointer inline-flex items-center gap-1.5 hover:opacity-90">
+                    <i class="ri-upload-2-line"></i> Subir foto
+                    <input type="file" accept="image/*" class="hidden" onchange="if(this.files?.[0]) processActaOcrSource(this.files[0]); this.value='';" />
+                  </label>
+                  <div class="flex items-center gap-2">
+                    <button type="button" onclick="stopActaOcrModal()" class="px-4 py-2 rounded-full text-xs font-bold bg-slate-200 dark:bg-white/10 text-slate-800 dark:text-slate-200">Cancelar</button>
+                    <button type="button" id="acta-ocr-capture-btn" onclick="captureActaOcrFrame()" class="px-5 py-2 rounded-full text-xs font-bold btn-brand-primary text-white inline-flex items-center gap-1.5">
+                      <i class="ri-focus-3-line"></i> Capturar y Leer
+                    </button>
+                  </div>
                 </div>
               </div>
             </div>
           </div>
 
           <!-- Modal Firma en Pantalla Completa -->
-          <div id="acta-sig-fullscreen-modal" class="hidden fixed inset-0 z-50 bg-black/90 flex flex-col p-3 sm:p-6">
+          <div id="acta-sig-fullscreen-modal" role="dialog" aria-modal="true" class="hidden fixed inset-0 z-[260] bg-black/90 flex flex-col p-3 sm:p-6">
             <div class="flex items-center justify-between text-white mb-2">
               <span id="acta-sig-fs-title" class="text-sm font-bold">Firma Digital</span>
               <div class="flex items-center gap-2">
