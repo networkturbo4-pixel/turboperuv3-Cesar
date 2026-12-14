@@ -5,40 +5,44 @@
 
 #mail-inbox-root,
 dialog.mail-native-dialog {
-  --m-bg: var(--surface-light, #ffffff);
-  --m-surface: var(--surface-light, #ffffff);
-  --m-surface-subtle: var(--bg-light, #f5f7fa);
-  --m-seg-bg: color-mix(in srgb, var(--bg-light, #f1f4f8) 85%, rgba(15, 23, 42, 0.04));
-  --m-seg-active: var(--surface-light, #ffffff);
-  --m-hover: rgba(15, 23, 42, 0.04);
-  --m-active-row: color-mix(in srgb, var(--brand-primary, #2563eb) 7%, transparent);
-  --m-border: var(--border-light, rgba(15, 23, 42, 0.08));
-  --m-border-strong: rgba(15, 23, 42, 0.14);
-  --m-text: #11141a;
-  --m-text-sec: #4b5563;
-  --m-text-muted: #7c8493;
-  --m-primary: var(--brand-primary, #2563eb);
-  --m-primary-tint: color-mix(in srgb, var(--m-primary) 11%, transparent);
-  --m-primary-ring: color-mix(in srgb, var(--m-primary) 26%, transparent);
+  --m-bg: var(--mono-surface, var(--surface-light, #ffffff));
+  --m-surface: var(--mono-surface, var(--surface-light, #ffffff));
+  --m-surface-subtle: var(--mono-surface-subtle, var(--surface-light-subtle, #eef1f5));
+  --m-seg-bg: var(--mono-surface-subtle, var(--surface-light-subtle, #eef1f5));
+  --m-seg-active: var(--mono-surface, var(--surface-light, #ffffff));
+  --m-hover: var(--mono-surface-hover, rgba(15, 23, 42, 0.05));
+  --m-active-row: var(--mono-surface-subtle, rgba(15, 23, 42, 0.06));
+  --m-border: var(--mono-border, rgba(15, 23, 42, 0.09));
+  --m-border-strong: var(--mono-border-strong, rgba(15, 23, 42, 0.16));
+  --m-text: var(--mono-ink, #111827);
+  --m-text-sec: var(--mono-ink-secondary, #4b5565);
+  --m-text-muted: var(--mono-ink-muted, #6b7280);
+  --m-primary: var(--mono-primary-bg, #111827);
+  --m-primary-fg: var(--mono-primary-fg, #ffffff);
+  --m-primary-tint: var(--mono-surface-subtle, rgba(15, 23, 42, 0.08));
+  --m-primary-ring: var(--mono-ink, #111827);
   --m-ease: cubic-bezier(0.22, 1, 0.36, 1);
   font-family: "Space Grotesk", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
 }
 
 html.dark #mail-inbox-root,
 html.dark dialog.mail-native-dialog {
-  --m-bg: var(--surface-dark, #18181b);
-  --m-surface: var(--surface-dark, #18181b);
-  --m-surface-subtle: var(--bg-dark, #111113);
-  --m-seg-bg: color-mix(in srgb, var(--bg-dark, #111113) 75%, rgba(255, 255, 255, 0.03));
-  --m-seg-active: color-mix(in srgb, var(--surface-dark, #18181b) 88%, #ffffff 12%);
-  --m-hover: rgba(255, 255, 255, 0.045);
-  --m-active-row: color-mix(in srgb, var(--brand-primary, #3b82f6) 13%, transparent);
-  --m-border: var(--border-dark, rgba(255, 255, 255, 0.08));
-  --m-border-strong: rgba(255, 255, 255, 0.14);
-  --m-text: #eef0f5;
-  --m-text-sec: #b4bccb;
-  --m-text-muted: #848b99;
-  --m-primary-tint: color-mix(in srgb, var(--m-primary) 18%, transparent);
+  --m-bg: var(--mono-surface, var(--surface-dark, #14171f));
+  --m-surface: var(--mono-surface, var(--surface-dark, #14171f));
+  --m-surface-subtle: var(--mono-surface-subtle, var(--surface-dark-subtle, #1c202b));
+  --m-seg-bg: var(--mono-surface-subtle, var(--surface-dark-subtle, #1c202b));
+  --m-seg-active: var(--mono-surface, var(--surface-dark, #14171f));
+  --m-hover: var(--mono-surface-hover, rgba(238, 240, 245, 0.06));
+  --m-active-row: var(--mono-surface-subtle, rgba(238, 240, 245, 0.08));
+  --m-border: var(--mono-border, rgba(238, 240, 245, 0.09));
+  --m-border-strong: var(--mono-border-strong, rgba(238, 240, 245, 0.16));
+  --m-text: var(--mono-ink, #eef0f5);
+  --m-text-sec: var(--mono-ink-secondary, #a1a8b8);
+  --m-text-muted: var(--mono-ink-muted, #747c8f);
+  --m-primary: var(--mono-primary-bg, #ffffff);
+  --m-primary-fg: var(--mono-primary-fg, #0e1015);
+  --m-primary-tint: var(--mono-surface-subtle, rgba(255, 255, 255, 0.08));
+  --m-primary-ring: var(--mono-ink, #eef0f5);
 }
 
 .mail-shell {
@@ -47,17 +51,17 @@ html.dark dialog.mail-native-dialog {
   height: 100%;
   min-height: 0;
   width: 100%;
-  border-radius: 14px;
+  border-radius: 12px;
   overflow: hidden;
   border: 1px solid var(--m-border);
   background: var(--m-bg);
   color: var(--m-text);
-  box-shadow: var(--card-shadow-light, 0 1px 2px rgba(15, 23, 42, 0.04));
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.03);
   -webkit-font-smoothing: antialiased;
 }
 
 html.dark .mail-shell {
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.25);
+  box-shadow: none;
 }
 
 /* Estado vacío limpio sin interfaz cuando el usuario no tiene cuentas configuradas */
@@ -186,11 +190,12 @@ html.dark .mail-shell {
   background: var(--m-seg-active);
   color: var(--m-text);
   font-weight: 600;
-  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08);
+  border: 1.5px solid var(--m-text);
+  box-shadow: none;
 }
 
 html.dark .mail-seg-btn.active {
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
+  box-shadow: none;
 }
 
 .mail-seg-badge {
@@ -200,9 +205,9 @@ html.dark .mail-seg-btn.active {
   padding: 0 5px;
   height: 16px;
   line-height: 16px;
-  border-radius: 999px;
-  background: var(--m-primary-tint);
-  color: var(--m-primary);
+  border-radius: 6px;
+  background: var(--m-primary);
+  color: var(--m-primary-fg);
 }
 
 /* Secondary folder pills (Borradores / Spam / No leídos) */
@@ -212,7 +217,7 @@ html.dark .mail-seg-btn.active {
   gap: 4px;
   height: 26px;
   padding: 0 9px;
-  border-radius: 999px;
+  border-radius: 6px;
   font-size: 11.5px;
   font-weight: 500;
   color: var(--m-text-sec);
@@ -227,22 +232,24 @@ html.dark .mail-seg-btn.active {
   }
 }
 .mail-filter-pill.active {
-  background: var(--m-primary-tint);
-  border-color: var(--m-primary-ring);
-  color: var(--m-primary);
+  background: var(--m-surface);
+  border: 1.5px solid var(--m-text);
+  color: var(--m-text);
   font-weight: 600;
 }
 
 /* Buttons */
 .mail-btn-primary {
   background: var(--m-primary);
-  color: #ffffff;
-  border: 1px solid transparent;
-  transition: filter 150ms ease, transform 120ms var(--m-ease);
+  color: var(--m-primary-fg);
+  border: 1px solid var(--m-primary);
+  border-radius: 8px;
+  font-weight: 600;
+  transition: opacity 150ms ease, transform 120ms var(--m-ease);
 }
 @media (hover: hover) and (pointer: fine) {
   .mail-btn-primary:hover {
-    filter: brightness(1.07);
+    opacity: 0.9;
   }
 }
 .mail-btn-primary:active {
@@ -301,8 +308,9 @@ html.dark .mail-icon-btn.warn:hover {
 
 /* Inputs & Selects */
 .mail-input {
-  background: var(--m-surface-subtle);
-  border: 1px solid var(--m-border);
+  background: var(--m-surface);
+  border: 1px solid var(--m-border-strong);
+  border-radius: 8px;
   color: var(--m-text);
   font-family: inherit;
   transition: border-color 150ms ease, box-shadow 150ms ease, background-color 150ms ease;
@@ -312,9 +320,9 @@ html.dark .mail-icon-btn.warn:hover {
 }
 .mail-input:focus {
   outline: none;
-  border-color: var(--m-primary);
+  border-color: var(--m-text);
   background: var(--m-surface);
-  box-shadow: 0 0 0 3px var(--m-primary-ring);
+  box-shadow: 0 0 0 1px var(--m-text);
 }
 
 /* Message Row (estilo limpio con avatar, badge Nuevo y micro-acciones) */

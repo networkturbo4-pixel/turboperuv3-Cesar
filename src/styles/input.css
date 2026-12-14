@@ -2286,3 +2286,1565 @@ html.dark #mobile-drawer-panel .apple-profile-card {
 #mobile-drawer-panel .apple-profile-card:active {
   transform: scale(0.98);
 }
+
+/* ============================================================================
+   RRHH MONOCHROME HIGH-CONTRAST DESIGN SYSTEM (BuninUX-inspired)
+   Scoped to #tab-rrhh and .rrhh-mono-modal (Light + Warm-Charcoal Dark)
+   ============================================================================ */
+#tab-rrhh,
+.rrhh-mono-modal {
+  --rrhh-surface: var(--surface-light, var(--tn-bg-surface, #ffffff));
+  --rrhh-surface-subtle: var(--surface-light-subtle, var(--tn-bg-elevated, #eef1f5));
+  --rrhh-surface-hover: var(--tn-bg-hover, rgba(15, 23, 42, 0.05));
+  --rrhh-border: var(--tn-border, rgba(15, 23, 42, 0.09));
+  --rrhh-border-strong: var(--tn-border-strong, rgba(15, 23, 42, 0.16));
+  --rrhh-ink: var(--tn-text-primary, #111827);
+  --rrhh-ink-secondary: var(--tn-text-secondary, #4b5565);
+  --rrhh-ink-muted: var(--tn-text-muted, #6b7280);
+  --rrhh-primary-bg: var(--tn-text-primary, #111827);
+  --rrhh-primary-fg: #ffffff;
+  --rrhh-primary-hover: #272d38;
+  --rrhh-danger-bg: #dc2626;
+  --rrhh-danger-fg: #ffffff;
+  --rrhh-danger-hover: #b91c1c;
+  --rrhh-success-fg: #15803d;
+  --rrhh-success-bg: #f0fdf4;
+  --rrhh-success-border: #bbf7d0;
+  --rrhh-warning-fg: #c2410c;
+  --rrhh-warning-bg: #fff7ed;
+  --rrhh-warning-border: #fed7aa;
+  --rrhh-danger-soft-fg: #dc2626;
+  --rrhh-danger-soft-bg: #fef2f2;
+  --rrhh-danger-soft-border: #fecaca;
+}
+
+html.dark #tab-rrhh,
+html.dark .rrhh-mono-modal {
+  --rrhh-surface: var(--surface-dark, var(--tn-bg-surface, #14171f));
+  --rrhh-surface-subtle: var(--surface-dark-subtle, var(--tn-bg-elevated, #1c202b));
+  --rrhh-surface-hover: var(--tn-bg-hover, rgba(238, 240, 245, 0.06));
+  --rrhh-border: var(--tn-border, rgba(238, 240, 245, 0.09));
+  --rrhh-border-strong: var(--tn-border-strong, rgba(238, 240, 245, 0.16));
+  --rrhh-ink: var(--tn-text-primary, #eef0f5);
+  --rrhh-ink-secondary: var(--tn-text-secondary, #a1a8b8);
+  --rrhh-ink-muted: var(--tn-text-muted, #747c8f);
+  --rrhh-primary-bg: #ffffff;
+  --rrhh-primary-fg: var(--bg-dark, #0e1015);
+  --rrhh-primary-hover: #e5e7eb;
+  --rrhh-danger-bg: #f87171;
+  --rrhh-danger-fg: var(--bg-dark, #0e1015);
+  --rrhh-danger-hover: #fca5a5;
+  --rrhh-success-fg: #4ade80;
+  --rrhh-success-bg: rgba(74, 222, 128, 0.1);
+  --rrhh-success-border: rgba(74, 222, 128, 0.24);
+  --rrhh-warning-fg: #fb923c;
+  --rrhh-warning-bg: rgba(251, 146, 60, 0.1);
+  --rrhh-warning-border: rgba(251, 146, 60, 0.24);
+  --rrhh-danger-soft-fg: #f87171;
+  --rrhh-danger-soft-bg: rgba(248, 113, 113, 0.1);
+  --rrhh-danger-soft-border: rgba(248, 113, 113, 0.24);
+}
+
+/* Cards & Surfaces */
+#tab-rrhh .pro-card,
+#tab-rrhh .rrhh-card,
+.rrhh-mono-modal .pro-card,
+.rrhh-mono-modal .rrhh-modal-card {
+  background-color: var(--rrhh-surface) !important;
+  border: 1px solid var(--rrhh-border) !important;
+  border-radius: 12px !important;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.03) !important;
+  color: var(--rrhh-ink);
+}
+
+html.dark #tab-rrhh .pro-card,
+html.dark #tab-rrhh .rrhh-card,
+html.dark .rrhh-mono-modal .pro-card,
+html.dark .rrhh-mono-modal .rrhh-modal-card {
+  box-shadow: none !important;
+}
+
+#tab-rrhh .rrhh-card-active {
+  border: 1.5px solid var(--rrhh-ink) !important;
+}
+
+/* KPI Cards */
+#tab-rrhh .rrhh-kpi {
+  background-color: var(--rrhh-surface);
+  border: 1px solid var(--rrhh-border);
+  border-radius: 12px;
+  padding: 0.95rem 1.05rem;
+  transition: border-color 140ms ease;
+}
+
+#tab-rrhh .rrhh-kpi:hover {
+  border-color: var(--rrhh-border-strong);
+}
+
+#tab-rrhh .rrhh-kpi-highlight {
+  border: 1.5px solid var(--rrhh-ink) !important;
+}
+
+#tab-rrhh .rrhh-kpi-label {
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--rrhh-ink-secondary);
+  letter-spacing: -0.01em;
+}
+
+#tab-rrhh .rrhh-kpi-value {
+  font-size: 1.375rem;
+  font-weight: 700;
+  letter-spacing: -0.025em;
+  font-variant-numeric: tabular-nums;
+  color: var(--rrhh-ink);
+  line-height: 1.2;
+}
+
+#tab-rrhh .rrhh-kpi-caption {
+  font-size: 11px;
+  color: var(--rrhh-ink-muted);
+}
+
+#tab-rrhh .rrhh-icon-box,
+.rrhh-mono-modal .rrhh-icon-box {
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  background-color: var(--mono-surface-subtle, var(--rrhh-surface-subtle));
+  border: 1px solid var(--mono-border-strong, var(--rrhh-border));
+  color: var(--mono-ink, var(--rrhh-ink));
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+/* Signature Monochrome Tabs (Crisp 1.5px solid ink border on active) */
+#tab-rrhh .rrhh-tab-strip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0;
+  background: transparent;
+  border: none;
+}
+
+#tab-rrhh .rrhh-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.475rem 0.85rem;
+  border-radius: 8px;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--rrhh-ink-secondary);
+  background-color: transparent;
+  border: 1.5px solid transparent;
+  white-space: nowrap;
+  flex-shrink: 0;
+  cursor: pointer;
+  transition: color 120ms ease, background-color 120ms ease, border-color 120ms ease;
+}
+
+#tab-rrhh .rrhh-tab:hover:not(.is-active) {
+  color: var(--rrhh-ink);
+  background-color: var(--rrhh-surface-subtle);
+}
+
+#tab-rrhh .rrhh-tab.is-active {
+  color: var(--rrhh-ink);
+  background-color: var(--rrhh-surface);
+  border-color: var(--rrhh-ink);
+  font-weight: 600;
+}
+
+/* Inner Segmented Tabs (Planilla views & area filters) */
+#tab-rrhh .rrhh-seg-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.2rem;
+  border-radius: 10px;
+  background-color: var(--rrhh-surface-subtle);
+  border: 1px solid var(--rrhh-border);
+}
+
+#tab-rrhh .rrhh-seg-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.375rem 0.75rem;
+  border-radius: 7px;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--rrhh-ink-secondary);
+  background: transparent;
+  border: 1.5px solid transparent;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: color 120ms ease, background-color 120ms ease, border-color 120ms ease;
+}
+
+#tab-rrhh .rrhh-seg-btn:hover:not(.is-active) {
+  color: var(--rrhh-ink);
+}
+
+#tab-rrhh .rrhh-seg-btn.is-active {
+  background-color: var(--rrhh-surface);
+  color: var(--rrhh-ink);
+  border-color: var(--rrhh-ink);
+  font-weight: 600;
+}
+
+/* Pill / Chip Filter Buttons */
+#tab-rrhh .rrhh-chip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0.3rem 0.65rem;
+  border-radius: 7px;
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--rrhh-ink-secondary);
+  background-color: var(--rrhh-surface);
+  border: 1px solid var(--rrhh-border);
+  cursor: pointer;
+  transition: all 120ms ease;
+}
+
+#tab-rrhh .rrhh-chip:hover:not(.is-active) {
+  color: var(--rrhh-ink);
+  border-color: var(--rrhh-border-strong);
+  background-color: var(--rrhh-surface-subtle);
+}
+
+#tab-rrhh .rrhh-chip.is-active {
+  background-color: var(--rrhh-primary-bg);
+  color: var(--rrhh-primary-fg);
+  border-color: var(--rrhh-primary-bg);
+  font-weight: 600;
+}
+
+/* 4-Tier Monochrome Button System */
+#tab-rrhh .rrhh-btn-primary,
+.rrhh-mono-modal .rrhh-btn-primary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  padding: 0.5rem 0.95rem;
+  border-radius: 8px;
+  font-size: 12px;
+  font-weight: 600;
+  background-color: var(--rrhh-primary-bg) !important;
+  color: var(--rrhh-primary-fg) !important;
+  border: 1px solid var(--rrhh-primary-bg) !important;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 120ms ease, transform 100ms ease;
+}
+
+#tab-rrhh .rrhh-btn-primary:hover,
+.rrhh-mono-modal .rrhh-btn-primary:hover {
+  background-color: var(--rrhh-primary-hover) !important;
+}
+
+#tab-rrhh .rrhh-btn-outline,
+.rrhh-mono-modal .rrhh-btn-outline {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  padding: 0.5rem 0.9rem;
+  border-radius: 8px;
+  font-size: 12px;
+  font-weight: 500;
+  background-color: var(--rrhh-surface) !important;
+  color: var(--rrhh-ink) !important;
+  border: 1px solid var(--rrhh-border-strong) !important;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 120ms ease, border-color 120ms ease;
+}
+
+#tab-rrhh .rrhh-btn-outline:hover,
+.rrhh-mono-modal .rrhh-btn-outline:hover {
+  background-color: var(--rrhh-surface-subtle) !important;
+  border-color: var(--rrhh-ink) !important;
+}
+
+#tab-rrhh .rrhh-btn-subtle,
+.rrhh-mono-modal .rrhh-btn-subtle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  padding: 0.5rem 0.85rem;
+  border-radius: 8px;
+  font-size: 12px;
+  font-weight: 500;
+  background-color: var(--rrhh-surface-subtle) !important;
+  color: var(--rrhh-ink) !important;
+  border: 1px solid var(--rrhh-border) !important;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 120ms ease, border-color 120ms ease;
+}
+
+#tab-rrhh .rrhh-btn-subtle:hover,
+.rrhh-mono-modal .rrhh-btn-subtle:hover {
+  background-color: var(--rrhh-surface-hover) !important;
+  border-color: var(--rrhh-border-strong) !important;
+}
+
+#tab-rrhh .rrhh-btn-danger,
+.rrhh-mono-modal .rrhh-btn-danger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  padding: 0.5rem 0.9rem;
+  border-radius: 8px;
+  font-size: 12px;
+  font-weight: 600;
+  background-color: var(--rrhh-danger-bg) !important;
+  color: var(--rrhh-danger-fg) !important;
+  border: 1px solid var(--rrhh-danger-bg) !important;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 120ms ease;
+}
+
+#tab-rrhh .rrhh-btn-danger:hover,
+.rrhh-mono-modal .rrhh-btn-danger:hover {
+  background-color: var(--rrhh-danger-hover) !important;
+}
+
+#tab-rrhh .rrhh-icon-action,
+.rrhh-mono-modal .rrhh-icon-action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  background-color: var(--rrhh-surface);
+  border: 1px solid var(--rrhh-border);
+  color: var(--rrhh-ink-secondary);
+  cursor: pointer;
+  transition: all 120ms ease;
+}
+
+#tab-rrhh .rrhh-icon-action:hover,
+.rrhh-mono-modal .rrhh-icon-action:hover {
+  color: var(--rrhh-ink);
+  border-color: var(--rrhh-ink);
+  background-color: var(--rrhh-surface-subtle);
+}
+
+/* Inputs, Selects, Textareas — High-contrast monochrome focus border */
+#tab-rrhh input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+#tab-rrhh select,
+#tab-rrhh textarea,
+.rrhh-mono-modal input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+.rrhh-mono-modal select,
+.rrhh-mono-modal textarea {
+  background-color: var(--rrhh-surface) !important;
+  border: 1px solid var(--rrhh-border-strong) !important;
+  border-radius: 8px !important;
+  color: var(--rrhh-ink) !important;
+  transition: border-color 120ms ease, box-shadow 120ms ease;
+}
+
+#tab-rrhh input:not([type="checkbox"]):not([type="radio"]):focus,
+#tab-rrhh select:focus,
+#tab-rrhh textarea:focus,
+.rrhh-mono-modal input:not([type="checkbox"]):not([type="radio"]):focus,
+.rrhh-mono-modal select:focus,
+.rrhh-mono-modal textarea:focus {
+  outline: none !important;
+  border-color: var(--rrhh-ink) !important;
+  box-shadow: 0 0 0 1px var(--rrhh-ink) !important;
+}
+
+#tab-rrhh #payroll-period-input,
+#tab-rrhh #comm-filter-vendor,
+#tab-rrhh #comm-filter-period {
+  border: none !important;
+  box-shadow: none !important;
+  background-color: transparent !important;
+}
+
+/* Monochrome Tables */
+#tab-rrhh table {
+  border-collapse: separate;
+  border-spacing: 0;
+}
+
+#tab-rrhh table thead {
+  background-color: var(--rrhh-surface-subtle) !important;
+  border-bottom: 1px solid var(--rrhh-border) !important;
+}
+
+#tab-rrhh table thead th {
+  color: var(--rrhh-ink-secondary) !important;
+  font-weight: 600 !important;
+  font-size: 11px !important;
+  letter-spacing: 0.01em !important;
+  text-transform: none !important;
+  border-bottom: 1px solid var(--rrhh-border) !important;
+}
+
+#tab-rrhh table tbody tr {
+  transition: background-color 110ms ease;
+}
+
+#tab-rrhh table tbody tr:hover {
+  background-color: var(--rrhh-surface-subtle) !important;
+}
+
+#tab-rrhh table tbody td {
+  border-bottom: 1px solid var(--rrhh-border) !important;
+}
+
+#tab-rrhh table tbody tr:last-child td {
+  border-bottom: none !important;
+}
+
+#tab-rrhh table tfoot {
+  background-color: var(--rrhh-surface-subtle) !important;
+  border-top: 1.5px solid var(--rrhh-border-strong) !important;
+}
+
+/* Semantic Status Badges (Default / Success / Warning / Danger) */
+#tab-rrhh .rrhh-badge,
+.rrhh-mono-modal .rrhh-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.2rem 0.55rem;
+  border-radius: 6px;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.25;
+  white-space: nowrap;
+  border: 1px solid var(--rrhh-border);
+  background-color: var(--rrhh-surface-subtle);
+  color: var(--rrhh-ink);
+}
+
+#tab-rrhh .rrhh-badge-success,
+.rrhh-mono-modal .rrhh-badge-success {
+  background-color: var(--rrhh-success-bg);
+  color: var(--rrhh-success-fg);
+  border-color: var(--rrhh-success-border);
+}
+
+#tab-rrhh .rrhh-badge-warning,
+.rrhh-mono-modal .rrhh-badge-warning {
+  background-color: var(--rrhh-warning-bg);
+  color: var(--rrhh-warning-fg);
+  border-color: var(--rrhh-warning-border);
+}
+
+#tab-rrhh .rrhh-badge-danger,
+.rrhh-mono-modal .rrhh-badge-danger {
+  background-color: var(--rrhh-danger-soft-bg);
+  color: var(--rrhh-danger-soft-fg);
+  border-color: var(--rrhh-danger-soft-border);
+}
+
+/* Monochrome List Items (Offcanvas / Dropdowns) */
+#tab-rrhh .rrhh-menu-item {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.65rem 0.85rem;
+  border-radius: 8px;
+  background-color: var(--rrhh-surface);
+  border: 1px solid var(--rrhh-border);
+  color: var(--rrhh-ink);
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: border-color 120ms ease, background-color 120ms ease;
+}
+
+#tab-rrhh .rrhh-menu-item:hover {
+  background-color: var(--rrhh-surface-subtle);
+  border-color: var(--rrhh-ink);
+}
+
+#tab-rrhh .rrhh-dropdown {
+  background-color: var(--rrhh-surface) !important;
+  border: 1px solid var(--rrhh-border-strong) !important;
+  border-radius: 10px !important;
+  box-shadow: 0 10px 28px -8px rgba(0, 0, 0, 0.16) !important;
+}
+
+html.dark #tab-rrhh .rrhh-dropdown {
+  box-shadow: 0 14px 36px -8px rgba(0, 0, 0, 0.7) !important;
+}
+
+/* Brand primary button override inside RRHH modals for consistent monochrome dialog CTA */
+.rrhh-mono-modal .btn-brand-primary {
+  background: var(--rrhh-primary-bg) !important;
+  color: var(--rrhh-primary-fg) !important;
+  border: 1px solid var(--rrhh-primary-bg) !important;
+  border-radius: 8px !important;
+  box-shadow: none !important;
+}
+
+.rrhh-mono-modal .btn-brand-primary:hover {
+  background: var(--rrhh-primary-hover) !important;
+}
+
+/* Recessed inner info strips */
+#tab-rrhh .rrhh-subtle-box,
+.rrhh-mono-modal .rrhh-subtle-box {
+  background-color: var(--rrhh-surface-subtle);
+  border: 1px solid var(--rrhh-border);
+  border-radius: 8px;
+}
+
+/* ============================================================================
+   GLOBAL MONOCHROME HIGH-CONTRAST SYSTEM
+   Modals · Confirmation Dialogs · Form Fields · Selectors (Light & Warm Dark)
+   ============================================================================ */
+:root {
+  --mono-surface: var(--surface-light, var(--tn-bg-surface, #ffffff));
+  --mono-surface-subtle: var(--surface-light-subtle, var(--tn-bg-elevated, #eef1f5));
+  --mono-surface-hover: var(--tn-bg-hover, rgba(15, 23, 42, 0.05));
+  --mono-border: var(--tn-border, rgba(15, 23, 42, 0.09));
+  --mono-border-strong: var(--tn-border-strong, rgba(15, 23, 42, 0.16));
+  --mono-ink: var(--tn-text-primary, #111827);
+  --mono-ink-secondary: var(--tn-text-secondary, #4b5565);
+  --mono-ink-muted: var(--tn-text-muted, #6b7280);
+  --mono-primary-bg: var(--tn-text-primary, #111827);
+  --mono-primary-fg: #ffffff;
+  --mono-primary-hover: #272d38;
+  --mono-danger-bg: #dc2626;
+  --mono-danger-fg: #ffffff;
+  --mono-danger-hover: #b91c1c;
+}
+
+html.dark {
+  --mono-surface: var(--surface-dark, var(--tn-bg-surface, #14171f));
+  --mono-surface-subtle: var(--surface-dark-subtle, var(--tn-bg-elevated, #1c202b));
+  --mono-surface-hover: var(--tn-bg-hover, rgba(238, 240, 245, 0.06));
+  --mono-border: var(--tn-border, rgba(238, 240, 245, 0.09));
+  --mono-border-strong: var(--tn-border-strong, rgba(238, 240, 245, 0.16));
+  --mono-ink: var(--tn-text-primary, #eef0f5);
+  --mono-ink-secondary: var(--tn-text-secondary, #a1a8b8);
+  --mono-ink-muted: var(--tn-text-muted, #747c8f);
+  --mono-primary-bg: #ffffff;
+  --mono-primary-fg: var(--bg-dark, #0e1015);
+  --mono-primary-hover: #e5e7eb;
+  --mono-danger-bg: #f87171;
+  --mono-danger-fg: var(--bg-dark, #0e1015);
+  --mono-danger-hover: #fca5a5;
+}
+
+/* 1. ALL MODALS (Overrides legacy tn-modal-style-* specificity cleanly) */
+html .fixed[id*="modal"] > .pro-card,
+html .fixed[id^="modal-"] > .pro-card,
+html .fixed[id$="-modal"] > .pro-card,
+html .fixed[role="dialog"] > .pro-card,
+html[class*="tn-modal-style-"] .fixed[id*="modal"] > .pro-card,
+html[class*="tn-modal-style-"] .fixed[id^="modal-"] > .pro-card,
+html[class*="tn-modal-style-"] .fixed[id$="-modal"] > .pro-card,
+html[class*="tn-modal-style-"] .fixed[role="dialog"] > .pro-card,
+html .rrhh-mono-modal > .pro-card {
+  background-color: var(--mono-surface) !important;
+  border: 1px solid var(--mono-border-strong) !important;
+  border-radius: 12px !important;
+  box-shadow: 0 20px 44px -16px rgba(0, 0, 0, 0.22) !important;
+  color: var(--mono-ink);
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+html.dark .fixed[id*="modal"] > .pro-card,
+html.dark .fixed[id^="modal-"] > .pro-card,
+html.dark .fixed[id$="-modal"] > .pro-card,
+html.dark .fixed[role="dialog"] > .pro-card,
+html.dark[class*="tn-modal-style-"] .fixed[id*="modal"] > .pro-card,
+html.dark[class*="tn-modal-style-"] .fixed[id^="modal-"] > .pro-card,
+html.dark[class*="tn-modal-style-"] .fixed[id$="-modal"] > .pro-card,
+html.dark[class*="tn-modal-style-"] .fixed[role="dialog"] > .pro-card,
+html.dark .rrhh-mono-modal > .pro-card {
+  background-color: var(--mono-surface) !important;
+  border-color: var(--mono-border-strong) !important;
+  box-shadow: 0 24px 54px -16px rgba(0, 0, 0, 0.78) !important;
+}
+
+/* Modal primary CTA buttons */
+.fixed[id*="modal"] .btn-brand-primary,
+.fixed[id^="modal-"] .btn-brand-primary,
+.fixed[id$="-modal"] .btn-brand-primary,
+.fixed[role="dialog"] .btn-brand-primary {
+  background: var(--mono-primary-bg) !important;
+  color: var(--mono-primary-fg) !important;
+  border: 1px solid var(--mono-primary-bg) !important;
+  border-radius: 8px !important;
+  box-shadow: none !important;
+}
+
+.fixed[id*="modal"] .btn-brand-primary:hover,
+.fixed[id^="modal-"] .btn-brand-primary:hover,
+.fixed[id$="-modal"] .btn-brand-primary:hover,
+.fixed[role="dialog"] .btn-brand-primary:hover {
+  background: var(--mono-primary-hover) !important;
+}
+
+/* 2. ALL CONFIRMATION MODALS (BuninUX High-Contrast Dialog Pattern) */
+.tn-confirm-card,
+.tn-confirm-classic,
+.tn-confirm-glass,
+.tn-confirm-minimal,
+.tn-confirm-accent-top,
+.tn-confirm-split-footer,
+.tn-confirm-compact-sheet {
+  background-color: var(--mono-surface) !important;
+  border: 1px solid var(--mono-border-strong) !important;
+  border-radius: 12px !important;
+  box-shadow: 0 20px 44px -16px rgba(0, 0, 0, 0.24) !important;
+  color: var(--mono-ink) !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+html.dark .tn-confirm-card,
+html.dark .tn-confirm-classic,
+html.dark .tn-confirm-glass,
+html.dark .tn-confirm-minimal,
+html.dark .tn-confirm-accent-top,
+html.dark .tn-confirm-split-footer,
+html.dark .tn-confirm-compact-sheet {
+  box-shadow: 0 24px 54px -16px rgba(0, 0, 0, 0.8) !important;
+}
+
+.tn-confirm-accent-top {
+  border-top: 2px solid var(--mono-ink) !important;
+}
+
+.tn-confirm-card .tn-confirm-footer {
+  background-color: var(--mono-surface-subtle) !important;
+  border-top: 1px solid var(--mono-border) !important;
+}
+
+.tn-confirm-btn-cancel {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 2.15rem;
+  padding: 0 0.9rem;
+  border-radius: 8px;
+  font-size: 12px;
+  font-weight: 500;
+  background-color: var(--mono-surface);
+  color: var(--mono-ink);
+  border: 1px solid var(--mono-border-strong);
+  cursor: pointer;
+  transition: background-color 120ms ease, border-color 120ms ease;
+}
+
+.tn-confirm-btn-cancel:hover {
+  background-color: var(--mono-surface-hover);
+  border-color: var(--mono-ink);
+}
+
+.tn-confirm-btn-ok {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 2.15rem;
+  padding: 0 0.95rem;
+  border-radius: 8px;
+  font-size: 12px;
+  font-weight: 600;
+  background-color: var(--mono-primary-bg);
+  color: var(--mono-primary-fg);
+  border: 1px solid var(--mono-primary-bg);
+  cursor: pointer;
+  transition: background-color 120ms ease;
+}
+
+.tn-confirm-btn-ok:hover {
+  background-color: var(--mono-primary-hover);
+}
+
+.tn-confirm-btn-danger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 2.15rem;
+  padding: 0 0.95rem;
+  border-radius: 8px;
+  font-size: 12px;
+  font-weight: 600;
+  background-color: var(--mono-danger-bg);
+  color: var(--mono-danger-fg);
+  border: 1px solid var(--mono-danger-bg);
+  cursor: pointer;
+  transition: background-color 120ms ease;
+}
+
+.tn-confirm-btn-danger:hover {
+  background-color: var(--mono-danger-hover);
+}
+
+/* 3. GLOBAL FORM FIELDS (Inputs, Textareas, Checkboxes, Radios) */
+input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]):not([type="file"]):not([type="hidden"]):not(.bg-transparent):not([data-raw-input]),
+textarea:not(.bg-transparent):not([data-raw-input]) {
+  background-color: var(--mono-surface) !important;
+  border: 1px solid var(--mono-border-strong) !important;
+  border-radius: 8px !important;
+  color: var(--mono-ink) !important;
+  transition: border-color 120ms ease, box-shadow 120ms ease, background-color 120ms ease;
+}
+
+input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]):not([type="file"]):not([type="hidden"])::placeholder,
+textarea::placeholder {
+  color: var(--mono-ink-muted) !important;
+}
+
+input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]):not([type="file"]):not([type="hidden"]):not(.bg-transparent):hover:not(:disabled):not(:focus),
+textarea:not(.bg-transparent):hover:not(:disabled):not(:focus) {
+  border-color: var(--mono-ink-muted) !important;
+}
+
+input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]):not([type="file"]):not([type="hidden"]):not(.bg-transparent):focus,
+textarea:not(.bg-transparent):focus {
+  outline: none !important;
+  border-color: var(--mono-ink) !important;
+  box-shadow: 0 0 0 1px var(--mono-ink) !important;
+}
+
+input:disabled,
+textarea:disabled,
+select:disabled {
+  background-color: var(--mono-surface-subtle) !important;
+  color: var(--mono-ink-muted) !important;
+  cursor: not-allowed;
+  opacity: 0.72;
+}
+
+/* Monochrome Checkboxes & Radios */
+input[type="checkbox"]:not(.sr-only),
+input[type="radio"]:not(.sr-only) {
+  accent-color: var(--mono-ink);
+  cursor: pointer;
+}
+
+/* 4. GLOBAL SELECTORS (Select & Options with Crisp Monochrome Chevron) */
+select:not(.bg-transparent):not([multiple]):not([data-raw-select]) {
+  appearance: none;
+  -webkit-appearance: none;
+  -moz-appearance: none;
+  background-color: var(--mono-surface) !important;
+  border: 1px solid var(--mono-border-strong) !important;
+  border-radius: 8px !important;
+  color: var(--mono-ink) !important;
+  padding-right: 2rem !important;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%235c5c59' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'%3E%3C/polyline%3E%3C/svg%3E") !important;
+  background-repeat: no-repeat !important;
+  background-position: right 0.6rem center !important;
+  background-size: 13px 13px !important;
+  cursor: pointer;
+  transition: border-color 120ms ease, box-shadow 120ms ease, background-color 120ms ease;
+}
+
+html.dark select:not(.bg-transparent):not([multiple]):not([data-raw-select]) {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%23a8a6a1' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'%3E%3C/polyline%3E%3C/svg%3E") !important;
+}
+
+select:not(.bg-transparent):not([multiple]):hover:not(:disabled):not(:focus) {
+  border-color: var(--mono-ink-muted) !important;
+}
+
+select:not(.bg-transparent):not([multiple]):focus {
+  outline: none !important;
+  border-color: var(--mono-ink) !important;
+  box-shadow: 0 0 0 1px var(--mono-ink) !important;
+}
+
+select option,
+select optgroup {
+  background-color: var(--mono-surface);
+  color: var(--mono-ink);
+}
+
+/* ============================================================================
+   5. OFFCANVAS GLOBAL FIX — FULL ADAPTIVE HEIGHT + MONOCHROME FOOTER
+   ============================================================================ */
+.tn-pc-offcanvas-backdrop {
+  background-color: rgba(0, 0, 0, 0.58) !important;
+  backdrop-filter: blur(4px) !important;
+  -webkit-backdrop-filter: blur(4px) !important;
+  padding: 8px !important;
+  display: flex;
+  align-items: stretch;
+  justify-content: flex-end;
+}
+
+.tn-pc-offcanvas-backdrop.hidden {
+  display: none !important;
+}
+
+html .tn-pc-offcanvas,
+html .tn-pc-offcanvas.pro-card,
+html[class*="tn-modal-style-"] .tn-pc-offcanvas.pro-card {
+  background-color: var(--mono-surface) !important;
+  border: 1px solid var(--mono-border-strong) !important;
+  border-radius: 14px !important;
+  box-shadow: 0 24px 54px -16px rgba(0, 0, 0, 0.35) !important;
+  display: flex !important;
+  flex-direction: column !important;
+  overflow: hidden !important;
+}
+
+html.dark .tn-pc-offcanvas,
+html.dark .tn-pc-offcanvas.pro-card,
+html.dark[class*="tn-modal-style-"] .tn-pc-offcanvas.pro-card {
+  box-shadow: 0 24px 60px -16px rgba(0, 0, 0, 0.85) !important;
+}
+
+@media (max-width: 639px) {
+  .tn-pc-offcanvas-backdrop {
+    align-items: flex-end !important;
+    justify-content: center !important;
+    padding: 8px 8px calc(8px + env(safe-area-inset-bottom, 0px)) 8px !important;
+  }
+  html .tn-pc-offcanvas,
+  html .tn-pc-offcanvas.pro-card {
+    width: 100% !important;
+    max-width: 100% !important;
+    min-height: 78dvh !important;
+    max-height: calc(100dvh - 16px - env(safe-area-inset-bottom, 0px)) !important;
+    height: auto !important;
+    border-radius: 16px !important;
+  }
+  .tn-pc-offcanvas form > div:last-child button[type="submit"],
+  .tn-pc-offcanvas > div:last-child .btn-brand-primary {
+    border-radius: 8px !important;
+    min-height: 40px !important;
+  }
+}
+
+@media (min-width: 640px) {
+  html .tn-pc-offcanvas,
+  html .tn-pc-offcanvas.pro-card,
+  html[class*="tn-modal-style-"] .tn-pc-offcanvas.pro-card {
+    width: min(440px, calc(100vw - 16px)) !important;
+    max-width: min(440px, calc(100vw - 16px)) !important;
+    height: calc(100dvh - 16px) !important;
+    max-height: calc(100dvh - 16px) !important;
+    min-height: calc(100dvh - 16px) !important;
+    margin-left: auto !important;
+    border-radius: 14px !important;
+  }
+  html .tn-pc-offcanvas.tn-pc-offcanvas-wide,
+  html .tn-pc-offcanvas.tn-pc-offcanvas-wide.pro-card {
+    width: min(580px, calc(100vw - 16px)) !important;
+    max-width: min(580px, calc(100vw - 16px)) !important;
+  }
+}
+
+/* Fix Offcanvas Header & Bottom Footer strip (eliminates mismatched slate/blue footer) */
+.tn-pc-offcanvas > div:first-child {
+  background-color: var(--mono-surface) !important;
+  border-bottom: 1px solid var(--mono-border) !important;
+}
+
+.tn-pc-offcanvas > div:last-child,
+.tn-pc-offcanvas form > div:last-child {
+  background-color: var(--mono-surface-subtle) !important;
+  border-top: 1px solid var(--mono-border) !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+.tn-pc-offcanvas > div:last-child button[type="button"],
+.tn-pc-offcanvas form > div:last-child button[type="button"] {
+  border-radius: 8px !important;
+  background-color: var(--mono-surface) !important;
+  color: var(--mono-ink) !important;
+  border: 1px solid var(--mono-border-strong) !important;
+  padding: 0.5rem 0.95rem !important;
+  font-weight: 500 !important;
+}
+
+.tn-pc-offcanvas > div:last-child button[type="button"]:hover,
+.tn-pc-offcanvas form > div:last-child button[type="button"]:hover {
+  background-color: var(--mono-surface-hover) !important;
+  border-color: var(--mono-ink) !important;
+}
+
+.tn-pc-offcanvas > div:last-child .btn-brand-primary,
+.tn-pc-offcanvas > div:last-child .rrhh-btn-primary,
+.tn-pc-offcanvas form > div:last-child button[type="submit"],
+.tn-pc-offcanvas form > div:last-child .rrhh-btn-primary {
+  border-radius: 8px !important;
+  background-color: var(--mono-primary-bg) !important;
+  background-image: none !important;
+  color: var(--mono-primary-fg) !important;
+  border: 1px solid var(--mono-primary-bg) !important;
+  padding: 0.5rem 1.05rem !important;
+  font-weight: 600 !important;
+  box-shadow: none !important;
+}
+
+.tn-pc-offcanvas > div:last-child .btn-brand-primary:hover,
+.tn-pc-offcanvas > div:last-child .rrhh-btn-primary:hover,
+.tn-pc-offcanvas form > div:last-child button[type="submit"]:hover,
+.tn-pc-offcanvas form > div:last-child .rrhh-btn-primary:hover {
+  background-color: var(--mono-primary-hover) !important;
+}
+
+/* ============================================================================
+   6. GLOBAL MONOCHROME TABLES (Clean Material / BuninUX Table System)
+   ============================================================================ */
+.pro-card table,
+table.tn-table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.pro-card table thead,
+table.tn-table thead {
+  background-color: var(--mono-surface-subtle) !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+.pro-card table thead th,
+table.tn-table thead th {
+  background-color: var(--mono-surface-subtle) !important;
+  color: var(--mono-ink-secondary) !important;
+  font-size: 11px !important;
+  font-weight: 600 !important;
+  letter-spacing: 0.01em !important;
+  text-transform: none !important;
+  border-bottom: 1px solid var(--mono-border) !important;
+  white-space: nowrap;
+}
+
+.pro-card table tbody tr,
+table.tn-table tbody tr {
+  background-color: transparent;
+  transition: background-color 110ms ease;
+}
+
+.pro-card table tbody tr:hover,
+table.tn-table tbody tr:hover {
+  background-color: var(--mono-surface-subtle) !important;
+}
+
+.pro-card table tbody td,
+table.tn-table tbody td {
+  border-bottom: 1px solid var(--mono-border) !important;
+  color: var(--mono-ink);
+  vertical-align: middle;
+}
+
+.pro-card table tbody tr:last-child td,
+table.tn-table tbody tr:last-child td {
+  border-bottom: none !important;
+}
+
+.pro-card table tfoot,
+table.tn-table tfoot {
+  background-color: var(--mono-surface-subtle) !important;
+  border-top: 1.5px solid var(--mono-border-strong) !important;
+  color: var(--mono-ink) !important;
+}
+
+.pro-card table tfoot td,
+.pro-card table tfoot th,
+table.tn-table tfoot td,
+table.tn-table tfoot th {
+  background-color: var(--mono-surface-subtle) !important;
+  border-top: 1px solid var(--mono-border-strong) !important;
+}
+
+/* ============================================================================
+   7. MATERIAL DESIGN 3 — MODERN DATE, TIME & MONTH PICKER
+   ============================================================================ */
+input[type="date"],
+input[type="time"],
+input[type="month"] {
+  cursor: pointer;
+}
+
+input[type="date"]::-webkit-calendar-picker-indicator,
+input[type="time"]::-webkit-calendar-picker-indicator,
+input[type="month"]::-webkit-calendar-picker-indicator {
+  cursor: pointer;
+  opacity: 0.65;
+  transition: opacity 120ms ease;
+}
+
+html.dark input[type="date"]::-webkit-calendar-picker-indicator,
+html.dark input[type="time"]::-webkit-calendar-picker-indicator,
+html.dark input[type="month"]::-webkit-calendar-picker-indicator {
+  filter: invert(0.92);
+}
+
+input.m3-picker-open {
+  border-color: var(--mono-ink) !important;
+  box-shadow: 0 0 0 1px var(--mono-ink) !important;
+}
+
+.m3-picker-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 650;
+  background-color: transparent;
+}
+
+@media (max-width: 639px) {
+  .m3-picker-overlay {
+    background-color: rgba(0, 0, 0, 0.55);
+    backdrop-filter: blur(3px);
+    -webkit-backdrop-filter: blur(3px);
+  }
+}
+
+.m3-picker-popover {
+  position: fixed;
+  width: min(312px, calc(100vw - 24px));
+  background-color: var(--mono-surface);
+  border: 1px solid var(--mono-border-strong);
+  border-radius: 16px;
+  box-shadow: 0 22px 48px -12px rgba(0, 0, 0, 0.28);
+  color: var(--mono-ink);
+  overflow: hidden;
+  user-select: none;
+  animation: m3PopIn 150ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+html.dark .m3-picker-popover {
+  box-shadow: 0 26px 56px -12px rgba(0, 0, 0, 0.85);
+}
+
+@keyframes m3PopIn {
+  from { opacity: 0; transform: scale(0.96) translateY(-4px); }
+  to { opacity: 1; transform: scale(1) translateY(0); }
+}
+
+.m3-header {
+  padding: 14px 18px 12px;
+  background-color: var(--mono-surface-subtle);
+  border-bottom: 1px solid var(--mono-border);
+}
+
+.m3-eyebrow {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--mono-ink-muted);
+  letter-spacing: 0.02em;
+  margin-bottom: 4px;
+}
+
+.m3-title {
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: var(--mono-ink);
+  line-height: 1.2;
+}
+
+.m3-nav {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 14px 6px;
+}
+
+.m3-month-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--mono-ink);
+  background: transparent;
+  border: 1px solid transparent;
+  cursor: pointer;
+  transition: background-color 120ms ease;
+}
+
+.m3-month-toggle:hover {
+  background-color: var(--mono-surface-subtle);
+}
+
+.m3-nav-arrows {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.m3-nav-btn {
+  width: 30px;
+  height: 30px;
+  border-radius: 9999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--mono-ink-secondary);
+  background: transparent;
+  border: none;
+  cursor: pointer;
+  transition: background-color 120ms ease, color 120ms ease;
+}
+
+.m3-nav-btn:hover {
+  background-color: var(--mono-surface-subtle);
+  color: var(--mono-ink);
+}
+
+.m3-body {
+  padding: 6px 14px 12px;
+}
+
+.m3-weekdays {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  text-align: center;
+  margin-bottom: 4px;
+}
+
+.m3-weekdays span {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--mono-ink-muted);
+  height: 28px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.m3-days-grid {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 2px;
+  justify-items: center;
+}
+
+.m3-day-cell {
+  width: 36px;
+  height: 36px;
+  border-radius: 9999px;
+  font-size: 12px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--mono-ink);
+  background: transparent;
+  border: 1.5px solid transparent;
+  cursor: pointer;
+  transition: background-color 110ms ease, border-color 110ms ease, color 110ms ease;
+}
+
+.m3-day-cell:hover:not(.is-outside):not(.is-selected) {
+  background-color: var(--mono-surface-subtle);
+}
+
+.m3-day-cell.is-outside {
+  color: var(--mono-ink-muted);
+  opacity: 0.4;
+  cursor: default;
+}
+
+.m3-day-cell.is-today:not(.is-selected) {
+  border-color: var(--mono-ink);
+  font-weight: 700;
+}
+
+.m3-day-cell.is-selected {
+  background-color: var(--mono-primary-bg);
+  color: var(--mono-primary-fg);
+  font-weight: 700;
+}
+
+.m3-years-grid,
+.m3-months-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+  padding: 6px 0;
+}
+
+.m3-year-btn,
+.m3-month-cell {
+  height: 36px;
+  border-radius: 9999px;
+  font-size: 12px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  color: var(--mono-ink);
+  background: transparent;
+  border: 1.5px solid transparent;
+  cursor: pointer;
+  transition: all 110ms ease;
+}
+
+.m3-year-btn:hover:not(.is-selected),
+.m3-month-cell:hover:not(.is-selected) {
+  background-color: var(--mono-surface-subtle);
+}
+
+.m3-month-cell.is-today:not(.is-selected) {
+  border-color: var(--mono-ink);
+  font-weight: 700;
+}
+
+.m3-year-btn.is-selected,
+.m3-month-cell.is-selected {
+  background-color: var(--mono-primary-bg);
+  color: var(--mono-primary-fg);
+  font-weight: 700;
+}
+
+/* Material 3 Time Picker — Digital Readout + Interactive Clock Dial */
+.m3-time-display {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  margin-top: 6px;
+}
+
+.m3-time-box {
+  min-width: 72px;
+  height: 52px;
+  border-radius: 10px;
+  font-size: 28px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background-color: var(--mono-surface);
+  color: var(--mono-ink-secondary);
+  border: 1.5px solid var(--mono-border);
+  cursor: pointer;
+  transition: all 120ms ease;
+}
+
+.m3-time-box.is-active {
+  background-color: var(--mono-primary-bg);
+  color: var(--mono-primary-fg);
+  border-color: var(--mono-primary-bg);
+}
+
+.m3-time-colon {
+  font-size: 26px;
+  font-weight: 700;
+  color: var(--mono-ink-muted);
+}
+
+.m3-clock-face {
+  position: relative;
+  width: 224px;
+  height: 224px;
+  border-radius: 9999px;
+  background-color: var(--mono-surface-subtle);
+  border: 1px solid var(--mono-border);
+  margin-top: 6px;
+  touch-action: none;
+}
+
+.m3-clock-center {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 8px;
+  height: 8px;
+  border-radius: 9999px;
+  background-color: var(--mono-primary-bg);
+  transform: translate(-50%, -50%);
+  z-index: 3;
+}
+
+.m3-clock-hand {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 2px;
+  background-color: var(--mono-primary-bg);
+  transform-origin: bottom center;
+  z-index: 1;
+  pointer-events: none;
+  transition: transform 140ms cubic-bezier(0.22, 1, 0.36, 1), height 140ms ease;
+}
+
+.m3-clock-tip {
+  position: absolute;
+  top: -15px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 30px;
+  height: 30px;
+  border-radius: 9999px;
+  background-color: var(--mono-primary-bg);
+}
+
+.m3-clock-num {
+  position: absolute;
+  width: 30px;
+  height: 30px;
+  border-radius: 9999px;
+  transform: translate(-50%, -50%);
+  font-size: 12px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--mono-ink);
+  background: transparent;
+  border: none;
+  cursor: pointer;
+  z-index: 2;
+  transition: color 100ms ease;
+}
+
+.m3-clock-num.is-inner {
+  font-size: 11px;
+  color: var(--mono-ink-secondary);
+}
+
+.m3-clock-num.is-selected {
+  color: var(--mono-primary-fg);
+  font-weight: 700;
+}
+
+.m3-time-presets {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 5px;
+  width: 100%;
+}
+
+.m3-preset-chip {
+  padding: 4px 8px;
+  border-radius: 6px;
+  font-size: 11px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  background-color: var(--mono-surface-subtle);
+  color: var(--mono-ink-secondary);
+  border: 1px solid var(--mono-border);
+  cursor: pointer;
+  transition: all 110ms ease;
+}
+
+.m3-preset-chip:hover {
+  color: var(--mono-ink);
+  border-color: var(--mono-ink);
+}
+
+.m3-preset-chip.is-active {
+  background-color: var(--mono-primary-bg);
+  color: var(--mono-primary-fg);
+  border-color: var(--mono-primary-bg);
+}
+
+.m3-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 14px;
+  background-color: var(--mono-surface-subtle);
+  border-top: 1px solid var(--mono-border);
+}
+
+.m3-text-btn {
+  padding: 5px 8px;
+  border-radius: 6px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--mono-ink-secondary);
+  background: transparent;
+  border: none;
+  cursor: pointer;
+  transition: color 110ms ease, background-color 110ms ease;
+}
+
+.m3-text-btn:hover {
+  color: var(--mono-ink);
+  background-color: var(--mono-surface-hover);
+}
+
+.m3-btn-cancel {
+  padding: 5px 10px;
+  border-radius: 8px;
+  font-size: 11px;
+  font-weight: 500;
+  background-color: var(--mono-surface);
+  color: var(--mono-ink);
+  border: 1px solid var(--mono-border-strong);
+  cursor: pointer;
+}
+
+.m3-btn-cancel:hover {
+  border-color: var(--mono-ink);
+}
+
+.m3-btn-ok {
+  padding: 5px 12px;
+  border-radius: 8px;
+  font-size: 11px;
+  font-weight: 600;
+  background-color: var(--mono-primary-bg);
+  color: var(--mono-primary-fg);
+  border: 1px solid var(--mono-primary-bg);
+  cursor: pointer;
+}
+
+.m3-btn-ok:hover {
+  background-color: var(--mono-primary-hover);
+}
+
+/* ============================================================================
+   8. GLOBAL ADMIN MONOCHROME SYSTEM (ALL MAIN MODULES — EXCLUDING APARTADOS)
+   Applies to body.tn-mono-admin (public/index.html) across all main tabs,
+   excluding #tab-messages, #tab-mail, and standalone apartados (*.html).
+   ============================================================================ */
+body.tn-mono-admin section[id^="tab-"]:not(#tab-messages):not(#tab-mail) .pro-card {
+  background-color: var(--mono-surface) !important;
+  border: 1px solid var(--mono-border) !important;
+  border-radius: 12px !important;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.03) !important;
+  color: var(--mono-ink);
+}
+
+html.dark body.tn-mono-admin section[id^="tab-"]:not(#tab-messages):not(#tab-mail) .pro-card {
+  box-shadow: none !important;
+}
+
+/* Override legacy #tab-config 24px/14px radii so Config matches the global monochrome system */
+body.tn-mono-admin #tab-config .pro-card {
+  border-radius: 12px !important;
+  border: 1px solid var(--mono-border) !important;
+}
+
+body.tn-mono-admin #tab-config input:not([type="checkbox"]):not([type="radio"]):not([type="color"]):not([type="file"]),
+body.tn-mono-admin #tab-config select,
+body.tn-mono-admin #tab-config textarea {
+  border-radius: 8px !important;
+}
+
+/* Signature Monochrome Sub-Tab Strips across ALL main modules */
+body.tn-mono-admin section[id^="tab-"]:not(#tab-messages):not(#tab-mail) .tn-mobile-tabs-strip {
+  background: transparent !important;
+  border: none !important;
+  padding: 0 !important;
+  gap: 0.25rem;
+}
+
+body.tn-mono-admin section[id^="tab-"]:not(#tab-messages):not(#tab-mail) .tn-mobile-tabs-strip > button {
+  border-radius: 8px !important;
+  border: 1.5px solid transparent !important;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--mono-ink-secondary);
+  background: transparent;
+  box-shadow: none !important;
+  transition: color 120ms ease, background-color 120ms ease, border-color 120ms ease;
+}
+
+body.tn-mono-admin section[id^="tab-"]:not(#tab-messages):not(#tab-mail) .tn-mobile-tabs-strip > button:hover:not(.is-active):not(.btn-brand-primary) {
+  color: var(--mono-ink) !important;
+  background-color: var(--mono-surface-subtle) !important;
+}
+
+body.tn-mono-admin section[id^="tab-"]:not(#tab-messages):not(#tab-mail) .tn-mobile-tabs-strip > button.btn-brand-primary,
+body.tn-mono-admin section[id^="tab-"]:not(#tab-messages):not(#tab-mail) .tn-mobile-tabs-strip > button.is-active {
+  background: var(--mono-surface) !important;
+  background-image: none !important;
+  color: var(--mono-ink) !important;
+  border: 1.5px solid var(--mono-ink) !important;
+  font-weight: 600 !important;
+  box-shadow: none !important;
+}
+
+/* Primary Action Buttons across ALL main modules (inverted monochrome) */
+body.tn-mono-admin section[id^="tab-"]:not(#tab-messages):not(#tab-mail) .btn-brand-primary:not(.tn-mobile-tabs-strip > button),
+body.tn-mono-admin section[id^="tab-"]:not(#tab-messages):not(#tab-mail) .tn-btn-primary {
+  background: var(--mono-primary-bg) !important;
+  background-image: none !important;
+  color: var(--mono-primary-fg) !important;
+  border: 1px solid var(--mono-primary-bg) !important;
+  border-radius: 8px !important;
+  box-shadow: none !important;
+  font-weight: 600;
+}
+
+body.tn-mono-admin section[id^="tab-"]:not(#tab-messages):not(#tab-mail) .btn-brand-primary:not(.tn-mobile-tabs-strip > button):hover,
+body.tn-mono-admin section[id^="tab-"]:not(#tab-messages):not(#tab-mail) .tn-btn-primary:hover {
+  background: var(--mono-primary-hover) !important;
+  filter: none !important;
+}
+
+/* Secondary / Outline / Icon / Badge primitives inside main admin */
+body.tn-mono-admin .tn-btn-secondary {
+  background-color: var(--mono-surface) !important;
+  color: var(--mono-ink) !important;
+  border: 1px solid var(--mono-border-strong) !important;
+  border-radius: 8px !important;
+}
+
+body.tn-mono-admin .tn-btn-secondary:hover:not(:disabled) {
+  background-color: var(--mono-surface-subtle) !important;
+  border-color: var(--mono-ink) !important;
+}
+
+body.tn-mono-admin .tn-icon-btn {
+  border-radius: 8px !important;
+  background-color: var(--mono-surface) !important;
+  border: 1px solid var(--mono-border) !important;
+  color: var(--mono-ink-secondary) !important;
+}
+
+body.tn-mono-admin .tn-icon-btn:hover:not(:disabled) {
+  color: var(--mono-ink) !important;
+  border-color: var(--mono-ink) !important;
+  background-color: var(--mono-surface-subtle) !important;
+}
+
+body.tn-mono-admin .tn-badge {
+  border-radius: 6px !important;
+  background-color: var(--mono-surface-subtle) !important;
+  border: 1px solid var(--mono-border) !important;
+  color: var(--mono-ink) !important;
+}
+
+/* Sidebar active nav item — crisp 1.5px monochrome outline */
+body.tn-mono-admin .nav-item.active,
+body.tn-mono-admin .nav-item[aria-current="page"] {
+  border: 1px solid var(--mono-border-strong) !important;
+  border-radius: 8px !important;
+}
+
+/* Preserve dedicated apartados & inboxes untouched */
+#tab-messages input,
+#tab-messages select,
+#tab-messages textarea,
+#tab-mail input,
+#tab-mail select,
+#tab-mail textarea {
+  box-shadow: none;
+}

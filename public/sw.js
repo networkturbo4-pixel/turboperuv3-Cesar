@@ -1,5 +1,5 @@
 // TurboNetwork PWA - High Performance Service Worker
-const CACHE_NAME = 'turbonetwork-pwa-v23';
+const CACHE_NAME = 'turbonetwork-pwa-v28';
 
 const STATIC_SHELL = [
   '/',
