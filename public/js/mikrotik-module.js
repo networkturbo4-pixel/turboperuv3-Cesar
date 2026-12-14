@@ -70,21 +70,21 @@
     const selectedRouter = state.routers.find((r) => Number(r.id) === Number(state.selectedRouterId));
 
     root.innerHTML = `
-      <div class="space-y-5">
-        <!-- Header Editorial 2 Filas -->
-        <div class="flex flex-col gap-3">
+      <div class="space-y-4">
+        <!-- Header Monocromático Limpio -->
+        <div class="pro-card p-3.5 sm:p-4 space-y-3">
           <div class="flex flex-wrap items-center justify-between gap-3">
             <div class="flex items-center gap-3 min-w-0">
-              <div class="w-10 h-10 rounded-2xl flex items-center justify-center text-lg shrink-0" style="background:var(--ui-primary);color:#ffffff;">
+              <div class="w-9 h-9 rounded-lg border flex items-center justify-center text-base shrink-0" style="background:var(--ui-surface-soft);border-color:var(--ui-border);color:var(--ui-ink);">
                 <i class="ri-cpu-line"></i>
               </div>
               <div class="min-w-0">
                 <div class="flex flex-wrap items-center gap-2">
-                  <h2 class="text-xl sm:text-2xl font-bold tracking-tight whitespace-nowrap" style="color:var(--ui-ink);">MikroTik / WinBox</h2>
+                  <h2 class="text-base sm:text-lg font-bold tracking-tight whitespace-nowrap" style="color:var(--ui-ink);">MikroTik / WinBox</h2>
                   ${
                     connected
-                      ? `<span class="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 whitespace-nowrap">${esc(ov.identity)} · ${esc(ov.resource?.version || 'RouterOS')}</span>`
-                      : `<span class="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-slate-500/15 text-slate-600 dark:text-slate-300 whitespace-nowrap">${state.routers.length} routers</span>`
+                      ? `<span class="px-2 py-0.5 rounded-md text-[11px] font-semibold bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border border-emerald-500/20 whitespace-nowrap">${esc(ov.identity)} · ${esc(ov.resource?.version || 'RouterOS')}</span>`
+                      : `<span class="tn-badge text-[11px] whitespace-nowrap">${state.routers.length} routers</span>`
                   }
                 </div>
                 <p class="text-xs truncate" style="color:var(--ui-ink-muted);">RouterOS API en vivo: PPPoE activos, secrets, perfiles de velocidad, cortes por Address-List y terminal</p>
@@ -93,30 +93,33 @@
             <div class="flex flex-wrap items-center gap-2">
               ${
                 state.routers.length > 0
-                  ? `<select onchange="window.mikrotikModule.selectRouter(Number(this.value))" class="h-9 px-3 rounded-full border text-xs font-semibold" style="background:var(--ui-surface);border-color:var(--ui-border-strong);color:var(--ui-ink);">
+                  ? `<select onchange="window.mikrotikModule.selectRouter(Number(this.value))" class="h-9 px-3 rounded-lg border text-xs font-medium" style="background:var(--ui-surface);border-color:var(--ui-border-strong);color:var(--ui-ink);">
                       ${state.routers.map((r) => `<option value="${r.id}" ${Number(r.id) === Number(state.selectedRouterId) ? 'selected' : ''}>${esc(r.name)} (${esc(r.ipAddress)})</option>`).join('')}
                     </select>`
                   : ''
               }
-              <button type="button" onclick="window.mikrotikModule.refreshOverview()" class="rounded-full px-3.5 py-2 text-xs font-semibold border inline-flex items-center gap-1.5 transition active:scale-[0.97]" style="background:var(--ui-surface);border-color:var(--ui-border-strong);color:var(--ui-ink);">
+              <button type="button" onclick="window.mikrotikModule.refreshOverview()" class="rounded-lg px-3.5 py-2 text-xs font-medium border inline-flex items-center gap-1.5 transition" style="background:var(--ui-surface);border-color:var(--ui-border-strong);color:var(--ui-ink);">
                 <i class="ri-refresh-line ${state.loading ? 'animate-spin' : ''}"></i> Actualizar
               </button>
-              <button type="button" onclick="window.mikrotikModule.openRouterModal()" class="rounded-full px-4 py-2 text-xs font-semibold inline-flex items-center gap-1.5 transition active:scale-[0.97]" style="background:var(--ui-primary);color:#ffffff;">
+              <button type="button" onclick="window.mikrotikModule.openRouterModal()" class="rounded-lg px-3.5 py-2 text-xs font-semibold inline-flex items-center gap-1.5 transition" style="background:var(--ui-primary);color:var(--ui-primary-fg);">
                 <i class="ri-add-line"></i> Agregar Router
               </button>
             </div>
           </div>
 
-          <!-- Fila 2: Subtabs -->
-          <div class="flex flex-wrap items-center gap-1.5">
+          <!-- Fila 2: Subtabs Monocromáticos (borde activo 1.5px) -->
+          <div class="flex flex-wrap items-center gap-1 pt-2.5 border-t" style="border-color:var(--ui-border);">
             ${tabs
               .map((t) => {
                 const active = state.subtab === t.id;
+                const style = active
+                  ? 'background:var(--ui-surface);color:var(--ui-ink);border:1.5px solid var(--ui-ink);font-weight:600;'
+                  : 'background:transparent;color:var(--ui-ink-secondary);border:1.5px solid transparent;';
                 return `
-                  <button type="button" onclick="window.mikrotikModule.openSubtab('${t.id}')" class="rounded-full px-3.5 py-2 text-xs font-semibold inline-flex items-center gap-1.5 transition active:scale-[0.97]" style="${active ? 'background:var(--ui-primary);color:#ffffff;' : 'background:var(--ui-surface-soft);color:var(--ui-ink-secondary);'}">
+                  <button type="button" onclick="window.mikrotikModule.openSubtab('${t.id}')" class="rounded-lg px-3 py-1.5 text-xs font-medium inline-flex items-center gap-1.5 transition" style="${style}">
                     <i class="${t.icon}"></i>
                     <span>${esc(t.label)}</span>
-                    ${t.count !== null ? `<span class="px-1.5 rounded-full text-[10.5px] tabular-nums opacity-85" style="background:rgba(128,128,128,0.18);">${t.count}</span>` : ''}
+                    ${t.count !== null ? `<span class="px-1.5 rounded-md text-[10.5px] tabular-nums" style="background:var(--ui-surface-soft);color:var(--ui-ink);">${t.count}</span>` : ''}
                   </button>`;
               })
               .join('')}
@@ -151,28 +154,28 @@
       </div>
 
       <!-- Modal Agregar / Editar Router MikroTik -->
-      <div id="mkt-router-modal" class="fixed inset-0 z-[90] hidden items-center justify-center p-3 sm:p-5" style="background:rgba(28,25,23,0.52);backdrop-filter:blur(6px);">
-        <div class="w-full max-w-lg rounded-[24px] border overflow-hidden" style="background:var(--ui-surface);border-color:var(--ui-border);box-shadow:var(--ui-shadow-float);">
+      <div id="mkt-router-modal" class="fixed inset-0 z-[90] hidden items-center justify-center p-3 sm:p-5" style="background:rgba(0,0,0,0.6);backdrop-filter:blur(4px);">
+        <div class="w-full max-w-lg rounded-xl border overflow-hidden" style="background:var(--ui-surface);border-color:var(--ui-border-strong);box-shadow:var(--ui-shadow-float);">
           <div class="px-5 py-4 border-b flex items-center justify-between" style="border-color:var(--ui-border);">
             <div>
-              <h3 id="mkt-router-modal-title" class="text-base font-bold" style="color:var(--ui-ink);">Conectar Router MikroTik</h3>
+              <h3 id="mkt-router-modal-title" class="text-sm font-semibold" style="color:var(--ui-ink);">Conectar Router MikroTik</h3>
               <p class="text-xs" style="color:var(--ui-ink-muted);">IP Pública o dominio MikroTik IP Cloud (DDNS) + puerto API 8728 / 8729 SSL</p>
             </div>
-            <button type="button" onclick="window.mikrotikModule.closeRouterModal()" class="w-9 h-9 rounded-full flex items-center justify-center" style="background:var(--ui-surface-soft);color:var(--ui-ink);"><i class="ri-close-line text-lg"></i></button>
+            <button type="button" onclick="window.mikrotikModule.closeRouterModal()" class="w-8 h-8 rounded-lg border flex items-center justify-center" style="background:var(--ui-surface);border-color:var(--ui-border);color:var(--ui-ink);"><i class="ri-close-line text-base"></i></button>
           </div>
           <div id="mkt-router-modal-body" class="p-5"></div>
         </div>
       </div>
 
       <!-- Modal Crear Secret PPPoE -->
-      <div id="mkt-secret-modal" class="fixed inset-0 z-[90] hidden items-center justify-center p-3 sm:p-5" style="background:rgba(28,25,23,0.52);backdrop-filter:blur(6px);">
-        <div class="w-full max-w-lg rounded-[24px] border overflow-hidden" style="background:var(--ui-surface);border-color:var(--ui-border);box-shadow:var(--ui-shadow-float);">
+      <div id="mkt-secret-modal" class="fixed inset-0 z-[90] hidden items-center justify-center p-3 sm:p-5" style="background:rgba(0,0,0,0.6);backdrop-filter:blur(4px);">
+        <div class="w-full max-w-lg rounded-xl border overflow-hidden" style="background:var(--ui-surface);border-color:var(--ui-border-strong);box-shadow:var(--ui-shadow-float);">
           <div class="px-5 py-4 border-b flex items-center justify-between" style="border-color:var(--ui-border);">
             <div>
-              <h3 class="text-base font-bold" style="color:var(--ui-ink);">Nuevo Secret PPPoE</h3>
+              <h3 class="text-sm font-semibold" style="color:var(--ui-ink);">Nuevo Secret PPPoE</h3>
               <p class="text-xs" style="color:var(--ui-ink-muted);">Crea el usuario directo en el MikroTik y vincúlalo a un cliente CRM</p>
             </div>
-            <button type="button" onclick="window.mikrotikModule.closeSecretModal()" class="w-9 h-9 rounded-full flex items-center justify-center" style="background:var(--ui-surface-soft);color:var(--ui-ink);"><i class="ri-close-line text-lg"></i></button>
+            <button type="button" onclick="window.mikrotikModule.closeSecretModal()" class="w-8 h-8 rounded-lg border flex items-center justify-center" style="background:var(--ui-surface);border-color:var(--ui-border);color:var(--ui-ink);"><i class="ri-close-line text-base"></i></button>
           </div>
           <div id="mkt-secret-modal-body" class="p-5"></div>
         </div>

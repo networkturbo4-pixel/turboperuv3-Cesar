@@ -3848,3 +3848,63 @@ body.tn-mono-admin .nav-item[aria-current="page"] {
 #tab-mail textarea {
   box-shadow: none;
 }
+
+/* ============================================================================
+   9. OLT, MIKROTIK & MAPAS — MONOCHROME SYSTEM BRIDGE (--ui-* -> --mono-*)
+   ============================================================================ */
+body.tn-mono-admin #tab-olt,
+body.tn-mono-admin #tab-mikrotik {
+  --ui-surface: var(--mono-surface);
+  --ui-surface-soft: var(--mono-surface-subtle);
+  --ui-border: var(--mono-border);
+  --ui-border-strong: var(--mono-border-strong);
+  --ui-ink: var(--mono-ink);
+  --ui-ink-secondary: var(--mono-ink-secondary);
+  --ui-ink-muted: var(--mono-ink-muted);
+  --ui-primary: var(--mono-primary-bg);
+  --ui-primary-fg: var(--mono-primary-fg);
+  --ui-accent: var(--mono-ink);
+  --ui-accent-soft: var(--mono-surface-subtle);
+  --ui-shadow-card: 0 1px 2px rgba(0, 0, 0, 0.03);
+  --ui-shadow-float: 0 20px 44px -16px rgba(0, 0, 0, 0.25);
+}
+
+html.dark body.tn-mono-admin #tab-olt,
+html.dark body.tn-mono-admin #tab-mikrotik {
+  --ui-shadow-card: none;
+  --ui-shadow-float: 0 24px 54px -16px rgba(0, 0, 0, 0.78);
+}
+
+body.tn-mono-admin #tab-olt .rounded-\[24px\],
+body.tn-mono-admin #tab-olt .rounded-2xl,
+body.tn-mono-admin #tab-mikrotik .rounded-\[24px\],
+body.tn-mono-admin #tab-mikrotik .rounded-2xl {
+  border-radius: 12px !important;
+}
+
+body.tn-mono-admin #tab-olt table thead,
+body.tn-mono-admin #tab-mikrotik table thead {
+  background-color: var(--mono-surface-subtle) !important;
+}
+
+body.tn-mono-admin #tab-olt table thead th,
+body.tn-mono-admin #tab-mikrotik table thead th {
+  color: var(--mono-ink-secondary) !important;
+  border-bottom: 1px solid var(--mono-border) !important;
+}
+
+body.tn-mono-admin #tab-olt table tbody td,
+body.tn-mono-admin #tab-mikrotik table tbody td {
+  border-bottom: 1px solid var(--mono-border) !important;
+}
+
+body.tn-mono-admin #tab-maps .tn-bento-card {
+  background-color: var(--mono-surface) !important;
+  border: 1px solid var(--mono-border) !important;
+  border-radius: 12px !important;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.03) !important;
+}
+
+html.dark body.tn-mono-admin #tab-maps .tn-bento-card {
+  box-shadow: none !important;
+}

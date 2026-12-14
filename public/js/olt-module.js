@@ -101,19 +101,19 @@
     const root = document.getElementById('olt-module-root');
     if (!root) return;
     root.innerHTML = `
-      <div class="rounded-[24px] p-8 border text-center max-w-xl mx-auto my-8 space-y-4" style="background:var(--ui-surface);border-color:var(--ui-border);box-shadow:var(--ui-shadow-card);">
-        <div class="w-14 h-14 rounded-2xl mx-auto flex items-center justify-center text-2xl" style="background:var(--ui-accent-soft);color:var(--ui-accent);">
+      <div class="rounded-xl p-8 border text-center max-w-xl mx-auto my-8 space-y-4" style="background:var(--ui-surface);border-color:var(--ui-border);box-shadow:var(--ui-shadow-card);">
+        <div class="w-12 h-12 rounded-lg mx-auto flex items-center justify-center text-xl border" style="background:var(--ui-surface-soft);border-color:var(--ui-border);color:var(--ui-ink);">
           <i class="ri-router-line"></i>
         </div>
         <div class="space-y-1">
-          <h3 class="text-lg font-bold" style="color:var(--ui-ink);">SmartOLT aún no está configurado</h3>
+          <h3 class="text-base font-semibold" style="color:var(--ui-ink);">SmartOLT aún no está configurado</h3>
           <p class="text-xs" style="color:var(--ui-ink-muted);">Activa tu subdominio y API Key (X-Token) de SmartOLT en Integraciones para gestionar tus OLTs, ONUs, señal óptica y aprovisionamiento FTTH.</p>
         </div>
         <div class="flex justify-center gap-2 pt-2">
-          <button type="button" onclick="switchTab('config'); setTimeout(() => { if(typeof switchConfigSubTab==='function') switchConfigSubTab('connections'); }, 100);" class="rounded-full px-5 py-2.5 text-xs font-semibold transition active:scale-[0.97]" style="background:var(--ui-primary);color:#ffffff;">
+          <button type="button" onclick="switchTab('config'); setTimeout(() => { if(typeof switchConfigSubTab==='function') switchConfigSubTab('connections'); }, 100);" class="rounded-lg px-4 py-2 text-xs font-semibold transition active:scale-[0.98]" style="background:var(--ui-primary);color:var(--ui-primary-fg);">
             <i class="ri-settings-3-line mr-1"></i> Configurar SmartOLT
           </button>
-          <button type="button" onclick="window.oltModule.load(true)" class="rounded-full px-4 py-2.5 text-xs font-semibold border transition" style="background:var(--ui-surface);border-color:var(--ui-border-strong);color:var(--ui-ink);">
+          <button type="button" onclick="window.oltModule.load(true)" class="rounded-lg px-4 py-2 text-xs font-semibold border transition" style="background:var(--ui-surface);border-color:var(--ui-border-strong);color:var(--ui-ink);">
             Reintentar
           </button>
         </div>
@@ -137,18 +137,18 @@
     ];
 
     root.innerHTML = `
-      <div class="space-y-5">
-        <!-- Header Editorial 2 Filas -->
-        <div class="flex flex-col gap-3">
+      <div class="space-y-4">
+        <!-- Header Monocromático Limpio -->
+        <div class="pro-card p-3.5 sm:p-4 space-y-3">
           <div class="flex flex-wrap items-center justify-between gap-3">
             <div class="flex items-center gap-3 min-w-0">
-              <div class="w-10 h-10 rounded-2xl flex items-center justify-center text-lg shrink-0" style="background:var(--ui-primary);color:#ffffff;">
+              <div class="w-9 h-9 rounded-lg border flex items-center justify-center text-base shrink-0" style="background:var(--ui-surface-soft);border-color:var(--ui-border);color:var(--ui-ink);">
                 <i class="ri-router-line"></i>
               </div>
               <div class="min-w-0">
-                <div class="flex items-center gap-2">
-                  <h2 class="text-xl sm:text-2xl font-bold tracking-tight whitespace-nowrap" style="color:var(--ui-ink);">Gestión OLT & Red FTTH</h2>
-                  <span class="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 whitespace-nowrap">
+                <div class="flex items-center gap-2 flex-wrap">
+                  <h2 class="text-base sm:text-lg font-bold tracking-tight whitespace-nowrap" style="color:var(--ui-ink);">Gestión OLT & Red FTTH</h2>
+                  <span class="px-2 py-0.5 rounded-md text-[11px] font-semibold bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border border-emerald-500/20 whitespace-nowrap">
                     ${state.loading ? 'Sincronizando…' : state.lastSyncedAt ? `Actualizado ${new Date(state.lastSyncedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })}` : 'SmartOLT Conectado'}
                   </span>
                 </div>
@@ -156,25 +156,25 @@
               </div>
             </div>
             <div class="flex items-center gap-2">
-              <button type="button" onclick="window.oltModule.load(true)" class="rounded-full px-4 py-2 text-xs font-semibold border inline-flex items-center gap-1.5 transition active:scale-[0.97]" style="background:var(--ui-surface);border-color:var(--ui-border-strong);color:var(--ui-ink);">
+              <button type="button" onclick="window.oltModule.load(true)" class="rounded-lg px-3.5 py-2 text-xs font-medium border inline-flex items-center gap-1.5 transition" style="background:var(--ui-surface);border-color:var(--ui-border-strong);color:var(--ui-ink);">
                 <i class="ri-refresh-line ${state.loading ? 'animate-spin' : ''}"></i> Sincronizar OLT
               </button>
-              <button type="button" onclick="window.oltModule.openSubtab('unconfigured')" class="rounded-full px-4 py-2 text-xs font-semibold inline-flex items-center gap-1.5 transition active:scale-[0.97]" style="background:var(--ui-primary);color:#ffffff;">
+              <button type="button" onclick="window.oltModule.openSubtab('unconfigured')" class="rounded-lg px-3.5 py-2 text-xs font-semibold inline-flex items-center gap-1.5 transition" style="background:var(--ui-primary);color:var(--ui-primary-fg);">
                 <i class="ri-add-line"></i> Autorizar ONU
               </button>
             </div>
           </div>
 
-          <!-- Fila 2: Subtabs Pill -->
-          <div class="flex flex-wrap items-center gap-1.5">
+          <!-- Fila 2: Subtabs Monocromáticos (borde activo 1.5px) -->
+          <div class="flex flex-wrap items-center gap-1 pt-2.5 border-t" style="border-color:var(--ui-border);">
             ${tabs
               .map((t) => {
                 const active = state.subtab === t.id;
                 const style = active
-                  ? 'background:var(--ui-primary);color:#ffffff;'
-                  : 'background:var(--ui-surface-soft);color:var(--ui-ink-secondary);';
+                  ? 'background:var(--ui-surface);color:var(--ui-ink);border:1.5px solid var(--ui-ink);font-weight:600;'
+                  : 'background:transparent;color:var(--ui-ink-secondary);border:1.5px solid transparent;';
                 return `
-                  <button type="button" onclick="window.oltModule.openSubtab('${t.id}')" class="rounded-full px-3.5 py-2 text-xs font-semibold inline-flex items-center gap-1.5 transition active:scale-[0.97]" style="${style}">
+                  <button type="button" onclick="window.oltModule.openSubtab('${t.id}')" class="rounded-lg px-3 py-1.5 text-xs font-medium inline-flex items-center gap-1.5 transition" style="${style}">
                     <i class="${t.icon}"></i>
                     <span>${esc(t.label)}</span>
                     ${
