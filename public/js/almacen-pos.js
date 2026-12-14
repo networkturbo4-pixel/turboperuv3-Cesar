@@ -665,6 +665,45 @@
     if (btn) btn.setAttribute("aria-expanded", String(!isHidden));
   };
 
+  function almApiFetch(url, opts = {}) {
+    const method = String((opts && opts.method) || "GET").toUpperCase();
+    let finalUrl = url;
+    if (method === "GET" && activeTenantId) {
+      const sep = finalUrl.indexOf("?") === -1 ? "?" : "&";
+      finalUrl = `${finalUrl}${sep}tenantId=${encodeURIComponent(activeTenantId)}&_t=${Date.now()}`;
+    }
+    const headers = Object.assign(
+      { "x-tenant-id": activeTenantId || "turbonetwork" },
+      opts.headers || {}
+    );
+    return fetch(finalUrl, {
+      cache: "no-store",
+      ...opts,
+      headers,
+    });
+  }
+
+  window.toggleM3OptionsCard = function (menuId, ev) {
+    if (ev && ev.stopPropagation) ev.stopPropagation();
+    const target = document.getElementById(menuId);
+    if (!target) return;
+    const willOpen = target.classList.contains("hidden");
+    document.querySelectorAll(".m3-options-menu").forEach((el) => {
+      if (el.id !== menuId) el.classList.add("hidden");
+    });
+    target.classList.toggle("hidden", !willOpen);
+  };
+
+  window.closeAllM3OptionsCards = function () {
+    document.querySelectorAll(".m3-options-menu").forEach((el) => el.classList.add("hidden"));
+  };
+
+  document.addEventListener("click", (e) => {
+    if (!e.target.closest(".m3-options-wrap")) {
+      window.closeAllM3OptionsCards();
+    }
+  });
+
   window.switchAlmacenTenant = async function (tenantId) {
     const dd = document.getElementById("alm-tenant-dropdown");
     const btn = document.getElementById("alm-tenant-switcher-btn");
@@ -677,13 +716,42 @@
       localStorage.setItem("turbonetwork_active_tenant", tenantId);
     } catch (_) {}
 
+    // Resetear estado y filtros del tenant anterior para evitar datos mezclados
+    almProducts = [];
+    almCategories = [];
+    almEmployees = [];
+    almAssignments = [];
+    almRequests = [];
+    almMovements = [];
+    almPurchases = [];
+    almInstallations = [];
+    almInterTenantTransfers = [];
+    almNodes = [];
     dispatchCart = [];
     purchaseCart = [];
     if (mobileCartOpen) window.closeMobileCart();
 
+    const resetIds = [
+      "dispatch-category-select",
+      "returns-employee-filter",
+      "tr-source-employee",
+      "tr-target-employee",
+      "global-scan-input",
+      "purchase-product-search",
+      "returns-search-input"
+    ];
+    resetIds.forEach((id) => {
+      const el = document.getElementById(id);
+      if (el) el.value = "";
+    });
+
     applyTenantBrandingUI();
     renderTenantDropdown();
     await refreshAllWarehouseData(true);
+    const tObj = almTenants.find((t) => t.id === activeTenantId);
+    if (tObj && tObj.name) {
+      showToast(`Sede activa: ${tObj.name}`, "info");
+    }
   };
 
   async function loadTenantsAndBranding() {
@@ -848,17 +916,17 @@
     }
     try {
       const [prodRes, catRes, empRes, usersRes, asgRes, reqRes, assetRes, movRes, purchRes, instRes, trSedeRes] = await Promise.all([
-        fetch("/api/inventory/products").then((r) => r.json()).catch(() => ({ data: [] })),
-        fetch("/api/inventory/categories").then((r) => r.json()).catch(() => ({ data: [] })),
-        fetch("/api/rrhh/employees").then((r) => r.json()).catch(() => ({ data: [] })),
-        fetch("/api/users").then((r) => r.json()).catch(() => ({ data: [] })),
-        fetch("/api/inventory/personnel-assignments").then((r) => r.json()).catch(() => ({ data: [] })),
-        fetch("/api/apartados/material-requests").then((r) => r.json()).catch(() => ({ data: [] })),
-        fetch("/api/inventory/assets").then((r) => r.json()).catch(() => ({ data: [] })),
-        fetch("/api/inventory/movements").then((r) => r.json()).catch(() => ({ data: [] })),
-        fetch("/api/inventory/purchases").then((r) => r.json()).catch(() => ({ data: [] })),
-        fetch("/api/inventory/client-installations").then((r) => r.json()).catch(() => ({ data: [] })),
-        fetch("/api/inventory/inter-tenant-transfers").then((r) => r.json()).catch(() => ({ data: [] })),
+        almApiFetch("/api/inventory/products").then((r) => r.json()).catch(() => ({ data: [] })),
+        almApiFetch("/api/inventory/categories").then((r) => r.json()).catch(() => ({ data: [] })),
+        almApiFetch("/api/rrhh/employees").then((r) => r.json()).catch(() => ({ data: [] })),
+        almApiFetch("/api/users").then((r) => r.json()).catch(() => ({ data: [] })),
+        almApiFetch("/api/inventory/personnel-assignments").then((r) => r.json()).catch(() => ({ data: [] })),
+        almApiFetch("/api/apartados/material-requests").then((r) => r.json()).catch(() => ({ data: [] })),
+        almApiFetch("/api/inventory/assets").then((r) => r.json()).catch(() => ({ data: [] })),
+        almApiFetch("/api/inventory/movements").then((r) => r.json()).catch(() => ({ data: [] })),
+        almApiFetch("/api/inventory/purchases").then((r) => r.json()).catch(() => ({ data: [] })),
+        almApiFetch("/api/inventory/client-installations").then((r) => r.json()).catch(() => ({ data: [] })),
+        almApiFetch("/api/inventory/inter-tenant-transfers").then((r) => r.json()).catch(() => ({ data: [] })),
       ]);
 
       almProducts = (Array.isArray(prodRes.data) ? prodRes.data : []).map((p) => {
@@ -3223,16 +3291,20 @@
   // =========================================================================
   window.switchReturnsSubMode = function (mode) {
     returnsSubMode = mode;
+    const labels = {
+      active: "En Mochila / Devolver",
+      arqueo: "Arqueo de Jornada",
+      recovered: "ONUs Recuperadas",
+      history: "Historial Hoy"
+    };
+    const lbl = document.getElementById("ret-active-label");
+    if (lbl) lbl.textContent = labels[mode] || labels.active;
     ["active", "arqueo", "recovered", "history"].forEach((m) => {
       document.getElementById(`returns-sub-${m}`)?.classList.toggle("hidden", m !== mode);
       const btn = document.getElementById(`btn-ret-sub-${m}`);
-      if (btn) {
-        btn.className =
-          m === mode
-            ? "alm-btn-primary pos-press px-3 py-1.5 rounded-lg text-xs font-semibold"
-            : "pos-press px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-500 dark:text-slate-300";
-      }
+      if (btn) btn.classList.toggle("is-active", m === mode);
     });
+    window.closeAllM3OptionsCards();
     if (mode === "active") renderReturnsList();
     else if (mode === "arqueo") renderReturnsArqueo();
     else if (mode === "recovered") renderRecoveredUnitsList();
@@ -3715,16 +3787,19 @@
   // =========================================================================
   window.switchPurchasesSubMode = function (mode) {
     purchasesSubMode = mode;
+    const labels = {
+      entry: "Recepción de Factura",
+      kardex: "Vista Kardex Rápido",
+      rma: "Garantías RMA Proveedor"
+    };
+    const lbl = document.getElementById("purch-active-label");
+    if (lbl) lbl.textContent = labels[mode] || labels.entry;
     ["entry", "kardex", "rma"].forEach((m) => {
       document.getElementById(`purchases-sub-${m}`)?.classList.toggle("hidden", m !== mode);
       const btn = document.getElementById(`btn-purch-sub-${m}`);
-      if (btn) {
-        btn.className =
-          m === mode
-            ? "alm-btn-primary pos-press px-3 py-1.5 rounded-lg text-xs font-semibold"
-            : "pos-press px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-500 dark:text-slate-300";
-      }
+      if (btn) btn.classList.toggle("is-active", m === mode);
     });
+    window.closeAllM3OptionsCards();
     if (mode === "kardex") renderKardexQuickView();
     else if (mode === "rma") renderRmaModule();
   };
@@ -4124,23 +4199,26 @@
   // MÓDULO 4: TRANSFERENCIAS (TÉCNICO ↔ TÉCNICO, NODOS POP Y SEDE ↔ SEDE)
   // =========================================================================
   window.switchTransferSubMode = function (mode) {
+    const labels = {
+      tech: "Técnico → Técnico",
+      node: "Almacén ↔ Nodos POP",
+      sede: "Sede ↔ Sede (En Tránsito)"
+    };
+    const lbl = document.getElementById("tr-active-label");
+    if (lbl) lbl.textContent = labels[mode] || labels.tech;
     ["tech", "node", "sede"].forEach((m) => {
       document.getElementById(`transfer-sub-${m}`)?.classList.toggle("hidden", m !== mode);
       const btn = document.getElementById(`btn-tr-${m}`);
-      if (btn) {
-        btn.className =
-          m === mode
-            ? "alm-btn-primary pos-press px-3 py-1.5 rounded-lg text-xs font-semibold"
-            : "pos-press px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-500 dark:text-slate-300";
-      }
+      if (btn) btn.classList.toggle("is-active", m === mode);
     });
+    window.closeAllM3OptionsCards();
     if (mode === "node") loadSelectedNodeStock();
     if (mode === "sede") loadInterTenantTransfers();
   };
 
   window.loadInterTenantTransfers = async function () {
     try {
-      const res = await fetch("/api/inventory/inter-tenant-transfers");
+      const res = await almApiFetch("/api/inventory/inter-tenant-transfers");
       const data = await res.json();
       almInterTenantTransfers = Array.isArray(data.data) ? data.data : [];
       renderInterTenantTransfersList();
@@ -4420,12 +4498,20 @@
   // =========================================================================
   window.setEppFilter = function (f) {
     eppFilter = f;
+    const labels = {
+      all: "Inventario EPP",
+      alerts: "Alertas / Vencidos",
+      assigned: "Asignados",
+      matrix: "Matriz por Cargo & Tallas",
+      calendar: "Calendario Vencimientos"
+    };
+    const lbl = document.getElementById("epp-active-label");
+    if (lbl) lbl.textContent = labels[f] || labels.all;
     document.querySelectorAll(".eppfilter-btn").forEach((b) => {
       const act = b.getAttribute("data-eppfilter") === f;
-      b.className = act
-        ? "eppfilter-btn alm-btn-primary px-3 py-1.5 rounded-xl text-xs font-semibold"
-        : "eppfilter-btn alm-surface px-3 py-1.5 rounded-xl text-xs font-semibold text-slate-600 dark:text-slate-300";
+      b.classList.toggle("is-active", act);
     });
+    window.closeAllM3OptionsCards();
     const isMatrix = f === "matrix";
     const isCal = f === "calendar";
     document.getElementById("epp-list-container")?.classList.toggle("hidden", isMatrix || isCal);
@@ -4765,16 +4851,20 @@
   // =========================================================================
   window.switchVerifySubMode = function (mode) {
     verifySubMode = mode;
+    const labels = {
+      lookup: "Verificador & Etiquetas",
+      blind: "Conteo Ciego",
+      map: "Mapa 2D Estanterías",
+      reorder: "Punto Reorden & Bitácora"
+    };
+    const lbl = document.getElementById("ver-active-label");
+    if (lbl) lbl.textContent = labels[mode] || labels.lookup;
     ["lookup", "blind", "map", "reorder"].forEach((m) => {
       document.getElementById(`verify-sub-${m}`)?.classList.toggle("hidden", m !== mode);
       const btn = document.getElementById(`btn-ver-sub-${m}`);
-      if (btn) {
-        btn.className =
-          m === mode
-            ? "alm-btn-primary pos-press px-3 py-1.5 rounded-lg text-xs font-semibold"
-            : "pos-press px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-500 dark:text-slate-300";
-      }
+      if (btn) btn.classList.toggle("is-active", m === mode);
     });
+    window.closeAllM3OptionsCards();
     if (mode === "blind") renderBlindCountModule();
     else if (mode === "map") renderWarehouse2DMap();
     else if (mode === "reorder") renderSmartReorderAndAudit();
