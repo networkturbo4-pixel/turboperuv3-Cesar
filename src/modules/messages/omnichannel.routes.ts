@@ -3,6 +3,7 @@ import fs from "fs";
 import path from "path";
 import { omnichannelDb as db } from "./omnichannel-db";
 import { resolveTenantId } from "../tenants/tenants.service";
+import { MobilePushService } from "../mobile/push.service";
 import { botRepo } from "../bot/bot.repository";
 import { processInboundConversation } from "../bot/bot.engine";
 import {
@@ -716,15 +717,38 @@ export const omnichannelRoutes: FastifyPluginAsync = async (fastify) => {
       const runtime = getWhatsAppQrRuntimeState();
       const users = loadActiveSystemUsers();
 
+      const filterAssignedId = String(query?.assigned_to_user_id || "").trim();
+      const filterAssignedName = String(query?.assigned_to_name || "")
+        .normalize("NFD")
+        .replace(/[\u0300-\u036f]/g, "")
+        .trim()
+        .toLowerCase();
+
+      let mappedConvs = convRes.rows.map((c) => ({
+        ...c,
+        estimated_value: Number(c.estimated_value),
+        tags_json:
+          typeof c.tags_json === "string"
+            ? c.tags_json
+            : JSON.stringify(Array.isArray(c.tags_json) ? c.tags_json : []),
+      }));
+
+      if (filterAssignedId || filterAssignedName) {
+        mappedConvs = mappedConvs.filter((c) => {
+          const cid = String(c.assigned_to_user_id || "").trim();
+          const cname = String(c.assigned_to_name || "")
+            .normalize("NFD")
+            .replace(/[\u0300-\u036f]/g, "")
+            .trim()
+            .toLowerCase();
+          if (filterAssignedId && cid && cid === filterAssignedId) return true;
+          if (filterAssignedName && cname && cname === filterAssignedName) return true;
+          return false;
+        });
+      }
+
       return reply.send({
-        conversations: convRes.rows.map((c) => ({
-          ...c,
-          estimated_value: Number(c.estimated_value),
-          tags_json:
-            typeof c.tags_json === "string"
-              ? c.tags_json
-              : JSON.stringify(Array.isArray(c.tags_json) ? c.tags_json : []),
-        })),
+        conversations: mappedConvs,
         messages: msgRes.rows,
         connections: {
           ...row,
@@ -2115,14 +2139,25 @@ export const omnichannelRoutes: FastifyPluginAsync = async (fastify) => {
         `UPDATE omnichannel_conversations
          SET assigned_to_user_id = $1, assigned_to_name = $2, updated_at = CURRENT_TIMESTAMP
          WHERE id = $3
-         RETURNING id, tenant_id, assigned_to_user_id, assigned_to_name`,
+         RETURNING id, tenant_id, contact_name, assigned_to_user_id, assigned_to_name`,
         [userId, userName, convId]
       );
       if (updated.rowCount === 0) {
         return reply.status(404).send({ error: "Conversación no encontrada." });
       }
-      emitInboxEvent({ type: "new_message", tenantId: updated.rows[0].tenant_id, conversationId: convId });
-      return reply.send({ success: true, conversation: updated.rows[0] });
+      const row = updated.rows[0];
+      emitInboxEvent({ type: "new_message", tenantId: row.tenant_id, conversationId: convId });
+      if (userId && Number(userId) > 0) {
+        MobilePushService.sendToUser(row.tenant_id, Number(userId), {
+          title: "Chat asignado",
+          body: `Se te asignó la conversación con ${row.contact_name || "un cliente"}`,
+          channelId: "turbo_chat",
+          url: `/tech?open=tech_messages&conv=${convId}`,
+          tag: `chat-assign-${convId}`,
+          data: { kind: "chat_assigned", conversationId: String(convId) },
+        }).catch(() => {});
+      }
+      return reply.send({ success: true, conversation: row });
     } catch (err) {
       return reply.status(500).send({ error: (err as Error).message });
     }

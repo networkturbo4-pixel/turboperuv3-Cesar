@@ -236,7 +236,28 @@
         PushNotifications.addListener("pushNotificationActionPerformed", function (action) {
           var data = (action && action.notification && action.notification.data) || {};
           if (data.url && typeof data.url === "string" && data.url.startsWith("/")) {
-            window.location.href = data.url;
+            var ev = new CustomEvent("turbonetwork:open-url", { cancelable: true, detail: { url: data.url, data: data } });
+            window.dispatchEvent(ev);
+            if (!ev.defaultPrevented) {
+              window.location.href = data.url;
+            }
+          }
+        });
+      }
+
+      if (LocalNotifications && !state._localListenersBound) {
+        state._localListenersBound = true;
+        try {
+          await LocalNotifications.requestPermissions();
+        } catch (_) {}
+        LocalNotifications.addListener("localNotificationActionPerformed", function (action) {
+          var extra = (action && action.notification && action.notification.extra) || {};
+          if (extra.url && typeof extra.url === "string" && extra.url.startsWith("/")) {
+            var ev = new CustomEvent("turbonetwork:open-url", { cancelable: true, detail: { url: extra.url, data: extra } });
+            window.dispatchEvent(ev);
+            if (!ev.defaultPrevented) {
+              window.location.href = extra.url;
+            }
           }
         });
       }
@@ -245,6 +266,74 @@
       return { granted: true };
     } catch (err) {
       return { granted: false, error: String(err && err.message ? err.message : err) };
+    }
+  }
+
+  async function notifyLocal(opts) {
+    if (!opts || !opts.title) return { ok: false };
+    var id = Number(opts.id) || Math.floor(Date.now() % 2147483647);
+    var channelId = opts.channelId || "turbo_general";
+    var scheduleAt = opts.scheduleAt ? new Date(opts.scheduleAt) : null;
+    var LocalNotifications = Plugins.LocalNotifications;
+
+    if (isNative && LocalNotifications) {
+      try {
+        var perm = await LocalNotifications.checkPermissions();
+        if (perm.display !== "granted") {
+          perm = await LocalNotifications.requestPermissions();
+        }
+        if (perm.display !== "granted") return { ok: false, reason: "denied" };
+        await setupPushChannels();
+        var item = {
+          id: id,
+          title: String(opts.title),
+          body: String(opts.body || ""),
+          channelId: channelId,
+          sound: "default",
+          extra: Object.assign({ url: opts.url || "/tech" }, opts.data || {}),
+        };
+        if (scheduleAt && !isNaN(scheduleAt.getTime()) && scheduleAt.getTime() > Date.now() + 1000) {
+          item.schedule = { at: scheduleAt, allowWhileIdle: true };
+        }
+        await LocalNotifications.schedule({ notifications: [item] });
+        if (!scheduleAt) haptic("medium");
+        return { ok: true, id: id, native: true };
+      } catch (err) {
+        return { ok: false, error: String(err && err.message ? err.message : err) };
+      }
+    }
+
+    // Fallback Web Notification API (PWA)
+    if (!scheduleAt && typeof Notification !== "undefined") {
+      try {
+        if (Notification.permission === "granted") {
+          var n = new Notification(String(opts.title), {
+            body: String(opts.body || ""),
+            icon: "/icons/icon-192.png",
+            tag: opts.tag || String(id),
+          });
+          n.onclick = function () {
+            window.focus();
+            if (opts.url) {
+              var ev = new CustomEvent("turbonetwork:open-url", { cancelable: true, detail: { url: opts.url, data: opts.data || {} } });
+              window.dispatchEvent(ev);
+            }
+          };
+          return { ok: true, id: id, native: false };
+        }
+      } catch (_) {}
+    }
+    return { ok: false };
+  }
+
+  async function cancelLocalNotification(id) {
+    var LocalNotifications = Plugins.LocalNotifications;
+    if (!isNative || !LocalNotifications || !id) return { ok: false };
+    try {
+      await LocalNotifications.cancel({ notifications: [{ id: Number(id) }] });
+      return { ok: true };
+    } catch (_) {
+      return { ok: false };
     }
   }
 
@@ -497,6 +586,14 @@
     if (App && !state._appListenersBound) {
       state._appListenersBound = true;
       App.addListener("backButton", function (info) {
+        var backEv = new CustomEvent("turbonetwork:native-back", {
+          cancelable: true,
+          detail: info || {},
+        });
+        window.dispatchEvent(backEv);
+        if (backEv.defaultPrevented) {
+          return;
+        }
         var openDialog = document.querySelector("dialog[open]");
         if (openDialog && typeof openDialog.close === "function") {
           openDialog.close();
@@ -599,6 +696,8 @@
     },
     registerCurrentDevice: registerCurrentDevice,
     initPushNotifications: initPushNotifications,
+    notifyLocal: notifyLocal,
+    cancelLocalNotification: cancelLocalNotification,
     startBackgroundTracking: startBackgroundTracking,
     stopBackgroundTracking: stopBackgroundTracking,
     initBluetooth: initBluetooth,

@@ -19,6 +19,7 @@ import {
 import { normalizeChannelHandle } from "./handle-utils";
 import { applyReaction } from "./message-utils";
 import { emitInboxEvent } from "./whatsapp-qr-service";
+import { MobilePushService } from "../mobile/push.service";
 import { processInboundConversation } from "../bot/bot.engine";
 import {
   buildSignedVpsMediaUrl,
@@ -1058,6 +1059,32 @@ export async function processOctuviaWebhookEvent(
     );
 
     emitInboxEvent({ type: "new_message", tenantId, conversationId: conv.id });
+
+    // Notificar vía Push FCM al técnico / agente asignado a esta conversación
+    try {
+      const assignedRes = await db.query(
+        `SELECT assigned_to_user_id, contact_name FROM omnichannel_conversations WHERE id = $1 LIMIT 1`,
+        [conv.id]
+      );
+      const assignedUid = Number(assignedRes.rows[0]?.assigned_to_user_id || 0);
+      if (assignedUid > 0) {
+        const senderLabel = assignedRes.rows[0]?.contact_name || conv.contact_name || "Cliente";
+        const preview = String(extracted.body || "Nuevo mensaje recibido").slice(0, 140);
+        MobilePushService.sendToUser(tenantId, assignedUid, {
+          title: `Nuevo mensaje • ${senderLabel}`,
+          body: preview,
+          channelId: "turbo_chat",
+          url: `/tech?open=tech_messages&conv=${conv.id}`,
+          tag: `chat-msg-${conv.id}`,
+          data: {
+            kind: "chat_message",
+            conversationId: String(conv.id),
+          },
+        }).catch(() => {});
+      }
+    } catch {
+      // ignore push errors
+    }
 
     // Disparar motor de Bot IA si corresponde
     if (newMsgId) {

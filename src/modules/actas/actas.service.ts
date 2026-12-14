@@ -392,8 +392,11 @@ export async function renderPublicActaHtml(
   tenantId: string,
   acta: ActaInstalacion,
   baseUrl: string,
-  autoPrint = false
+  autoPrint = false,
+  options?: { embed?: boolean; theme?: string }
 ): Promise<string> {
+  const isEmbed = Boolean(options?.embed);
+  const isDarkEmbed = isEmbed && options?.theme === "dark";
   const tenant = loadTenantsFromDisk().find((t) => t.id === tenantId || t.slug === tenantId);
   const publicUrl = `${baseUrl}/acta/${acta.publicToken}`;
   let qrDataUrl = "";
@@ -457,12 +460,15 @@ export async function renderPublicActaHtml(
   <title>Acta de Instalación ${escapeHtml(acta.folioCompleto)} | ${escapeHtml(tenant?.name || "TurboNetwork")}</title>
   <style>
     * { box-sizing: border-box; }
+    html, body { max-width: 100%; overflow-x: hidden; -webkit-text-size-adjust: 100%; }
     body {
-      margin: 0; padding: 20px;
+      margin: 0; padding: ${isEmbed ? "8px" : "20px"};
       font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
-      background: #0f172a; color: #0f172a;
+      background: ${isEmbed ? (isDarkEmbed ? "#09090b" : "#f4f5f7") : "#0f172a"};
+      color: ${isDarkEmbed ? "#f4f4f5" : "#0f172a"};
     }
     .toolbar {
+      ${isEmbed ? "display: none !important;" : ""}
       max-width: 920px; margin: 0 auto 14px auto;
       display: flex; flex-wrap: wrap; gap: 10px; justify-content: space-between; align-items: center;
       background: #1e293b; color: #f8fafc; padding: 12px 16px; border-radius: 12px;
@@ -470,91 +476,111 @@ export async function renderPublicActaHtml(
     }
     .toolbar-actions { display: flex; gap: 8px; flex-wrap: wrap; }
     .btn {
-      border: none; border-radius: 8px; padding: 8px 14px; font-size: 13px; font-weight: 600;
+      border: none; border-radius: 999px; padding: 8px 14px; font-size: 12.5px; font-weight: 600;
       cursor: pointer; display: inline-flex; align-items: center; gap: 6px; text-decoration: none;
     }
-    .btn-primary { background: #2563eb; color: #fff; }
+    .btn-primary { background: #0a0a0c; color: #fff; }
     .btn-success { background: #059669; color: #fff; }
     .btn-light { background: #334155; color: #f8fafc; }
     .sheet {
-      max-width: 920px; margin: 0 auto; background: #ffffff;
-      border-radius: 12px; padding: 28px 32px;
-      box-shadow: 0 20px 50px rgba(0,0,0,0.35);
+      max-width: 920px; margin: 0 auto;
+      background: ${isDarkEmbed ? "#141418" : "#ffffff"};
+      color: ${isDarkEmbed ? "#f4f4f5" : "#0f172a"};
+      border-radius: ${isEmbed ? "16px" : "12px"};
+      padding: ${isEmbed ? "14px" : "28px 32px"};
+      border: 1px solid ${isDarkEmbed ? "rgba(255,255,255,0.09)" : "rgba(15,23,42,0.08)"};
+      box-shadow: ${isEmbed ? "none" : "0 20px 50px rgba(0,0,0,0.35)"};
     }
     .header {
-      display: flex; justify-content: space-between; align-items: flex-start; gap: 16px;
-      border-bottom: 2px solid #e2e8f0; padding-bottom: 16px; margin-bottom: 18px;
+      display: flex; justify-content: space-between; align-items: flex-start; gap: 12px;
+      border-bottom: 1.5px solid ${isDarkEmbed ? "rgba(255,255,255,0.1)" : "#e2e8f0"};
+      padding-bottom: 14px; margin-bottom: 14px;
     }
-    .brand { display: flex; align-items: center; gap: 14px; }
-    .brand img { max-height: 54px; max-width: 140px; object-fit: contain; }
-    .brand h1 { margin: 0; font-size: 20px; color: #0f172a; }
-    .brand p { margin: 2px 0 0 0; font-size: 12px; color: #475569; }
-    .folio-box { text-align: right; }
-    .folio-num { font-size: 18px; font-weight: 800; color: #0f172a; font-family: monospace; }
+    .brand { display: flex; align-items: center; gap: 12px; min-width: 0; }
+    .brand img { max-height: 44px; max-width: 110px; object-fit: contain; flex-shrink: 0; }
+    .brand h1 { margin: 0; font-size: 17px; color: ${isDarkEmbed ? "#fafafa" : "#0f172a"}; }
+    .brand p { margin: 2px 0 0 0; font-size: 11.5px; color: ${isDarkEmbed ? "#a1a1aa" : "#475569"}; word-break: break-word; }
+    .folio-box { text-align: right; flex-shrink: 0; }
+    .folio-num { font-size: 16px; font-weight: 800; color: ${isDarkEmbed ? "#fafafa" : "#0f172a"}; font-family: monospace; }
     .status-pill {
-      display: inline-block; margin-top: 6px; padding: 4px 10px; border-radius: 999px;
-      font-size: 11px; font-weight: 700; text-transform: uppercase;
+      display: inline-block; margin-top: 6px; padding: 3px 10px; border-radius: 999px;
+      font-size: 10.5px; font-weight: 700; text-transform: uppercase;
     }
-    .section { margin-bottom: 16px; border: 1px solid #e2e8f0; border-radius: 8px; overflow: hidden; }
+    .section {
+      margin-bottom: 12px;
+      border: 1px solid ${isDarkEmbed ? "rgba(255,255,255,0.09)" : "#e2e8f0"};
+      border-radius: 12px; overflow: hidden;
+      background: ${isDarkEmbed ? "#0b0b0e" : "#ffffff"};
+    }
     .section-title {
-      background: #f8fafc; padding: 8px 12px; font-size: 12px; font-weight: 800;
-      text-transform: uppercase; letter-spacing: 0.04em; color: #1e293b;
-      border-bottom: 1px solid #e2e8f0;
+      background: ${isDarkEmbed ? "#1c1c22" : "#f8fafc"};
+      padding: 8px 12px; font-size: 11px; font-weight: 800;
+      text-transform: uppercase; letter-spacing: 0.04em;
+      color: ${isDarkEmbed ? "#e4e4e7" : "#1e293b"};
+      border-bottom: 1px solid ${isDarkEmbed ? "rgba(255,255,255,0.08)" : "#e2e8f0"};
     }
     .grid {
-      display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
-      gap: 10px 14px; padding: 12px;
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+      gap: 10px 12px; padding: 11px 12px;
     }
-    .field label { display: block; font-size: 10px; font-weight: 700; text-transform: uppercase; color: #64748b; margin-bottom: 2px; }
-    .field div { font-size: 13px; font-weight: 600; color: #0f172a; word-break: break-word; }
+    .field label { display: block; font-size: 9.5px; font-weight: 700; text-transform: uppercase; color: ${isDarkEmbed ? "#a1a1aa" : "#64748b"}; margin-bottom: 2px; }
+    .field div { font-size: 12.5px; font-weight: 600; color: ${isDarkEmbed ? "#fafafa" : "#0f172a"}; word-break: break-word; }
     .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
-    table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
-    th, td { padding: 8px 12px; text-align: left; border-bottom: 1px solid #f1f5f9; }
-    th { background: #f8fafc; font-size: 10.5px; text-transform: uppercase; color: #475569; font-weight: 700; }
-    .empty, .empty-txt { text-align: center; color: #94a3b8; font-size: 12px; padding: 14px; margin: 0; }
-    .pill { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 700; }
+    .table-scroll { width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+    table { width: 100%; border-collapse: collapse; font-size: 12px; min-width: 340px; }
+    th, td { padding: 8px 10px; text-align: left; border-bottom: 1px solid ${isDarkEmbed ? "rgba(255,255,255,0.06)" : "#f1f5f9"}; color: ${isDarkEmbed ? "#f4f4f5" : "#0f172a"}; }
+    th { background: ${isDarkEmbed ? "#18181d" : "#f8fafc"}; font-size: 10px; text-transform: uppercase; color: ${isDarkEmbed ? "#a1a1aa" : "#475569"}; font-weight: 700; white-space: nowrap; }
+    .empty, .empty-txt { text-align: center; color: ${isDarkEmbed ? "#71717a" : "#94a3b8"}; font-size: 12px; padding: 12px; margin: 0; }
+    .pill { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 10.5px; font-weight: 700; white-space: nowrap; }
     .pill-ok { background: #dcfce7; color: #166534; }
     .pill-warn { background: #fef3c7; color: #92400e; }
-    .tag-mochila { background: #ede9fe; color: #6d28d9; font-size: 10px; padding: 1px 6px; border-radius: 4px; font-weight: 700; margin-left: 4px; }
-    .ev-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 10px; padding: 12px; }
-    .ev-card { border: 1px solid #e2e8f0; border-radius: 8px; overflow: hidden; cursor: pointer; background: #f8fafc; }
-    .ev-card img { width: 100%; height: 100px; object-fit: cover; display: block; }
-    .ev-cap { padding: 4px 6px; font-size: 10.5px; font-weight: 600; color: #334155; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .obs-box { padding: 12px; font-size: 13px; color: #334155; white-space: pre-wrap; }
+    .tag-mochila { background: #ede9fe; color: #6d28d9; font-size: 9.5px; padding: 1px 6px; border-radius: 4px; font-weight: 700; margin-left: 4px; }
+    .ev-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(105px, 1fr)); gap: 8px; padding: 10px; }
+    .ev-card { border: 1px solid ${isDarkEmbed ? "rgba(255,255,255,0.1)" : "#e2e8f0"}; border-radius: 10px; overflow: hidden; cursor: pointer; background: ${isDarkEmbed ? "#141418" : "#f8fafc"}; }
+    .ev-card img { width: 100%; height: 88px; object-fit: cover; display: block; }
+    .ev-cap { padding: 4px 6px; font-size: 10px; font-weight: 600; color: ${isDarkEmbed ? "#d4d4d8" : "#334155"}; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .obs-box { padding: 10px 12px; font-size: 12.5px; color: ${isDarkEmbed ? "#d4d4d8" : "#334155"}; white-space: pre-wrap; }
     .signatures {
-      display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-top: 18px;
+      display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 14px;
     }
     .sig-box {
-      border: 1px dashed #cbd5e1; border-radius: 8px; padding: 12px; text-align: center; min-height: 145px;
+      border: 1px dashed ${isDarkEmbed ? "rgba(255,255,255,0.18)" : "#cbd5e1"}; border-radius: 10px; padding: 10px; text-align: center; min-height: 132px;
+      background: ${isDarkEmbed ? "#141418" : "#ffffff"};
       display: flex; flex-direction: column; justify-content: space-between; align-items: center;
     }
-    .sig-box img { max-height: 85px; max-width: 100%; object-fit: contain; }
-    .sig-line { width: 85%; border-top: 1px solid #94a3b8; padding-top: 6px; font-size: 11.5px; font-weight: 700; color: #1e293b; }
-    .sig-sub { font-size: 10.5px; color: #64748b; }
+    .sig-box img { max-height: 76px; max-width: 100%; object-fit: contain; background: #ffffff; border-radius: 6px; padding: 3px; }
+    .sig-line { width: 90%; border-top: 1px solid ${isDarkEmbed ? "rgba(255,255,255,0.2)" : "#94a3b8"}; padding-top: 6px; font-size: 11px; font-weight: 700; color: ${isDarkEmbed ? "#fafafa" : "#1e293b"}; }
+    .sig-sub { font-size: 10px; color: ${isDarkEmbed ? "#a1a1aa" : "#64748b"}; }
     .footer {
-      margin-top: 18px; padding-top: 12px; border-top: 1px solid #e2e8f0;
-      display: flex; justify-content: space-between; align-items: center; gap: 12px; font-size: 11px; color: #64748b;
+      margin-top: 14px; padding-top: 10px; border-top: 1px solid ${isDarkEmbed ? "rgba(255,255,255,0.1)" : "#e2e8f0"};
+      display: flex; justify-content: space-between; align-items: center; gap: 10px; font-size: 10.5px; color: ${isDarkEmbed ? "#a1a1aa" : "#64748b"};
     }
-    .gps-link { color: #2563eb; text-decoration: none; }
+    .gps-link { color: #3b82f6; text-decoration: none; }
     .remote-sign-panel {
-      max-width: 920px; margin: 16px auto 0 auto; background: #1e293b; color: #f8fafc;
-      border-radius: 12px; padding: 18px; border: 1px solid rgba(255,255,255,0.1);
+      max-width: 920px; margin: 12px auto 0 auto;
+      background: ${isDarkEmbed ? "#141418" : "#ffffff"};
+      color: ${isDarkEmbed ? "#f8fafc" : "#0f172a"};
+      border-radius: 16px; padding: 14px;
+      border: 1px solid ${isDarkEmbed ? "rgba(255,255,255,0.1)" : "rgba(15,23,42,0.08)"};
     }
     #remote-sign-canvas {
-      background: #ffffff; border-radius: 8px; width: 100%; height: 180px; touch-action: none; cursor: crosshair;
+      background: #ffffff; border-radius: 10px; width: 100%; height: 150px; touch-action: none; cursor: crosshair;
+      border: 1px solid #cbd5e1;
     }
     .lightbox {
-      display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.85); z-index: 9999;
-      align-items: center; justify-content: center; padding: 20px;
+      display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.88); z-index: 9999;
+      align-items: center; justify-content: center; padding: 16px;
     }
     .lightbox.open { display: flex; }
-    .lightbox img { max-width: 95%; max-height: 90vh; border-radius: 8px; }
+    .lightbox img { max-width: 96%; max-height: 88vh; border-radius: 10px; }
     @media (max-width: 640px) {
-      body { padding: 10px; }
-      .sheet { padding: 16px; }
-      .header { flex-direction: column; }
-      .folio-box { text-align: left; }
+      body { padding: ${isEmbed ? "6px" : "10px"}; }
+      .sheet { padding: 12px; }
+      .header { flex-direction: column; gap: 8px; }
+      .folio-box { text-align: left; width: 100%; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px; }
+      .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 10px; padding: 10px; }
       .signatures { grid-template-columns: 1fr; }
+      .footer { flex-direction: column; align-items: flex-start; }
     }
     @media print {
       body { background: #fff; padding: 0; }
@@ -638,18 +664,22 @@ export async function renderPublicActaHtml(
 
     <div class="section">
       <div class="section-title">4. Equipos Instalados y Retirados</div>
-      <table>
-        <thead><tr><th>Acción</th><th>Modelo / Marca</th><th>Serie / MAC</th><th>Propiedad</th></tr></thead>
-        <tbody>${equiposRows}</tbody>
-      </table>
+      <div class="table-scroll">
+        <table>
+          <thead><tr><th>Acción</th><th>Modelo / Marca</th><th>Serie / MAC</th><th>Propiedad</th></tr></thead>
+          <tbody>${equiposRows}</tbody>
+        </table>
+      </div>
     </div>
 
     <div class="section">
       <div class="section-title">5. Materiales Utilizados</div>
-      <table>
-        <thead><tr><th>Acción</th><th>Descripción</th><th style="text-align:center;">Cant.</th><th>Und.</th><th>Propiedad</th></tr></thead>
-        <tbody>${materialesRows}</tbody>
-      </table>
+      <div class="table-scroll">
+        <table>
+          <thead><tr><th>Acción</th><th>Descripción</th><th style="text-align:center;">Cant.</th><th>Und.</th><th>Propiedad</th></tr></thead>
+          <tbody>${materialesRows}</tbody>
+        </table>
+      </div>
     </div>
 
     <div class="section">

@@ -56,12 +56,43 @@
       --tn-border: rgba(255, 255, 255, 0.09);
     }
 
+    html, body {
+      overscroll-behavior: none;
+    }
     body {
       font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
       -webkit-tap-highlight-color: transparent;
       user-select: none;
       background-color: var(--tn-bg);
       color: var(--tn-ink);
+    }
+    button, a {
+      touch-action: manipulation;
+    }
+    .tn-back-edge-indicator {
+      position: fixed;
+      left: 0;
+      top: 50%;
+      transform: translate3d(-100%, -50%, 0);
+      z-index: 95;
+      width: 2.5rem;
+      height: 4.5rem;
+      border-radius: 0 9999px 9999px 0;
+      background: rgba(10, 10, 12, 0.85);
+      color: #ffffff;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.14s ease, transform 0.14s ease;
+    }
+    html.dark .tn-back-edge-indicator {
+      background: rgba(255, 255, 255, 0.9);
+      color: #0a0a0c;
+    }
+    .tn-native-screen.is-dragging {
+      transition: none !important;
     }
     .font-mono {
       font-family: 'JetBrains Mono', monospace;
@@ -759,7 +790,7 @@
     <!-- PANTALLA NATIVA FULL-SCREEN DESLIZANTE PARA CADA MINI-APP (ESTILO iOS/ANDROID) -->
     <section id="techAppScreen" class="tn-native-screen" aria-labelledby="techModalTitle" aria-hidden="true">
       <div class="tn-native-screen-header">
-        <button type="button" onclick="closeTechDialog()" class="tn-icon-btn" aria-label="Volver">
+        <button type="button" onclick="handleTechBackGesture(false)" class="tn-icon-btn" aria-label="Volver">
           <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"/></svg>
         </button>
         <div class="text-center min-w-0 flex-1">
@@ -802,10 +833,11 @@
           <span class="tech-nav-label">NAPs</span>
         </button>
 
-        <a id="nav-btn-chat" href="/chat" class="tech-nav-btn" title="TurboChat">
+        <button type="button" id="nav-btn-chat" onclick="setActiveTechNav('chat'); openTechApp('tech_messages');" class="tech-nav-btn relative" title="Mensajes asignados">
           <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z"/></svg>
-          <span class="tech-nav-label">Chat</span>
-        </a>
+          <span class="tech-nav-label">Mensajes</span>
+          <span id="nav-chat-unread-badge" class="hidden absolute -top-0.5 right-0.5 min-w-[16px] h-4 px-1 rounded-full bg-rose-500 text-white text-[9px] font-bold flex items-center justify-center leading-none">0</span>
+        </button>
       </div>
     </nav>
   </div>
@@ -826,7 +858,9 @@
       return Boolean(techScreen && techScreen.classList.contains('is-open'));
     }
     window.addEventListener('popstate', () => {
-      if (isTechScreenOpen()) {
+      if (typeof handleTechBackGesture === 'function') {
+        handleTechBackGesture(true);
+      } else if (isTechScreenOpen()) {
         closeTechDialog(true);
       }
     });
@@ -873,19 +907,22 @@
       const el = document.getElementById('tech-toast');
       const dot = document.getElementById('tech-toast-dot');
       const txt = document.getElementById('tech-toast-text');
-      if (el && txt) {
+      const dEl = document.getElementById('tech-dialog-toast');
+      const dDot = document.getElementById('tech-dialog-toast-dot');
+      const dTxt = document.getElementById('tech-dialog-toast-text');
+
+      if (isTechScreenOpen() && dEl && dTxt) {
+        if (el) el.classList.add('hidden');
+        dTxt.textContent = msg;
+        if (dDot) dDot.className = dotClass;
+        dEl.classList.remove('hidden');
+      } else if (el && txt) {
+        if (dEl) dEl.classList.add('hidden');
         txt.textContent = msg;
         if (dot) dot.className = dotClass;
         el.classList.remove('hidden');
       }
-      const dEl = document.getElementById('tech-dialog-toast');
-      const dDot = document.getElementById('tech-dialog-toast-dot');
-      const dTxt = document.getElementById('tech-dialog-toast-text');
-      if (dEl && dTxt && isTechScreenOpen()) {
-        dTxt.textContent = msg;
-        if (dDot) dDot.className = dotClass;
-        dEl.classList.remove('hidden');
-      }
+
       clearTimeout(window._techToastTimer);
       window._techToastTimer = setTimeout(() => {
         if (el) el.classList.add('hidden');
@@ -1102,6 +1139,10 @@
 
       await loadTechAccessConfig();
       await refreshAllTechData(true);
+      initMaterialRequestsRealtime();
+      initTechMessagesRealtime();
+      setupTechBackGestures();
+      handleTechDeepLink(window.location.pathname + window.location.search);
     }
 
     function getAppIconSvg(iconId) {
@@ -1430,6 +1471,10 @@
           `;
         }
       }
+
+      if (typeof syncTechLunchNotifications === 'function') {
+        syncTechLunchNotifications(todayRec, myEmp?.workSchedule || techUser?.workSchedule || '08:00 - 17:00');
+      }
     }
 
     function renderNextVisitPreview(order) {
@@ -1490,7 +1535,8 @@
     }
 
     function openTechApp(appId, initialParam) {
-      const isEnabled = techEnabledApps.some(a => a.id === appId);
+      const builtInApps = new Set(['tech_messages']);
+      const isEnabled = builtInApps.has(appId) || techEnabledApps.some(a => a.id === appId);
       if (!isEnabled) {
         showTechToast('Esta mini-aplicación está deshabilitada en tu apartado.', 'error');
         return;
@@ -1498,13 +1544,16 @@
 
       const wasOpen = isTechScreenOpen();
       currentOpenTechAppId = appId;
-      const appMeta = techCatalog.find(a => a.id === appId) || { name: 'Aplicación', badge: 'App' };
+      const appMeta = appId === 'tech_messages'
+        ? { name: 'Mensajes Asignados', badge: 'Octuvia API' }
+        : (techCatalog.find(a => a.id === appId) || { name: 'Aplicación', badge: 'App' });
       document.getElementById('techModalSubtitle').textContent = appMeta.badge || 'Mini-App';
       document.getElementById('techModalTitle').textContent = appMeta.name;
 
       if (appId === 'attendance_gps') setActiveTechNav('attendance');
       else if (appId === 'qr_scanner') setActiveTechNav('qr');
       else if (appId === 'nearby_naps') setActiveTechNav('naps');
+      else if (appId === 'tech_messages') setActiveTechNav('chat');
       else setActiveTechNav('home');
 
       if (techScreen) {
@@ -1529,6 +1578,7 @@
       else if (appId === 'material_requests') renderAppMaterialRequests();
       else if (appId === 'my_installations') renderAppInstallations();
       else if (appId === 'ciz_search') renderAppCizSearch(initialParam || '');
+      else if (appId === 'tech_messages') renderAppTechMessages(initialParam || null);
     }
 
     // =========================================================================
@@ -2688,11 +2738,18 @@
         <div class="space-y-3 pt-1">
           <div class="flex items-center justify-between px-0.5">
             <h4 class="text-sm font-bold text-slate-900 dark:text-white">Estado de mis solicitudes</h4>
-            <span class="text-xs text-slate-500 dark:text-zinc-400">${myRequests.length} reg.</span>
+            <div class="flex items-center gap-2">
+              <span class="inline-flex items-center gap-1 text-[10px] font-semibold text-emerald-600 dark:text-emerald-400">
+                <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>En vivo
+              </span>
+              <span id="tech-mat-status-count" class="text-xs text-slate-500 dark:text-zinc-400">${myRequests.length} reg.</span>
+            </div>
           </div>
-          ${myRequests.length === 0
-            ? `<div class="tn-soft-card p-5 text-center text-xs text-slate-500 dark:text-zinc-400">Aún no tienes solicitudes ni devoluciones registradas.</div>`
-            : myRequests.map(renderTechMaterialStatusCard).join('')}
+          <div id="tech-mat-status-list" class="space-y-3">
+            ${myRequests.length === 0
+              ? `<div class="tn-soft-card p-5 text-center text-xs text-slate-500 dark:text-zinc-400">Aún no tienes solicitudes ni devoluciones registradas.</div>`
+              : myRequests.map(renderTechMaterialStatusCard).join('')}
+          </div>
         </div>
       `;
 
@@ -2776,6 +2833,7 @@
     // =========================================================================
     // 7. MINI-APP: MIS INSTALACIONES — ACTAS COMPLETAS + WEBVIEW + WHATSAPP
     // =========================================================================
+    const TECH_ACTA_DRAFT_KEY = 'tn_tech_acta_draft_v1';
     let techInstSubtab = 'actas'; // 'actas' | 'crear' | 'ordenes'
     let cachedMyActas = [];
     let cachedTechCustomers = [];
@@ -2784,31 +2842,94 @@
     let activeActaWebviewUrl = '';
     let activeActaWebviewTitle = '';
     let activeActaWebviewId = '';
+    let activeActaWebviewToken = '';
     let techActaEditingId = null;
+    let techActaExistingSigClient = null;
+    let techActaExistingSigTech = null;
+    let techActaSearchQuery = '';
+    let techActaFilterEstado = 'ALL';
+    let techActaDeleteConfirmId = null;
     let techActaEquipos = [];
     let techActaMateriales = [];
     let techActaEvidencias = [];
     let techActaSigClientDirty = false;
     let techActaSigTechDirty = false;
+    let techActaFsSigRole = null;
+    let techActaFsSigDirty = false;
+    let techActaQrCallback = null;
+    let techActaQrStream = null;
+    let techActaQrRaf = null;
+
+    function escTechHtml(str) {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function getTechActaStatusBadge(status) {
+      switch (status) {
+        case 'Finalizada (Éxito)':
+          return 'bg-emerald-100 text-emerald-800 dark:bg-emerald-500/20 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-500/30';
+        case 'En Proceso':
+          return 'bg-blue-100 text-blue-800 dark:bg-blue-500/20 dark:text-blue-300 border border-blue-200 dark:border-blue-500/30';
+        case 'Pendiente':
+          return 'bg-amber-100 text-amber-800 dark:bg-amber-500/20 dark:text-amber-300 border border-amber-200 dark:border-amber-500/30';
+        case 'Observada':
+          return 'bg-orange-100 text-orange-800 dark:bg-orange-500/20 dark:text-orange-300 border border-orange-200 dark:border-orange-500/30';
+        case 'Anulada':
+          return 'bg-rose-100 text-rose-800 dark:bg-rose-500/20 dark:text-rose-300 border border-rose-200 dark:border-rose-500/30';
+        default:
+          return 'bg-slate-200/80 text-slate-700 dark:bg-white/10 dark:text-zinc-200 border border-slate-300/60 dark:border-white/15';
+      }
+    }
 
     function setTechInstSubtab(tab) {
       techInstSubtab = tab;
       activeActaWebviewUrl = '';
-      if (tab !== 'crear') techActaEditingId = null;
+      activeActaWebviewToken = '';
+      techActaDeleteConfirmId = null;
+      if (tab !== 'crear') {
+        techActaEditingId = null;
+        techActaExistingSigClient = null;
+        techActaExistingSigTech = null;
+      }
       renderAppInstallations();
     }
 
     function openActaInWebview(publicToken, folio, actaId = '') {
-      activeActaWebviewUrl = `/acta/${encodeURIComponent(publicToken)}`;
+      const isDark = document.documentElement.classList.contains('dark');
+      activeActaWebviewToken = publicToken || '';
+      activeActaWebviewUrl = `/acta/${encodeURIComponent(publicToken)}?embed=1&theme=${isDark ? 'dark' : 'light'}`;
       activeActaWebviewTitle = `Acta #${folio || ''}`;
       activeActaWebviewId = actaId || '';
+      if (typeof pushTechNavHistory === 'function') pushTechNavHistory('acta_webview');
       renderAppInstallations();
     }
 
     function closeActaWebview() {
       activeActaWebviewUrl = '';
       activeActaWebviewId = '';
+      activeActaWebviewToken = '';
       renderAppInstallations();
+    }
+
+    function downloadTechActaPdf(publicToken) {
+      if (!publicToken) return;
+      window.open(`/acta/${encodeURIComponent(publicToken)}?print=1`, '_blank');
+    }
+
+    async function copyTechActaPublicLink(publicToken) {
+      if (!publicToken) return;
+      const url = `${window.location.origin}/acta/${encodeURIComponent(publicToken)}`;
+      try {
+        await navigator.clipboard.writeText(url);
+        showTechToast('Enlace público del acta copiado');
+      } catch (_) {
+        showTechToast(url, 'info');
+      }
     }
 
     async function sendTechActaWhatsApp(actaId) {
@@ -2830,6 +2951,48 @@
         }
       } catch (_) {
         showTechToast('Error al enviar acta por WhatsApp', 'error');
+      }
+    }
+
+    async function cloneTechActa(actaId) {
+      const found = cachedMyActas.find(a => a.id === actaId);
+      if (!found) return;
+      const cloned = JSON.parse(JSON.stringify(found));
+      delete cloned.id;
+      delete cloned.folioNumero;
+      delete cloned.folioCompleto;
+      delete cloned.firmaCliente;
+      delete cloned.firmaTecnico;
+      techActaEditingId = null;
+      techActaExistingSigClient = null;
+      techActaExistingSigTech = null;
+      techActaEquipos = Array.isArray(cloned.equipos) ? cloned.equipos : [];
+      techActaMateriales = Array.isArray(cloned.materiales) ? cloned.materiales : [];
+      techActaEvidencias = [];
+      techInstSubtab = 'crear';
+      showTechToast('Acta duplicada como base para una nueva');
+      await renderAppInstallations(cloned);
+    }
+
+    function requestDeleteTechActa(actaId) {
+      techActaDeleteConfirmId = techActaDeleteConfirmId === actaId ? null : actaId;
+      renderTechActasCardsOnly();
+    }
+
+    async function confirmDeleteTechActa(actaId) {
+      try {
+        const res = await fetch(`/api/actas/${encodeURIComponent(actaId)}`, { method: 'DELETE' });
+        const data = await res.json();
+        if (res.ok && data.success) {
+          techActaDeleteConfirmId = null;
+          showTechToast('Acta eliminada correctamente');
+          await loadMyTechActas();
+          renderAppInstallations();
+        } else {
+          showTechToast(data.message || 'No se pudo eliminar el acta', 'error');
+        }
+      } catch (_) {
+        showTechToast('Error de conexión al eliminar acta', 'error');
       }
     }
 
@@ -2856,7 +3019,7 @@
     async function loadTechActaAuxData() {
       const uid = techUser?.id || '';
       const [custRes, planRes, mochRes, folioRes] = await Promise.all([
-        fetch('/api/customers?limit=200').then(r => r.ok ? r.json() : { data: [] }).catch(() => ({ data: [] })),
+        fetch('/api/customers?limit=250').then(r => r.ok ? r.json() : { data: [] }).catch(() => ({ data: [] })),
         fetch('/api/plans').then(r => r.ok ? r.json() : { data: [] }).catch(() => ({ data: [] })),
         uid ? fetch(`/api/actas/technician-mochila/${encodeURIComponent(uid)}`).then(r => r.ok ? r.json() : { data: { equipos: [], materiales: [] } }).catch(() => ({ data: { equipos: [], materiales: [] } })) : Promise.resolve({ data: { equipos: [], materiales: [] } }),
         fetch('/api/actas/next-folio').then(r => r.ok ? r.json() : { data: { prefijo: 'ACT', folioNumero: '0001' } }).catch(() => ({ data: { prefijo: 'ACT', folioNumero: '0001' } }))
@@ -2865,6 +3028,351 @@
       cachedTechPlans = Array.isArray(planRes.data) ? planRes.data : (Array.isArray(planRes) ? planRes : []);
       cachedActaMochila = mochRes.data || { equipos: [], materiales: [] };
       return folioRes.data || { prefijo: 'ACT', folioNumero: '0001' };
+    }
+
+    function saveTechActaDraft() {
+      if (techActaEditingId) return;
+      const val = (id) => document.getElementById(id)?.value ?? '';
+      const draft = {
+        savedAt: new Date().toISOString(),
+        prefijo: val('acta-prefijo'),
+        folioNumero: val('acta-folio-num'),
+        cliente: {
+          customerId: val('acta-cli-id'),
+          nombreCompleto: val('acta-cli-nombre'),
+          dniRuc: val('acta-cli-dni'),
+          rotuladoQr: val('acta-cli-qr'),
+          whatsappPrincipal: val('acta-cli-phone'),
+          celularAlternativo: val('acta-cli-phone2'),
+          direccion: val('acta-cli-address'),
+          distrito: val('acta-cli-distrito'),
+          referencia: val('acta-cli-ref'),
+          latitud: val('acta-cli-lat'),
+          longitud: val('acta-cli-lng'),
+        },
+        plantaExterna: {
+          nodoCluster: val('acta-nodo'),
+          napCaja: val('acta-nap'),
+          puerto: val('acta-puerto'),
+          potenciaDbm: val('acta-dbm'),
+          atenuacionEmpalme: val('acta-atenuacion'),
+          dropMetros: val('acta-drop'),
+          precinto: val('acta-precinto'),
+        },
+        detallesServicio: {
+          tipo: val('acta-serv-tipo'),
+          estadoFinal: val('acta-estado'),
+          fecha: val('acta-fecha'),
+          horaInicio: val('acta-hora-ini'),
+          horaFin: val('acta-hora-fin'),
+          servicioContratadoId: val('acta-serv-plan-sel'),
+          servicioContratadoNombre: val('acta-serv-plan'),
+          ssidWifi: val('acta-ssid'),
+          passwordWifi: val('acta-wifi-pass'),
+          speedDl: val('acta-speed-dl'),
+          speedUl: val('acta-speed-ul'),
+          numTvs: val('acta-tvs'),
+          splitters: val('acta-splitters'),
+          vlanPppoe: val('acta-vlan'),
+          senalLow: val('acta-senal-low'),
+        },
+        observaciones: val('acta-obs'),
+        equipos: techActaEquipos,
+        materiales: techActaMateriales,
+      };
+      if (!draft.cliente.nombreCompleto && !draft.cliente.dniRuc && !draft.plantaExterna.napCaja) return;
+      try { localStorage.setItem(TECH_ACTA_DRAFT_KEY, JSON.stringify(draft)); } catch (_) {}
+    }
+
+    function clearTechActaDraft() {
+      try { localStorage.removeItem(TECH_ACTA_DRAFT_KEY); } catch (_) {}
+      const b = document.getElementById('tech-acta-draft-banner');
+      if (b) b.classList.add('hidden');
+    }
+
+    async function restoreTechActaDraft() {
+      try {
+        const raw = localStorage.getItem(TECH_ACTA_DRAFT_KEY);
+        if (!raw) return;
+        const draft = JSON.parse(raw);
+        techActaEquipos = Array.isArray(draft.equipos) ? draft.equipos : [];
+        techActaMateriales = Array.isArray(draft.materiales) ? draft.materiales : [];
+        showTechToast('Borrador restaurado');
+        await renderAppInstallations(draft);
+      } catch (_) {
+        showTechToast('No se pudo restaurar el borrador', 'error');
+      }
+    }
+
+    function applyOrderToTechActa(orderId) {
+      const ord = (cachedInstallations || []).find(o => String(o.id) === String(orderId));
+      if (!ord) return;
+      const setV = (id, v) => { const el = document.getElementById(id); if (el && v !== undefined && v !== null) el.value = v; };
+      setV('acta-cli-id', ord.customerId || '');
+      setV('acta-cli-nombre', ord.customerName || '');
+      setV('acta-cli-dni', ord.customerDni || '');
+      setV('acta-cli-phone', ord.customerPhone || '');
+      setV('acta-cli-address', ord.address || '');
+      setV('acta-cli-ref', ord.reference || '');
+      if (ord.lat) setV('acta-cli-lat', ord.lat);
+      if (ord.lng) setV('acta-cli-lng', ord.lng);
+      setV('acta-nap', ord.napCode || '');
+      setV('acta-puerto', ord.napPort || '');
+      setV('acta-serv-plan', ord.planName || '');
+      setV('acta-firma-cli-nombre', ord.customerName || '');
+      setV('acta-firma-cli-dni', ord.customerDni || '');
+      if (ord.type === 'averia') setV('acta-serv-tipo', 'Mantenimiento / Avería');
+      else if (ord.type === 'migracion') setV('acta-serv-tipo', 'Migración');
+      else if (ord.type === 'retiro') setV('acta-serv-tipo', 'Retiro');
+      else setV('acta-serv-tipo', 'Instalación');
+      saveTechActaDraft();
+      showTechToast(`Datos cargados de orden ${ord.code || ord.id}`);
+    }
+
+    async function lookupTechActaDniRuc() {
+      const doc = (document.getElementById('acta-cli-dni')?.value || '').replace(/\D/g, '');
+      if (doc.length !== 8 && doc.length !== 11) {
+        showTechToast('Ingresa un DNI (8 dígitos) o RUC (11 dígitos)', 'error');
+        return;
+      }
+      const btn = document.getElementById('acta-dni-lookup-btn');
+      if (btn) { btn.disabled = true; btn.textContent = '...'; }
+      try {
+        const factEp = doc.length === 11 ? `/api/facturalo/consulta/ruc/${doc}` : `/api/facturalo/consulta/dni/${doc}`;
+        let res = await fetch(factEp).then(r => r.json()).catch(() => null);
+        if (!res || !res.success || !res.data) {
+          const jpEp = doc.length === 11 ? `/api/settings/connections/jsonpe/ruc/${doc}` : `/api/settings/connections/jsonpe/dni/${doc}`;
+          res = await fetch(jpEp).then(r => r.json()).catch(() => null);
+        }
+        if (res?.success && res?.data) {
+          const d = res.data;
+          const full = doc.length === 11
+            ? (d.razonSocial || d.nombre || '')
+            : (d.nombreCompleto || d.nombre || `${d.nombres || ''} ${d.apellidoPaterno || ''} ${d.apellidoMaterno || ''}`.trim());
+          const setV = (id, v) => { const el = document.getElementById(id); if (el && v) el.value = v; };
+          setV('acta-cli-nombre', full);
+          setV('acta-firma-cli-nombre', full);
+          setV('acta-firma-cli-dni', doc);
+          if (d.direccion) setV('acta-cli-address', d.direccion);
+          saveTechActaDraft();
+          showTechToast('Consulta RENIEC / SUNAT exitosa');
+        } else {
+          showTechToast(res?.message || 'No se encontró el documento', 'error');
+        }
+      } catch (_) {
+        showTechToast('Error consultando RENIEC / SUNAT', 'error');
+      } finally {
+        if (btn) { btn.disabled = false; btn.textContent = 'RENIEC'; }
+      }
+    }
+
+    function generateTechActaRotuladoQr() {
+      const dni = (document.getElementById('acta-cli-dni')?.value || '').replace(/\D/g, '').slice(-4);
+      const folio = (document.getElementById('acta-folio-num')?.value || '001').replace(/\D/g, '');
+      const code = `FTTH-${folio || '001'}-${dni || Math.floor(1000 + Math.random() * 9000)}`;
+      const el = document.getElementById('acta-cli-qr');
+      if (el) el.value = code;
+      saveTechActaDraft();
+      showTechToast(`Rotulado generado: ${code}`);
+    }
+
+    function updateTechActaPotenciaBadge() {
+      const raw = (document.getElementById('acta-dbm')?.value || '').replace(',', '.');
+      const badge = document.getElementById('acta-dbm-badge');
+      if (!badge) return;
+      const num = parseFloat(raw);
+      if (isNaN(num)) {
+        badge.textContent = '';
+        badge.className = 'hidden';
+        return;
+      }
+      if (num >= -23 && num <= -12) {
+        badge.textContent = 'Óptima';
+        badge.className = 'px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800 dark:bg-emerald-500/20 dark:text-emerald-300';
+      } else if (num >= -26 && num < -23) {
+        badge.textContent = 'Aceptable';
+        badge.className = 'px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800 dark:bg-amber-500/20 dark:text-amber-300';
+      } else {
+        badge.textContent = 'Crítica';
+        badge.className = 'px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-100 text-rose-800 dark:bg-rose-500/20 dark:text-rose-300';
+      }
+    }
+
+    function setTechActaNowTime(inputId) {
+      const el = document.getElementById(inputId);
+      if (!el) return;
+      el.value = new Date().toTimeString().slice(0, 5);
+      saveTechActaDraft();
+    }
+
+    function onTechActaPlanSelectChange(sel) {
+      const opt = sel?.selectedOptions?.[0];
+      if (!opt) return;
+      const name = opt.getAttribute('data-name') || '';
+      const dl = opt.getAttribute('data-dl') || '';
+      const ul = opt.getAttribute('data-ul') || '';
+      if (name) { const el = document.getElementById('acta-serv-plan'); if (el) el.value = name; }
+      if (dl) { const el = document.getElementById('acta-speed-dl'); if (el) el.value = dl; }
+      if (ul) { const el = document.getElementById('acta-speed-ul'); if (el) el.value = ul; }
+      saveTechActaDraft();
+    }
+
+    async function suggestNearestNapForTechActa() {
+      await ensureTechMapDataLoaded();
+      const lat = parseFloat(document.getElementById('acta-cli-lat')?.value || currentGps.lat);
+      const lng = parseFloat(document.getElementById('acta-cli-lng')?.value || currentGps.lng);
+      const box = document.getElementById('acta-nap-suggestions');
+      if (!box) return;
+      const naps = (cachedMapNodes || []).filter(n =>
+        n && isFinite(Number(n.lat)) && isFinite(Number(n.lng)) &&
+        String(n.type || n.category || n.name || '').toLowerCase().match(/nap|caja|mufa|splitter/)
+      );
+      if (naps.length === 0) {
+        showTechToast('No hay cajas NAP registradas en el mapa', 'warn');
+        return;
+      }
+      const distM = (la1, lo1, la2, lo2) => {
+        const R = 6371000, dLa = (la2 - la1) * Math.PI / 180, dLo = (lo2 - lo1) * Math.PI / 180;
+        const a = Math.sin(dLa / 2) ** 2 + Math.cos(la1 * Math.PI / 180) * Math.cos(la2 * Math.PI / 180) * Math.sin(dLo / 2) ** 2;
+        return Math.round(R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a)));
+      };
+      const nearest = naps.map(n => ({ ...n, _dist: distM(lat, lng, Number(n.lat), Number(n.lng)) }))
+        .sort((a, b) => a._dist - b._dist).slice(0, 4);
+      box.innerHTML = nearest.map(n => `
+        <button type="button" onclick="applyTechActaNapSuggestion('${escTechHtml(n.name || n.code || 'NAP')}', '${escTechHtml(n.cluster || n.nodo || '')}')" class="px-2.5 py-1.5 rounded-xl tn-inner-box text-left text-[11px] font-semibold flex items-center justify-between gap-2 w-full">
+          <span class="truncate text-slate-900 dark:text-white">${escTechHtml(n.name || n.code || 'NAP')}</span>
+          <span class="font-mono text-[10px] text-emerald-700 dark:text-emerald-300 shrink-0">${n._dist} m</span>
+        </button>
+      `).join('');
+      box.classList.remove('hidden');
+    }
+
+    function applyTechActaNapSuggestion(napName, nodo) {
+      const napEl = document.getElementById('acta-nap');
+      if (napEl) napEl.value = napName;
+      if (nodo) { const nEl = document.getElementById('acta-nodo'); if (nEl && !nEl.value) nEl.value = nodo; }
+      const box = document.getElementById('acta-nap-suggestions');
+      if (box) box.classList.add('hidden');
+      saveTechActaDraft();
+      showTechToast(`NAP seleccionada: ${napName}`);
+    }
+
+    // Escáner QR inline para Rotulado o Serie/MAC de equipo
+    function stopTechActaQrScanner() {
+      if (techActaQrRaf) { cancelAnimationFrame(techActaQrRaf); techActaQrRaf = null; }
+      if (techActaQrStream) {
+        techActaQrStream.getTracks().forEach(t => t.stop());
+        techActaQrStream = null;
+      }
+      const modal = document.getElementById('tech-acta-qr-overlay');
+      if (modal) modal.remove();
+    }
+
+    async function openTechActaQrScanner(onDetected) {
+      techActaQrCallback = onDetected;
+      stopTechActaQrScanner();
+      const overlay = document.createElement('div');
+      overlay.id = 'tech-acta-qr-overlay';
+      overlay.className = 'fixed inset-0 z-[80] bg-black/90 flex flex-col items-center justify-center p-4';
+      overlay.innerHTML = `
+        <div class="w-full max-w-sm tn-soft-card p-4 space-y-3">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-bold text-slate-900 dark:text-white">Escanear Código QR / Serie</span>
+            <button type="button" onclick="stopTechActaQrScanner()" class="tn-pill-secondary px-3 py-1 text-xs font-semibold">Cerrar</button>
+          </div>
+          <div class="relative rounded-2xl overflow-hidden bg-black aspect-square">
+            <video id="tech-acta-qr-video" autoplay playsinline muted class="w-full h-full object-cover"></video>
+            <div class="absolute inset-8 border-2 border-emerald-400/80 rounded-2xl pointer-events-none"></div>
+          </div>
+          <p class="text-[11px] text-center text-slate-500 dark:text-zinc-400">Apunta la cámara al código QR del rotulado o equipo</p>
+        </div>
+      `;
+      document.body.appendChild(overlay);
+      try {
+        techActaQrStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
+        const video = document.getElementById('tech-acta-qr-video');
+        if (!video) return;
+        video.srcObject = techActaQrStream;
+        const canvas = document.createElement('canvas');
+        const ctx = canvas.getContext('2d', { willReadFrequently: true });
+        const tick = () => {
+          if (!techActaQrStream) return;
+          if (video.readyState === video.HAVE_ENOUGH_DATA && typeof jsQR === 'function') {
+            canvas.width = video.videoWidth;
+            canvas.height = video.videoHeight;
+            ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+            const img = ctx.getImageData(0, 0, canvas.width, canvas.height);
+            const qr = jsQR(img.data, img.width, img.height);
+            if (qr && qr.data) {
+              const val = qr.data.trim();
+              stopTechActaQrScanner();
+              if (typeof techActaQrCallback === 'function') techActaQrCallback(val);
+              showTechToast('Código QR leído');
+              return;
+            }
+          }
+          techActaQrRaf = requestAnimationFrame(tick);
+        };
+        techActaQrRaf = requestAnimationFrame(tick);
+      } catch (_) {
+        stopTechActaQrScanner();
+        showTechToast('No se pudo abrir la cámara para QR', 'error');
+      }
+    }
+
+    function openTechActaFullscreenSignature(role) {
+      techActaFsSigRole = role;
+      techActaFsSigDirty = false;
+      const existing = document.getElementById('tech-acta-fs-sig-overlay');
+      if (existing) existing.remove();
+      const overlay = document.createElement('div');
+      overlay.id = 'tech-acta-fs-sig-overlay';
+      overlay.className = 'fixed inset-0 z-[85] bg-black/85 backdrop-blur-sm flex flex-col items-center justify-center p-4';
+      overlay.innerHTML = `
+        <div class="w-full max-w-md tn-soft-card p-4 space-y-3">
+          <div class="flex items-center justify-between gap-2">
+            <div>
+              <h3 class="text-sm font-bold text-slate-900 dark:text-white">Firma ${role === 'client' ? 'del Cliente' : 'del Técnico'}</h3>
+              <p class="text-[11px] text-slate-500 dark:text-zinc-400">Firma con el dedo en el recuadro blanco</p>
+            </div>
+            <button type="button" onclick="closeTechActaFullscreenSignature()" class="tn-pill-secondary px-3 py-1.5 text-xs font-semibold">Cerrar</button>
+          </div>
+          <canvas id="tech-acta-fs-canvas" width="600" height="300" class="w-full h-56 rounded-2xl bg-white border border-slate-300 touch-none"></canvas>
+          <div class="grid grid-cols-2 gap-2.5">
+            <button type="button" onclick="clearTechActaFsCanvas()" class="tn-pill-secondary py-2.5 text-xs font-semibold">Limpiar</button>
+            <button type="button" onclick="applyTechActaFullscreenSignature()" class="tn-pill-primary py-2.5 text-xs font-semibold">Aplicar Firma</button>
+          </div>
+        </div>
+      `;
+      document.body.appendChild(overlay);
+      initTechSignaturePad('tech-acta-fs-canvas', (v) => { techActaFsSigDirty = v; });
+    }
+
+    function clearTechActaFsCanvas() {
+      const c = document.getElementById('tech-acta-fs-canvas');
+      if (c) c.getContext('2d').clearRect(0, 0, c.width, c.height);
+      techActaFsSigDirty = false;
+    }
+
+    function closeTechActaFullscreenSignature() {
+      const el = document.getElementById('tech-acta-fs-sig-overlay');
+      if (el) el.remove();
+      techActaFsSigRole = null;
+    }
+
+    function applyTechActaFullscreenSignature() {
+      const src = document.getElementById('tech-acta-fs-canvas');
+      const targetId = techActaFsSigRole === 'client' ? 'acta-sig-client' : 'acta-sig-tech';
+      const dst = document.getElementById(targetId);
+      if (src && dst && techActaFsSigDirty) {
+        const ctx = dst.getContext('2d');
+        ctx.clearRect(0, 0, dst.width, dst.height);
+        ctx.drawImage(src, 0, 0, dst.width, dst.height);
+        if (techActaFsSigRole === 'client') techActaSigClientDirty = true;
+        else techActaSigTechDirty = true;
+        showTechToast('Firma aplicada');
+      }
+      closeTechActaFullscreenSignature();
     }
 
     function filterTechActaCustomers(query) {
@@ -2881,8 +3389,8 @@
       box.innerHTML = matches.map(c => `
         <button type="button" onclick="pickTechActaCustomer(${Number(c.id)})" class="tn-picker-option">
           <div class="min-w-0">
-            <div class="text-xs font-bold text-slate-900 dark:text-white truncate">${c.name || 'Cliente'}</div>
-            <div class="text-[10px] text-slate-500 dark:text-zinc-400 truncate">${c.documentNumber || c.dni || ''} • ${c.address || ''}</div>
+            <div class="text-xs font-bold text-slate-900 dark:text-white truncate">${escTechHtml(c.name || 'Cliente')}</div>
+            <div class="text-[10px] text-slate-500 dark:text-zinc-400 truncate">${escTechHtml(c.documentNumber || c.dni || '')} • ${escTechHtml(c.address || '')}</div>
           </div>
           <span class="px-2 py-0.5 rounded-full tn-chip-muted text-[10px] flex-shrink-0">Usar</span>
         </button>
@@ -2907,6 +3415,7 @@
       setV('acta-firma-cli-dni', c.documentNumber || c.dni || '');
       const box = document.getElementById('acta-cli-results');
       if (box) box.classList.add('hidden');
+      saveTechActaDraft();
       showTechToast('Datos del cliente cargados');
     }
 
@@ -2915,6 +3424,7 @@
       const lngEl = document.getElementById('acta-cli-lng');
       if (latEl) latEl.value = currentGps.lat.toFixed(6);
       if (lngEl) lngEl.value = currentGps.lng.toFixed(6);
+      saveTechActaDraft();
       showTechToast('Coordenadas GPS capturadas');
     }
 
@@ -2933,6 +3443,7 @@
         desdeMochila: true
       });
       renderTechActaDynamicLists();
+      saveTechActaDraft();
     }
 
     function addTechActaEquipoManual() {
@@ -2950,6 +3461,7 @@
     function removeTechActaEquipo(idx) {
       techActaEquipos.splice(idx, 1);
       renderTechActaDynamicLists();
+      saveTechActaDraft();
     }
 
     function addTechActaMaterialFromMochila(asgId) {
@@ -2967,6 +3479,7 @@
         desdeMochila: true
       });
       renderTechActaDynamicLists();
+      saveTechActaDraft();
     }
 
     function addTechActaMaterialManual() {
@@ -2982,9 +3495,17 @@
       renderTechActaDynamicLists();
     }
 
+    function adjustTechActaMaterialQty(idx, delta) {
+      if (!techActaMateriales[idx]) return;
+      techActaMateriales[idx].cantidad = Math.max(1, (Number(techActaMateriales[idx].cantidad) || 1) + delta);
+      renderTechActaDynamicLists();
+      saveTechActaDraft();
+    }
+
     function removeTechActaMaterial(idx) {
       techActaMateriales.splice(idx, 1);
       renderTechActaDynamicLists();
+      saveTechActaDraft();
     }
 
     async function handleTechActaEvidenciaFiles(input) {
@@ -3018,12 +3539,12 @@
       const eqBox = document.getElementById('acta-equipos-list');
       if (eqBox) {
         eqBox.innerHTML = techActaEquipos.length === 0
-          ? `<div class="text-[11px] text-slate-400 text-center py-2">Sin equipos añadidos</div>`
+          ? `<div class="text-[11px] text-slate-500 dark:text-zinc-400 text-center py-2">Sin equipos añadidos</div>`
           : techActaEquipos.map((e, i) => `
             <div class="tn-inner-box space-y-2">
               <div class="flex items-center justify-between gap-2">
-                <span class="text-[10px] font-bold uppercase text-blue-600 dark:text-blue-400">${e.desdeMochila ? 'Desde Mi Mochila' : 'Manual'}</span>
-                <button type="button" onclick="removeTechActaEquipo(${i})" class="text-[11px] font-bold text-rose-500">Quitar</button>
+                <span class="text-[10px] font-bold uppercase text-blue-700 dark:text-blue-300">${e.desdeMochila ? 'Desde Mi Mochila' : 'Manual'}</span>
+                <button type="button" onclick="removeTechActaEquipo(${i})" class="text-[11px] font-bold text-rose-600 dark:text-rose-400">Quitar</button>
               </div>
               <div class="grid grid-cols-2 gap-2">
                 <select onchange="techActaEquipos[${i}].accion=this.value" class="tn-input">
@@ -3037,8 +3558,11 @@
                   <option value="Propio" ${e.propiedad === 'Propio' ? 'selected' : ''}>Propio</option>
                 </select>
               </div>
-              <input type="text" value="${String(e.modeloMarca || '').replace(/"/g, '&quot;')}" oninput="techActaEquipos[${i}].modeloMarca=this.value" placeholder="Modelo / Marca (Ej: ONT ZTE F670L)" class="tn-input">
-              <input type="text" value="${String(e.serieMac || '').replace(/"/g, '&quot;')}" oninput="techActaEquipos[${i}].serieMac=this.value" placeholder="Serie / MAC" class="tn-input font-mono">
+              <input type="text" value="${escTechHtml(e.modeloMarca || '')}" oninput="techActaEquipos[${i}].modeloMarca=this.value" placeholder="Modelo / Marca (Ej: ONT ZTE F670L)" class="tn-input">
+              <div class="flex gap-1.5">
+                <input type="text" id="acta-eq-sn-${i}" value="${escTechHtml(e.serieMac || '')}" oninput="techActaEquipos[${i}].serieMac=this.value" placeholder="Serie / MAC" class="tn-input font-mono flex-1">
+                <button type="button" onclick="openTechActaQrScanner((v)=>{techActaEquipos[${i}].serieMac=v; renderTechActaDynamicLists();})" class="tn-pill-secondary px-3 text-[11px] font-semibold shrink-0">QR</button>
+              </div>
             </div>
           `).join('');
       }
@@ -3046,17 +3570,21 @@
       const matBox = document.getElementById('acta-materiales-list');
       if (matBox) {
         matBox.innerHTML = techActaMateriales.length === 0
-          ? `<div class="text-[11px] text-slate-400 text-center py-2">Sin materiales añadidos</div>`
+          ? `<div class="text-[11px] text-slate-500 dark:text-zinc-400 text-center py-2">Sin materiales añadidos</div>`
           : techActaMateriales.map((m, i) => `
             <div class="tn-inner-box space-y-2">
               <div class="flex items-center justify-between gap-2">
-                <span class="text-[10px] font-bold uppercase text-indigo-600 dark:text-indigo-400">${m.desdeMochila ? 'Desde Mi Mochila' : 'Manual'}</span>
-                <button type="button" onclick="removeTechActaMaterial(${i})" class="text-[11px] font-bold text-rose-500">Quitar</button>
+                <span class="text-[10px] font-bold uppercase text-indigo-700 dark:text-indigo-300">${m.desdeMochila ? 'Desde Mi Mochila' : 'Manual'}</span>
+                <button type="button" onclick="removeTechActaMaterial(${i})" class="text-[11px] font-bold text-rose-600 dark:text-rose-400">Quitar</button>
               </div>
-              <input type="text" value="${String(m.descripcion || '').replace(/"/g, '&quot;')}" oninput="techActaMateriales[${i}].descripcion=this.value" placeholder="Descripción (Ej: Cable Drop 100m, Conector APC)" class="tn-input">
-              <div class="grid grid-cols-3 gap-2">
-                <input type="number" min="1" value="${m.cantidad || 1}" oninput="techActaMateriales[${i}].cantidad=Number(this.value)||1" class="tn-input font-mono">
-                <input type="text" value="${String(m.unidad || 'Und').replace(/"/g, '&quot;')}" oninput="techActaMateriales[${i}].unidad=this.value" placeholder="Und/m" class="tn-input">
+              <input type="text" value="${escTechHtml(m.descripcion || '')}" oninput="techActaMateriales[${i}].descripcion=this.value" placeholder="Descripción (Ej: Cable Drop 100m, Conector APC)" class="tn-input">
+              <div class="grid grid-cols-3 gap-2 items-center">
+                <div class="flex items-center gap-1">
+                  <button type="button" onclick="adjustTechActaMaterialQty(${i}, -1)" class="tn-pill-secondary w-7 h-8 text-xs font-bold flex items-center justify-center">−</button>
+                  <input type="number" min="1" value="${m.cantidad || 1}" oninput="techActaMateriales[${i}].cantidad=Number(this.value)||1" class="tn-input font-mono text-center px-1">
+                  <button type="button" onclick="adjustTechActaMaterialQty(${i}, 1)" class="tn-pill-secondary w-7 h-8 text-xs font-bold flex items-center justify-center">+</button>
+                </div>
+                <input type="text" value="${escTechHtml(m.unidad || 'Und')}" oninput="techActaMateriales[${i}].unidad=this.value" placeholder="Und/m" class="tn-input">
                 <select onchange="techActaMateriales[${i}].propiedad=this.value" class="tn-input">
                   <option value="Incluido" ${m.propiedad === 'Incluido' ? 'selected' : ''}>Incluido</option>
                   <option value="Adicional" ${m.propiedad === 'Adicional' ? 'selected' : ''}>Adicional</option>
@@ -3072,6 +3600,7 @@
         evBox.innerHTML = techActaEvidencias.map((ev, i) => `
           <div class="relative w-16 h-16 rounded-2xl overflow-hidden border border-black/10 dark:border-white/15">
             <img src="${ev.imageUrl || ev.dataUrl}" class="w-full h-full object-cover" alt="Evidencia">
+            <span class="absolute bottom-0 inset-x-0 bg-black/70 text-white text-[8px] px-1 py-0.5 truncate text-center">${escTechHtml(ev.titulo || ev.categoria || '')}</span>
             <button type="button" onclick="removeTechActaEvidencia(${i})" class="absolute top-1 right-1 w-5 h-5 rounded-full bg-black/75 text-white text-[10px] font-bold flex items-center justify-center">×</button>
           </div>
         `).join('');
@@ -3112,14 +3641,16 @@
       if (!canvas) return;
       const ctx = canvas.getContext('2d');
       ctx.clearRect(0, 0, canvas.width, canvas.height);
-      if (which === 'client') techActaSigClientDirty = false;
-      else techActaSigTechDirty = false;
+      if (which === 'client') { techActaSigClientDirty = false; techActaExistingSigClient = null; }
+      else { techActaSigTechDirty = false; techActaExistingSigTech = null; }
     }
 
     async function editTechActa(actaId) {
       const found = cachedMyActas.find(a => a.id === actaId);
       if (!found) return;
       techActaEditingId = found.id;
+      techActaExistingSigClient = found.firmaCliente || null;
+      techActaExistingSigTech = found.firmaTecnico || null;
       techActaEquipos = Array.isArray(found.equipos) ? JSON.parse(JSON.stringify(found.equipos)) : [];
       techActaMateriales = Array.isArray(found.materiales) ? JSON.parse(JSON.stringify(found.materiales)) : [];
       techActaEvidencias = Array.isArray(found.evidencias) ? JSON.parse(JSON.stringify(found.evidencias)) : [];
@@ -3127,8 +3658,8 @@
       await renderAppInstallations(found);
     }
 
-    async function submitTechNewActa(e) {
-      e.preventDefault();
+    async function submitTechNewActa(e, overrideEstado = null) {
+      if (e) e.preventDefault();
       const btn = document.getElementById('tech-acta-submit-btn');
       const val = (id) => document.getElementById(id)?.value?.trim() || '';
       const now = new Date();
@@ -3170,7 +3701,7 @@
           horaInicio: val('acta-hora-ini') || now.toTimeString().slice(0, 5),
           horaFin: val('acta-hora-fin') || now.toTimeString().slice(0, 5),
           tipo: val('acta-serv-tipo') || 'Instalación',
-          estadoFinal: val('acta-estado') || 'Finalizada (Éxito)',
+          estadoFinal: overrideEstado || val('acta-estado') || 'Finalizada (Éxito)',
           servicioContratadoId: selectedPlanId || undefined,
           servicioContratadoNombre: selectedPlanName,
           tecnicoId: String(techUser?.id || ''),
@@ -3196,13 +3727,18 @@
           firmanteNombre: val('acta-firma-cli-nombre') || payload.cliente.nombreCompleto,
           firmanteDni: val('acta-firma-cli-dni') || payload.cliente.dniRuc,
         };
+      } else if (techActaExistingSigClient) {
+        payload.firmaCliente = techActaExistingSigClient;
       }
+
       if (techActaSigTechDirty && sigTecCanvas) {
         payload.firmaTecnico = {
           dataUrl: sigTecCanvas.toDataURL('image/png'),
           firmanteNombre: techUser?.name || 'Técnico de Campo',
           firmanteDni: techUser?.dni || '',
         };
+      } else if (techActaExistingSigTech) {
+        payload.firmaTecnico = techActaExistingSigTech;
       }
 
       if (!payload.cliente.nombreCompleto) {
@@ -3225,8 +3761,11 @@
           if (btn) { btn.disabled = false; btn.textContent = techActaEditingId ? 'Guardar Cambios del Acta' : 'Guardar y Emitir Acta'; }
           return;
         }
+        clearTechActaDraft();
         showTechToast(data.message || 'Acta guardada correctamente');
         techActaEditingId = null;
+        techActaExistingSigClient = null;
+        techActaExistingSigTech = null;
         techActaEquipos = [];
         techActaMateriales = [];
         techActaEvidencias = [];
@@ -3246,26 +3785,128 @@
       }
     }
 
+    function getFilteredTechActas() {
+      const q = String(techActaSearchQuery || '').trim().toLowerCase();
+      return (cachedMyActas || []).filter(item => {
+        if (techActaFilterEstado !== 'ALL' && (item.detallesServicio?.estadoFinal || '') !== techActaFilterEstado) {
+          return false;
+        }
+        if (!q) return true;
+        const hay = [
+          item.folioCompleto,
+          item.cliente?.nombreCompleto,
+          item.cliente?.dniRuc,
+          item.cliente?.distrito,
+          item.cliente?.direccion,
+          item.plantaExterna?.napCaja,
+          item.detallesServicio?.servicioContratadoNombre,
+        ].filter(Boolean).join(' ').toLowerCase();
+        return hay.includes(q);
+      });
+    }
+
+    function renderTechActasCardsOnly() {
+      const container = document.getElementById('tech-actas-cards-list');
+      if (!container) return;
+      const filtered = getFilteredTechActas();
+      if (filtered.length === 0) {
+        container.innerHTML = `
+          <div class="tn-soft-card p-6 text-center space-y-3">
+            <p class="text-sm font-bold text-slate-900 dark:text-white">${cachedMyActas.length === 0 ? 'Aún no tienes actas registradas' : 'Sin resultados para tu filtro'}</p>
+            <p class="text-xs text-slate-600 dark:text-zinc-400">${cachedMyActas.length === 0 ? 'Crea tu primera acta de instalación con el formato completo.' : 'Prueba con otro nombre, folio o estado.'}</p>
+            <button type="button" onclick="setTechInstSubtab('crear')" class="tn-pill-primary px-5 py-2.5 text-xs font-semibold">+ Nueva Acta</button>
+          </div>
+        `;
+        return;
+      }
+
+      container.innerHTML = filtered.map(item => {
+        const estado = item.detallesServicio?.estadoFinal || 'En Proceso';
+        const badgeCls = getTechActaStatusBadge(estado);
+        const techName = item.detallesServicio?.tecnicoNombre || techUser?.name || 'Técnico';
+        const distrito = item.cliente?.distrito || item.cliente?.direccion || 'Sin ubicación';
+        const fecha = item.detallesServicio?.fecha || (item.createdAt ? item.createdAt.slice(0, 10) : '--');
+        const tipo = item.detallesServicio?.tipo || 'Instalación';
+        const plan = item.detallesServicio?.servicioContratadoNombre || '';
+        const dbm = item.plantaExterna?.potenciaDbm || '';
+        const isConfirmingDel = techActaDeleteConfirmId === item.id;
+
+        return `
+          <div class="tn-soft-card p-4 space-y-3">
+            <div class="flex items-start justify-between gap-2">
+              <div class="min-w-0">
+                <span class="text-[11px] font-mono font-bold text-slate-500 dark:text-zinc-400 block leading-none">#${escTechHtml(item.folioCompleto || item.id)}</span>
+                <h3 class="text-[15px] font-bold text-slate-900 dark:text-white truncate mt-1 leading-tight">${escTechHtml(item.cliente?.nombreCompleto || 'Cliente')}</h3>
+              </div>
+              <span class="shrink-0 px-2.5 py-1 rounded-full text-[10px] font-bold whitespace-nowrap ${badgeCls}">${escTechHtml(estado)}</span>
+            </div>
+
+            <div class="tn-inner-box space-y-2">
+              <div class="flex items-center justify-between gap-2 text-xs">
+                <span class="font-semibold text-slate-800 dark:text-zinc-100 truncate">${escTechHtml(tipo)}${plan ? ` • ${escTechHtml(plan)}` : ''}</span>
+                ${dbm ? `<span class="font-mono text-[11px] font-bold text-emerald-700 dark:text-emerald-300 shrink-0">${escTechHtml(dbm)}</span>` : ''}
+              </div>
+              <div class="flex items-center justify-between gap-2 text-[11px] text-slate-600 dark:text-zinc-400 pt-1.5 border-t border-black/5 dark:border-white/10">
+                <span class="truncate">${escTechHtml(distrito)}</span>
+                <span class="font-mono shrink-0">${escTechHtml(fecha)}</span>
+              </div>
+              <div class="text-[10px] text-slate-500 dark:text-zinc-400 truncate">Técnico: <strong class="text-slate-700 dark:text-zinc-200">${escTechHtml(techName)}</strong></div>
+            </div>
+
+            <div class="grid grid-cols-2 gap-2">
+              <button type="button" onclick="openActaInWebview('${escTechHtml(item.publicToken)}', '${escTechHtml(item.folioCompleto || '')}', '${escTechHtml(item.id)}')" class="tn-pill-primary py-2 px-3 text-xs font-semibold flex items-center justify-center gap-1.5">
+                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>
+                <span>Ver Acta</span>
+              </button>
+              <button type="button" onclick="editTechActa('${escTechHtml(item.id)}')" class="tn-pill-secondary py-2 px-3 text-xs font-semibold flex items-center justify-center gap-1.5">
+                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>
+                <span>Editar</span>
+              </button>
+            </div>
+
+            <div class="grid grid-cols-5 gap-1.5 pt-2 border-t border-black/5 dark:border-white/10">
+              <button type="button" onclick="downloadTechActaPdf('${escTechHtml(item.publicToken)}')" title="Descargar PDF" class="tn-pill-secondary py-1.5 text-[11px] font-semibold text-center">PDF</button>
+              <button type="button" onclick="sendTechActaWhatsApp('${escTechHtml(item.id)}')" title="Enviar por WhatsApp" class="tn-pill-secondary py-1.5 text-[11px] font-semibold text-center text-emerald-700 dark:text-emerald-300">WA</button>
+              <button type="button" onclick="copyTechActaPublicLink('${escTechHtml(item.publicToken)}')" title="Copiar enlace" class="tn-pill-secondary py-1.5 text-[11px] font-semibold text-center">Link</button>
+              <button type="button" onclick="cloneTechActa('${escTechHtml(item.id)}')" title="Duplicar acta" class="tn-pill-secondary py-1.5 text-[11px] font-semibold text-center">Clonar</button>
+              <button type="button" onclick="requestDeleteTechActa('${escTechHtml(item.id)}')" title="Eliminar acta" class="tn-pill-secondary py-1.5 text-[11px] font-semibold text-center text-rose-600 dark:text-rose-400">Borrar</button>
+            </div>
+
+            ${isConfirmingDel ? `
+              <div class="tn-inner-box flex items-center justify-between gap-2 border-rose-500/40">
+                <span class="text-[11px] font-semibold text-rose-600 dark:text-rose-400">¿Eliminar #${escTechHtml(item.folioCompleto)}?</span>
+                <div class="flex items-center gap-1.5">
+                  <button type="button" onclick="requestDeleteTechActa('${escTechHtml(item.id)}')" class="tn-pill-secondary px-2.5 py-1 text-[11px] font-semibold">No</button>
+                  <button type="button" onclick="confirmDeleteTechActa('${escTechHtml(item.id)}')" class="px-3 py-1 rounded-full bg-rose-600 text-white text-[11px] font-bold">Sí, eliminar</button>
+                </div>
+              </div>
+            ` : ''}
+          </div>
+        `;
+      }).join('');
+    }
+
     async function renderAppInstallations(prefillActa = null) {
       const body = document.getElementById('techModalBody');
       if (!body) return;
 
       if (activeActaWebviewUrl) {
         body.innerHTML = `
-          <div class="flex flex-col h-[calc(100dvh-11.5rem)] space-y-3">
-            <div class="flex items-center justify-between gap-2">
-              <button type="button" onclick="closeActaWebview()" class="tn-pill-secondary px-3.5 py-2 text-xs font-semibold flex items-center gap-1.5">
+          <div class="flex flex-col h-[calc(100dvh-10.5rem)] space-y-2.5">
+            <div class="tn-soft-card p-2.5 flex items-center justify-between gap-2">
+              <button type="button" onclick="closeActaWebview()" class="tn-pill-secondary px-3 py-1.5 text-xs font-semibold flex items-center gap-1 shrink-0">
                 <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"/></svg>
-                Mis Actas
+                Actas
               </button>
-              <span class="text-xs font-bold text-slate-900 dark:text-white truncate">${activeActaWebviewTitle}</span>
-              <div class="flex items-center gap-1.5">
-                ${activeActaWebviewId ? `<button type="button" onclick="sendTechActaWhatsApp('${activeActaWebviewId}')" class="tn-pill-secondary px-3 py-2 text-xs font-semibold">WhatsApp</button>` : ''}
-                <a href="${activeActaWebviewUrl}" target="_blank" class="tn-pill-primary px-3 py-2 text-xs font-semibold">Abrir</a>
+              <span class="text-xs font-bold text-slate-900 dark:text-white truncate">${escTechHtml(activeActaWebviewTitle)}</span>
+              <div class="flex items-center gap-1.5 shrink-0">
+                ${activeActaWebviewToken ? `<button type="button" onclick="downloadTechActaPdf('${escTechHtml(activeActaWebviewToken)}')" class="tn-pill-secondary px-2.5 py-1.5 text-[11px] font-semibold">PDF</button>` : ''}
+                ${activeActaWebviewId ? `<button type="button" onclick="sendTechActaWhatsApp('${escTechHtml(activeActaWebviewId)}')" class="tn-pill-secondary px-2.5 py-1.5 text-[11px] font-semibold text-emerald-700 dark:text-emerald-300">WA</button>` : ''}
+                <a href="${activeActaWebviewUrl.replace(/([?&])embed=1(&theme=[^&]+)?/, '')}" target="_blank" class="tn-pill-primary px-2.5 py-1.5 text-[11px] font-semibold">Abrir</a>
               </div>
             </div>
-            <div class="flex-1 rounded-3xl overflow-hidden border border-black/10 dark:border-white/15 bg-white">
-              <iframe src="${activeActaWebviewUrl}" title="${activeActaWebviewTitle}" class="w-full h-full border-0"></iframe>
+            <div class="flex-1 rounded-3xl overflow-hidden border border-black/10 dark:border-white/15 bg-slate-100 dark:bg-zinc-950">
+              <iframe src="${activeActaWebviewUrl}" title="${escTechHtml(activeActaWebviewTitle)}" class="w-full h-full border-0 block"></iframe>
             </div>
           </div>
         `;
@@ -3274,10 +3915,10 @@
 
       let folioInfo = { prefijo: 'ACT', folioNumero: '0001' };
       if (techInstSubtab === 'actas') {
-        body.innerHTML = `<div class="p-6 text-center text-xs text-slate-400">Cargando tus actas de instalación...</div>`;
+        body.innerHTML = `<div class="p-6 text-center text-xs text-slate-500 dark:text-zinc-400">Cargando tus actas de instalación...</div>`;
         await loadMyTechActas();
       } else if (techInstSubtab === 'crear') {
-        body.innerHTML = `<div class="p-6 text-center text-xs text-slate-400">Cargando formulario completo de acta...</div>`;
+        body.innerHTML = `<div class="p-6 text-center text-xs text-slate-500 dark:text-zinc-400">Cargando formato completo de acta...</div>`;
         folioInfo = await loadTechActaAuxData();
         if (!prefillActa && !techActaEditingId) {
           techActaEquipos = [];
@@ -3293,62 +3934,97 @@
       const todayStr = now.toISOString().slice(0, 10);
       const timeNow = now.toTimeString().slice(0, 5);
       const a = prefillActa || {};
+      const hasDraft = !techActaEditingId && !prefillActa && Boolean(localStorage.getItem(TECH_ACTA_DRAFT_KEY));
+      const totalActas = cachedMyActas.length;
+      const finActas = cachedMyActas.filter(x => x.detallesServicio?.estadoFinal === 'Finalizada (Éxito)').length;
+      const procActas = cachedMyActas.filter(x => x.detallesServicio?.estadoFinal === 'En Proceso').length;
 
       body.innerHTML = `
         <div class="tn-seg-bar">
-          <button type="button" onclick="setTechInstSubtab('actas')" class="tn-seg-btn ${techInstSubtab === 'actas' ? 'is-active' : ''}">Mis Actas</button>
-          <button type="button" onclick="setTechInstSubtab('crear')" class="tn-seg-btn ${techInstSubtab === 'crear' ? 'is-active' : ''}">${techActaEditingId ? 'Editar Acta' : 'Crear Acta'}</button>
+          <button type="button" onclick="setTechInstSubtab('actas')" class="tn-seg-btn ${techInstSubtab === 'actas' ? 'is-active' : ''}">Mis Actas (${totalActas})</button>
+          <button type="button" onclick="setTechInstSubtab('crear')" class="tn-seg-btn ${techInstSubtab === 'crear' ? 'is-active' : ''}">${techActaEditingId ? 'Editar Acta' : '+ Nueva Acta'}</button>
           <button type="button" onclick="setTechInstSubtab('ordenes')" class="tn-seg-btn ${techInstSubtab === 'ordenes' ? 'is-active' : ''}">Órdenes (${cachedInstallations.length})</button>
         </div>
 
         ${techInstSubtab === 'actas' ? `
           <div class="space-y-3">
-            ${cachedMyActas.length === 0 ? `
-              <div class="tn-soft-card p-6 text-center space-y-3">
-                <p class="text-sm font-bold text-slate-900 dark:text-white">Aún no tienes actas registradas</p>
-                <p class="text-xs text-slate-500 dark:text-zinc-400">Crea tu primera acta de instalación para visualizarla aquí.</p>
-                <button type="button" onclick="setTechInstSubtab('crear')" class="tn-pill-primary px-5 py-2.5 text-xs font-semibold">+ Crear Acta</button>
+            <div class="grid grid-cols-3 gap-2">
+              <div class="tn-soft-card p-3 text-center">
+                <div class="text-[10px] font-semibold uppercase text-slate-500 dark:text-zinc-400">Total</div>
+                <div class="text-lg font-extrabold text-slate-900 dark:text-white font-mono mt-0.5">${totalActas}</div>
               </div>
-            ` : cachedMyActas.map(item => `
-              <div class="tn-soft-card p-4 space-y-2.5">
-                <div class="flex items-center justify-between gap-2">
-                  <span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-blue-100 dark:bg-blue-500/20 text-blue-700 dark:text-blue-300 font-mono">#${item.folioCompleto || item.id}</span>
-                  <span class="px-2.5 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-100 dark:bg-emerald-500/20 text-emerald-700 dark:text-emerald-300">${item.detallesServicio?.estadoFinal || 'Finalizada'}</span>
-                </div>
-                <div>
-                  <div class="text-sm font-bold text-slate-900 dark:text-white">${item.cliente?.nombreCompleto || 'Cliente'}</div>
-                  <div class="text-xs text-slate-500 dark:text-zinc-400 truncate">${item.cliente?.direccion || 'Sin dirección'} • ${item.detallesServicio?.fecha || ''}</div>
-                </div>
-                <div class="flex flex-wrap items-center gap-2 pt-2 border-t border-black/5 dark:border-white/10">
-                  <button type="button" onclick="openActaInWebview('${item.publicToken}', '${String(item.folioCompleto || '').replace(/'/g, "\\'")}', '${item.id}')" class="tn-pill-primary px-3.5 py-1.5 text-xs font-semibold">Ver Webview</button>
-                  <button type="button" onclick="sendTechActaWhatsApp('${item.id}')" class="tn-pill-secondary px-3 py-1.5 text-xs font-semibold">WhatsApp</button>
-                  <button type="button" onclick="editTechActa('${item.id}')" class="tn-pill-secondary px-3 py-1.5 text-xs font-semibold ml-auto">Editar</button>
-                </div>
+              <div class="tn-soft-card p-3 text-center">
+                <div class="text-[10px] font-semibold uppercase text-slate-500 dark:text-zinc-400">Finalizadas</div>
+                <div class="text-lg font-extrabold text-emerald-700 dark:text-emerald-300 font-mono mt-0.5">${finActas}</div>
               </div>
-            `).join('')}
+              <div class="tn-soft-card p-3 text-center">
+                <div class="text-[10px] font-semibold uppercase text-slate-500 dark:text-zinc-400">En Proceso</div>
+                <div class="text-lg font-extrabold text-blue-700 dark:text-blue-300 font-mono mt-0.5">${procActas}</div>
+              </div>
+            </div>
+
+            <div class="flex gap-2">
+              <div class="tn-picker-wrap flex-1">
+                <svg class="w-4 h-4 text-slate-400 flex-shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
+                <input type="text" value="${escTechHtml(techActaSearchQuery)}" placeholder="Buscar folio, cliente, DNI, NAP..." oninput="techActaSearchQuery=this.value; renderTechActasCardsOnly();" class="tn-picker-input">
+              </div>
+              <select onchange="techActaFilterEstado=this.value; renderTechActasCardsOnly();" class="tn-input w-32 shrink-0">
+                <option value="ALL" ${techActaFilterEstado === 'ALL' ? 'selected' : ''}>Todos</option>
+                <option value="Finalizada (Éxito)" ${techActaFilterEstado === 'Finalizada (Éxito)' ? 'selected' : ''}>Finalizadas</option>
+                <option value="En Proceso" ${techActaFilterEstado === 'En Proceso' ? 'selected' : ''}>En Proceso</option>
+                <option value="Pendiente" ${techActaFilterEstado === 'Pendiente' ? 'selected' : ''}>Pendientes</option>
+                <option value="Observada" ${techActaFilterEstado === 'Observada' ? 'selected' : ''}>Observadas</option>
+                <option value="Anulada" ${techActaFilterEstado === 'Anulada' ? 'selected' : ''}>Anuladas</option>
+              </select>
+            </div>
+
+            <div id="tech-actas-cards-list" class="space-y-3"></div>
           </div>
         ` : techInstSubtab === 'crear' ? `
-          <form onsubmit="submitTechNewActa(event)" class="space-y-4">
+          <form onsubmit="submitTechNewActa(event)" oninput="saveTechActaDraft()" class="space-y-4">
+            ${hasDraft ? `
+              <div id="tech-acta-draft-banner" class="tn-soft-card p-3.5 flex items-center justify-between gap-2 border border-amber-400/40">
+                <div class="min-w-0">
+                  <div class="text-xs font-bold text-slate-900 dark:text-white">Tienes un borrador guardado</div>
+                  <div class="text-[11px] text-slate-600 dark:text-zinc-400">Puedes continuar donde lo dejaste.</div>
+                </div>
+                <div class="flex items-center gap-1.5 shrink-0">
+                  <button type="button" onclick="restoreTechActaDraft()" class="tn-pill-primary px-3 py-1.5 text-[11px] font-semibold">Restaurar</button>
+                  <button type="button" onclick="clearTechActaDraft()" class="tn-pill-secondary px-2.5 py-1.5 text-[11px] font-semibold">Descartar</button>
+                </div>
+              </div>
+            ` : ''}
+
+            ${!techActaEditingId && cachedInstallations.length > 0 ? `
+              <div class="tn-soft-card p-3.5 space-y-2">
+                <label class="block text-[11px] font-bold text-slate-700 dark:text-zinc-200">Precargar desde Orden Asignada (opcional)</label>
+                <select onchange="if(this.value) applyOrderToTechActa(this.value)" class="tn-input">
+                  <option value="">Seleccionar orden pendiente...</option>
+                  ${cachedInstallations.map(ord => `<option value="${escTechHtml(ord.id)}">${escTechHtml(ord.code || ord.id)} — ${escTechHtml(ord.customerName)} (${escTechHtml(ord.type)})</option>`).join('')}
+                </select>
+              </div>
+            ` : ''}
+
             <!-- 1. Folio & Cliente -->
             <div class="tn-soft-card p-4 space-y-3">
               <div class="flex items-center justify-between">
                 <span class="text-xs font-bold text-slate-900 dark:text-white">1. Folio y Datos del Cliente</span>
-                <span class="text-[11px] font-mono text-slate-500">${a.folioCompleto || `${folioInfo.prefijo}-${folioInfo.folioNumero}`}</span>
+                <span class="text-[11px] font-mono font-bold text-slate-600 dark:text-zinc-300">${escTechHtml(a.folioCompleto || `${folioInfo.prefijo}-${folioInfo.folioNumero}`)}</span>
               </div>
-              <input type="hidden" id="acta-cli-id" value="${a.cliente?.customerId || ''}">
+              <input type="hidden" id="acta-cli-id" value="${escTechHtml(a.cliente?.customerId || '')}">
               <div class="grid grid-cols-2 gap-2.5">
                 <div>
-                  <label class="block text-[11px] font-semibold text-slate-500 dark:text-zinc-400 mb-1">Prefijo</label>
-                  <input type="text" id="acta-prefijo" value="${a.prefijo || folioInfo.prefijo || 'ACT'}" class="tn-input font-mono uppercase">
+                  <label class="block text-[11px] font-semibold text-slate-600 dark:text-zinc-400 mb-1">Prefijo</label>
+                  <input type="text" id="acta-prefijo" value="${escTechHtml(a.prefijo || folioInfo.prefijo || 'ACT')}" class="tn-input font-mono uppercase">
                 </div>
                 <div>
-                  <label class="block text-[11px] font-semibold text-slate-500 dark:text-zinc-400 mb-1">N° Folio</label>
-                  <input type="text" id="acta-folio-num" value="${a.folioNumero || folioInfo.folioNumero || ''}" class="tn-input font-mono">
+                  <label class="block text-[11px] font-semibold text-slate-600 dark:text-zinc-400 mb-1">N° Folio</label>
+                  <input type="text" id="acta-folio-num" value="${escTechHtml(a.folioNumero || folioInfo.folioNumero || '')}" class="tn-input font-mono">
                 </div>
               </div>
 
               <div>
-                <label class="block text-[11px] font-semibold text-slate-500 dark:text-zinc-400 mb-1">Buscar cliente registrado (opcional)</label>
+                <label class="block text-[11px] font-semibold text-slate-600 dark:text-zinc-400 mb-1">Buscar cliente registrado (opcional)</label>
                 <div class="tn-picker-wrap">
                   <svg class="w-4 h-4 text-slate-400 flex-shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
                   <input type="text" placeholder="Buscar por nombre, DNI o celular..." oninput="filterTechActaCustomers(this.value)" class="tn-picker-input">
@@ -3357,175 +4033,197 @@
               </div>
 
               <div>
-                <label class="block text-[11px] font-semibold text-slate-500 dark:text-zinc-400 mb-1">Nombre completo / Razón Social *</label>
-                <input type="text" id="acta-cli-nombre" required value="${String(a.cliente?.nombreCompleto || '').replace(/"/g, '&quot;')}" placeholder="Nombre completo del cliente" class="tn-input">
+                <label class="block text-[11px] font-semibold text-slate-600 dark:text-zinc-400 mb-1">Nombre completo / Razón Social *</label>
+                <input type="text" id="acta-cli-nombre" required value="${escTechHtml(a.cliente?.nombreCompleto || '')}" placeholder="Nombre completo del cliente" class="tn-input">
               </div>
+
               <div class="grid grid-cols-2 gap-2.5">
                 <div>
-                  <label class="block text-[11px] font-semibold text-slate-500 dark:text-zinc-400 mb-1">DNI / RUC</label>
-                  <input type="text" id="acta-cli-dni" value="${a.cliente?.dniRuc || ''}" placeholder="45892103" class="tn-input font-mono">
+                  <label class="block text-[11px] font-semibold text-slate-600 dark:text-zinc-400 mb-1">DNI / RUC</label>
+                  <div class="flex gap-1.5">
+                    <input type="text" id="acta-cli-dni" value="${escTechHtml(a.cliente?.dniRuc || '')}" placeholder="45892103" class="tn-input font-mono flex-1 min-w-0">
+                    <button type="button" id="acta-dni-lookup-btn" onclick="lookupTechActaDniRuc()" class="tn-pill-secondary px-2.5 text-[10px] font-bold shrink-0">RENIEC</button>
+                  </div>
                 </div>
                 <div>
-                  <label class="block text-[11px] font-semibold text-slate-500 dark:text-zinc-400 mb-1">Rotulado / QR</label>
-                  <input type="text" id="acta-cli-qr" value="${a.cliente?.rotuladoQr || ''}" placeholder="Código QR" class="tn-input font-mono">
+                  <label class="block text-[11px] font-semibold text-slate-600 dark:text-zinc-400 mb-1">Rotulado / QR</label>
+                  <div class="flex gap-1">
+                    <input type="text" id="acta-cli-qr" value="${escTechHtml(a.cliente?.rotuladoQr || '')}" placeholder="QR" class="tn-input font-mono flex-1 min-w-0">
+                    <button type="button" onclick="generateTechActaRotuladoQr()" title="Generar código" class="tn-pill-secondary px-2 text-[10px] font-bold shrink-0">Auto</button>
+                    <button type="button" onclick="openTechActaQrScanner((v)=>{const el=document.getElementById('acta-cli-qr'); if(el) el.value=v; saveTechActaDraft();})" title="Escanear QR" class="tn-pill-secondary px-2 text-[10px] font-bold shrink-0">QR</button>
+                  </div>
                 </div>
               </div>
+
               <div class="grid grid-cols-2 gap-2.5">
                 <div>
-                  <label class="block text-[11px] font-semibold text-slate-500 dark:text-zinc-400 mb-1">WhatsApp Principal</label>
-                  <input type="tel" id="acta-cli-phone" value="${a.cliente?.whatsappPrincipal || ''}" placeholder="987654321" class="tn-input font-mono">
+                  <label class="block text-[11px] font-semibold text-slate-600 dark:text-zinc-400 mb-1">WhatsApp Principal</label>
+                  <input type="tel" id="acta-cli-phone" value="${escTechHtml(a.cliente?.whatsappPrincipal || '')}" placeholder="987654321" class="tn-input font-mono">
                 </div>
                 <div>
-                  <label class="block text-[11px] font-semibold text-slate-500 dark:text-zinc-400 mb-1">Celular Alternativo</label>
-                  <input type="tel" id="acta-cli-phone2" value="${a.cliente?.celularAlternativo || ''}" placeholder="Opcional" class="tn-input font-mono">
+                  <label class="block text-[11px] font-semibold text-slate-600 dark:text-zinc-400 mb-1">Celular Alternativo</label>
+                  <input type="tel" id="acta-cli-phone2" value="${escTechHtml(a.cliente?.celularAlternativo || '')}" placeholder="Opcional" class="tn-input font-mono">
                 </div>
               </div>
               <div>
-                <label class="block text-[11px] font-semibold text-slate-500 dark:text-zinc-400 mb-1">Dirección</label>
-                <input type="text" id="acta-cli-address" value="${String(a.cliente?.direccion || '').replace(/"/g, '&quot;')}" placeholder="Dirección exacta" class="tn-input">
+                <label class="block text-[11px] font-semibold text-slate-600 dark:text-zinc-400 mb-1">Dirección</label>
+                <input type="text" id="acta-cli-address" value="${escTechHtml(a.cliente?.direccion || '')}" placeholder="Dirección exacta" class="tn-input">
               </div>
               <div class="grid grid-cols-2 gap-2.5">
                 <div>
-                  <label class="block text-[11px] font-semibold text-slate-500 dark:text-zinc-400 mb-1">Distrito</label>
-                  <input type="text" id="acta-cli-distrito" value="${a.cliente?.distrito || ''}" placeholder="Distrito" class="tn-input">
+                  <label class="block text-[11px] font-semibold text-slate-600 dark:text-zinc-400 mb-1">Distrito</label>
+                  <input type="text" id="acta-cli-distrito" value="${escTechHtml(a.cliente?.distrito || '')}" placeholder="Distrito" class="tn-input">
                 </div>
                 <div>
-                  <label class="block text-[11px] font-semibold text-slate-500 dark:text-zinc-400 mb-1">Referencia</label>
-                  <input type="text" id="acta-cli-ref" value="${a.cliente?.referencia || ''}" placeholder="Frente a..." class="tn-input">
+                  <label class="block text-[11px] font-semibold text-slate-600 dark:text-zinc-400 mb-1">Referencia</label>
+                  <input type="text" id="acta-cli-ref" value="${escTechHtml(a.cliente?.referencia || '')}" placeholder="Frente a..." class="tn-input">
                 </div>
               </div>
               <div class="grid grid-cols-3 gap-2 items-end">
                 <div>
-                  <label class="block text-[11px] font-semibold text-slate-500 dark:text-zinc-400 mb-1">Latitud</label>
-                  <input type="text" id="acta-cli-lat" value="${a.cliente?.latitud || currentGps.lat.toFixed(6)}" class="tn-input font-mono text-[11px]">
+                  <label class="block text-[11px] font-semibold text-slate-600 dark:text-zinc-400 mb-1">Latitud</label>
+                  <input type="text" id="acta-cli-lat" value="${escTechHtml(a.cliente?.latitud || currentGps.lat.toFixed(6))}" class="tn-input font-mono text-[11px]">
                 </div>
                 <div>
-                  <label class="block text-[11px] font-semibold text-slate-500 dark:text-zinc-400 mb-1">Longitud</label>
-                  <input type="text" id="acta-cli-lng" value="${a.cliente?.longitud || currentGps.lng.toFixed(6)}" class="tn-input font-mono text-[11px]">
+                  <label class="block text-[11px] font-semibold text-slate-600 dark:text-zinc-400 mb-1">Longitud</label>
+                  <input type="text" id="acta-cli-lng" value="${escTechHtml(a.cliente?.longitud || currentGps.lng.toFixed(6))}" class="tn-input font-mono text-[11px]">
                 </div>
                 <button type="button" onclick="fillTechActaCurrentGps()" class="tn-pill-secondary py-2.5 px-2 text-[11px] font-semibold">GPS Actual</button>
               </div>
             </div>
 
-            <!-- 2. Detalles del Servicio y Pruebas -->
+            <!-- 2. Planta Externa FTTH -->
             <div class="tn-soft-card p-4 space-y-3">
-              <span class="text-xs font-bold text-slate-900 dark:text-white block">2. Detalles del Servicio y Pruebas</span>
+              <div class="flex items-center justify-between gap-2">
+                <span class="text-xs font-bold text-slate-900 dark:text-white">2. Planta Externa (FTTH)</span>
+                <button type="button" onclick="suggestNearestNapForTechActa()" class="tn-pill-secondary px-3 py-1 text-[10px] font-semibold">Sugerir NAP cercana</button>
+              </div>
+              <div id="acta-nap-suggestions" class="hidden space-y-1.5"></div>
               <div class="grid grid-cols-2 gap-2.5">
                 <div>
-                  <label class="block text-[11px] font-semibold text-slate-500 dark:text-zinc-400 mb-1">Tipo de Servicio</label>
+                  <label class="block text-[11px] font-semibold text-slate-600 dark:text-zinc-400 mb-1">Nodo / Cluster</label>
+                  <input type="text" id="acta-nodo" value="${escTechHtml(a.plantaExterna?.nodoCluster || '')}" placeholder="NODO-01" class="tn-input font-mono">
+                </div>
+                <div>
+                  <label class="block text-[11px] font-semibold text-slate-600 dark:text-zinc-400 mb-1">Caja NAP</label>
+                  <input type="text" id="acta-nap" value="${escTechHtml(a.plantaExterna?.napCaja || '')}" placeholder="NAP-01-A" class="tn-input font-mono">
+                </div>
+              </div>
+              <div class="grid grid-cols-2 gap-2.5">
+                <div>
+                  <label class="block text-[11px] font-semibold text-slate-600 dark:text-zinc-400 mb-1">Puerto NAP</label>
+                  <input type="text" id="acta-puerto" value="${escTechHtml(a.plantaExterna?.puerto || '')}" placeholder="Puerto 4" class="tn-input font-mono">
+                </div>
+                <div>
+                  <div class="flex items-center justify-between mb-1">
+                    <label class="block text-[11px] font-semibold text-slate-600 dark:text-zinc-400">Potencia (dBm)</label>
+                    <span id="acta-dbm-badge" class="hidden"></span>
+                  </div>
+                  <input type="text" id="acta-dbm" value="${escTechHtml(a.plantaExterna?.potenciaDbm || '')}" oninput="updateTechActaPotenciaBadge()" placeholder="-19.4" class="tn-input font-mono">
+                </div>
+              </div>
+              <div class="grid grid-cols-3 gap-2">
+                <div>
+                  <label class="block text-[11px] font-semibold text-slate-600 dark:text-zinc-400 mb-1">Atenuación</label>
+                  <input type="text" id="acta-atenuacion" value="${escTechHtml(a.plantaExterna?.atenuacionEmpalme || '')}" placeholder="0.2 dB" class="tn-input font-mono">
+                </div>
+                <div>
+                  <label class="block text-[11px] font-semibold text-slate-600 dark:text-zinc-400 mb-1">Drop (m)</label>
+                  <input type="text" id="acta-drop" value="${escTechHtml(a.plantaExterna?.dropMetros || '')}" placeholder="80 m" class="tn-input font-mono">
+                </div>
+                <div>
+                  <label class="block text-[11px] font-semibold text-slate-600 dark:text-zinc-400 mb-1">Precinto</label>
+                  <input type="text" id="acta-precinto" value="${escTechHtml(a.plantaExterna?.precinto || '')}" placeholder="N°" class="tn-input font-mono">
+                </div>
+              </div>
+            </div>
+
+            <!-- 3. Detalles del Servicio y Pruebas -->
+            <div class="tn-soft-card p-4 space-y-3">
+              <span class="text-xs font-bold text-slate-900 dark:text-white block">3. Detalles del Servicio y Pruebas</span>
+              <div class="grid grid-cols-2 gap-2.5">
+                <div>
+                  <label class="block text-[11px] font-semibold text-slate-600 dark:text-zinc-400 mb-1">Tipo de Servicio</label>
                   <select id="acta-serv-tipo" class="tn-input">
                     ${['Instalación', 'Migración', 'Mantenimiento / Avería', 'Traslado', 'Reconexión', 'Retiro'].map(t => `<option value="${t}" ${(a.detallesServicio?.tipo || 'Instalación') === t ? 'selected' : ''}>${t}</option>`).join('')}
                   </select>
                 </div>
                 <div>
-                  <label class="block text-[11px] font-semibold text-slate-500 dark:text-zinc-400 mb-1">Estado Final</label>
+                  <label class="block text-[11px] font-semibold text-slate-600 dark:text-zinc-400 mb-1">Estado Final</label>
                   <select id="acta-estado" class="tn-input">
-                    ${['Finalizada (Éxito)', 'En Proceso', 'Pendiente', 'Observada'].map(st => `<option value="${st}" ${(a.detallesServicio?.estadoFinal || 'Finalizada (Éxito)') === st ? 'selected' : ''}>${st}</option>`).join('')}
+                    ${['Finalizada (Éxito)', 'En Proceso', 'Pendiente', 'Observada', 'Anulada'].map(st => `<option value="${st}" ${(a.detallesServicio?.estadoFinal || 'Finalizada (Éxito)') === st ? 'selected' : ''}>${st}</option>`).join('')}
                   </select>
                 </div>
               </div>
               <div class="grid grid-cols-3 gap-2">
                 <div>
-                  <label class="block text-[11px] font-semibold text-slate-500 dark:text-zinc-400 mb-1">Fecha</label>
-                  <input type="date" id="acta-fecha" value="${a.detallesServicio?.fecha || todayStr}" class="tn-input text-[11px]">
+                  <label class="block text-[11px] font-semibold text-slate-600 dark:text-zinc-400 mb-1">Fecha</label>
+                  <input type="date" id="acta-fecha" value="${escTechHtml(a.detallesServicio?.fecha || todayStr)}" class="tn-input text-[11px]">
                 </div>
                 <div>
-                  <label class="block text-[11px] font-semibold text-slate-500 dark:text-zinc-400 mb-1">Inicio</label>
-                  <input type="time" id="acta-hora-ini" value="${a.detallesServicio?.horaInicio || timeNow}" class="tn-input text-[11px]">
+                  <div class="flex items-center justify-between mb-1">
+                    <label class="text-[11px] font-semibold text-slate-600 dark:text-zinc-400">Inicio</label>
+                    <button type="button" onclick="setTechActaNowTime('acta-hora-ini')" class="text-[10px] font-bold text-blue-600 dark:text-blue-400">Ahora</button>
+                  </div>
+                  <input type="time" id="acta-hora-ini" value="${escTechHtml(a.detallesServicio?.horaInicio || timeNow)}" class="tn-input text-[11px]">
                 </div>
                 <div>
-                  <label class="block text-[11px] font-semibold text-slate-500 dark:text-zinc-400 mb-1">Fin</label>
-                  <input type="time" id="acta-hora-fin" value="${a.detallesServicio?.horaFin || timeNow}" class="tn-input text-[11px]">
+                  <div class="flex items-center justify-between mb-1">
+                    <label class="text-[11px] font-semibold text-slate-600 dark:text-zinc-400">Fin</label>
+                    <button type="button" onclick="setTechActaNowTime('acta-hora-fin')" class="text-[10px] font-bold text-blue-600 dark:text-blue-400">Ahora</button>
+                  </div>
+                  <input type="time" id="acta-hora-fin" value="${escTechHtml(a.detallesServicio?.horaFin || timeNow)}" class="tn-input text-[11px]">
                 </div>
               </div>
               <div class="grid grid-cols-2 gap-2.5">
                 <div>
-                  <label class="block text-[11px] font-semibold text-slate-500 dark:text-zinc-400 mb-1">Plan del sistema</label>
-                  <select id="acta-serv-plan-sel" onchange="const n=this.selectedOptions[0]?.getAttribute('data-name')||''; if(n) document.getElementById('acta-serv-plan').value=n;" class="tn-input">
+                  <label class="block text-[11px] font-semibold text-slate-600 dark:text-zinc-400 mb-1">Plan del sistema</label>
+                  <select id="acta-serv-plan-sel" onchange="onTechActaPlanSelectChange(this)" class="tn-input">
                     <option value="">Seleccionar plan...</option>
-                    ${cachedTechPlans.map(p => `<option value="${p.id}" data-name="${String(p.name || '').replace(/"/g, '&quot;')}" ${String(a.detallesServicio?.servicioContratadoId || '') === String(p.id) ? 'selected' : ''}>${p.name}</option>`).join('')}
+                    ${cachedTechPlans.map(p => `<option value="${escTechHtml(p.id)}" data-name="${escTechHtml(p.name || '')}" data-dl="${escTechHtml(p.downloadSpeedMbps || '')}" data-ul="${escTechHtml(p.uploadSpeedMbps || '')}" ${String(a.detallesServicio?.servicioContratadoId || '') === String(p.id) ? 'selected' : ''}>${escTechHtml(p.name)}</option>`).join('')}
                   </select>
                 </div>
                 <div>
-                  <label class="block text-[11px] font-semibold text-slate-500 dark:text-zinc-400 mb-1">Nombre Plan</label>
-                  <input type="text" id="acta-serv-plan" value="${String(a.detallesServicio?.servicioContratadoNombre || '').replace(/"/g, '&quot;')}" placeholder="Fibra 200 Mbps" class="tn-input">
+                  <label class="block text-[11px] font-semibold text-slate-600 dark:text-zinc-400 mb-1">Nombre Plan</label>
+                  <input type="text" id="acta-serv-plan" value="${escTechHtml(a.detallesServicio?.servicioContratadoNombre || '')}" placeholder="Fibra 200 Mbps" class="tn-input">
                 </div>
               </div>
               <div class="grid grid-cols-2 gap-2.5">
                 <div>
-                  <label class="block text-[11px] font-semibold text-slate-500 dark:text-zinc-400 mb-1">SSID WiFi</label>
-                  <input type="text" id="acta-ssid" value="${a.detallesServicio?.ssidWifi || ''}" placeholder="Red WiFi" class="tn-input">
+                  <label class="block text-[11px] font-semibold text-slate-600 dark:text-zinc-400 mb-1">SSID WiFi</label>
+                  <input type="text" id="acta-ssid" value="${escTechHtml(a.detallesServicio?.ssidWifi || '')}" placeholder="Red WiFi" class="tn-input">
                 </div>
                 <div>
-                  <label class="block text-[11px] font-semibold text-slate-500 dark:text-zinc-400 mb-1">Clave WiFi</label>
-                  <input type="text" id="acta-wifi-pass" value="${a.detallesServicio?.passwordWifi || ''}" placeholder="Contraseña" class="tn-input font-mono">
-                </div>
-              </div>
-              <div class="grid grid-cols-2 gap-2.5">
-                <div>
-                  <label class="block text-[11px] font-semibold text-slate-500 dark:text-zinc-400 mb-1">Descarga (Mbps)</label>
-                  <input type="text" id="acta-speed-dl" value="${a.detallesServicio?.speedDl || ''}" placeholder="200 Mbps" class="tn-input font-mono">
-                </div>
-                <div>
-                  <label class="block text-[11px] font-semibold text-slate-500 dark:text-zinc-400 mb-1">Subida (Mbps)</label>
-                  <input type="text" id="acta-speed-ul" value="${a.detallesServicio?.speedUl || ''}" placeholder="200 Mbps" class="tn-input font-mono">
+                  <label class="block text-[11px] font-semibold text-slate-600 dark:text-zinc-400 mb-1">Clave WiFi</label>
+                  <input type="text" id="acta-wifi-pass" value="${escTechHtml(a.detallesServicio?.passwordWifi || '')}" placeholder="Contraseña" class="tn-input font-mono">
                 </div>
               </div>
               <div class="grid grid-cols-2 gap-2.5">
                 <div>
-                  <label class="block text-[11px] font-semibold text-slate-500 dark:text-zinc-400 mb-1">N° TVs / Splitters</label>
+                  <label class="block text-[11px] font-semibold text-slate-600 dark:text-zinc-400 mb-1">Descarga (Mbps)</label>
+                  <input type="text" id="acta-speed-dl" value="${escTechHtml(a.detallesServicio?.speedDl || '')}" placeholder="200" class="tn-input font-mono">
+                </div>
+                <div>
+                  <label class="block text-[11px] font-semibold text-slate-600 dark:text-zinc-400 mb-1">Subida (Mbps)</label>
+                  <input type="text" id="acta-speed-ul" value="${escTechHtml(a.detallesServicio?.speedUl || '')}" placeholder="200" class="tn-input font-mono">
+                </div>
+              </div>
+              <div class="grid grid-cols-2 gap-2.5">
+                <div>
+                  <label class="block text-[11px] font-semibold text-slate-600 dark:text-zinc-400 mb-1">N° TVs / Splitters</label>
                   <div class="grid grid-cols-2 gap-1.5">
-                    <input type="text" id="acta-tvs" value="${a.detallesServicio?.numTvs || ''}" placeholder="TVs" class="tn-input font-mono">
-                    <input type="text" id="acta-splitters" value="${a.detallesServicio?.splitters || ''}" placeholder="Split." class="tn-input font-mono">
+                    <input type="text" id="acta-tvs" value="${escTechHtml(a.detallesServicio?.numTvs || '')}" placeholder="TVs" class="tn-input font-mono">
+                    <input type="text" id="acta-splitters" value="${escTechHtml(a.detallesServicio?.splitters || '')}" placeholder="Split." class="tn-input font-mono">
                   </div>
                 </div>
                 <div>
-                  <label class="block text-[11px] font-semibold text-slate-500 dark:text-zinc-400 mb-1">VLAN / PPPoE</label>
-                  <input type="text" id="acta-vlan" value="${a.detallesServicio?.vlanPppoe || ''}" placeholder="VLAN / User" class="tn-input font-mono">
+                  <label class="block text-[11px] font-semibold text-slate-600 dark:text-zinc-400 mb-1">VLAN / PPPoE</label>
+                  <input type="text" id="acta-vlan" value="${escTechHtml(a.detallesServicio?.vlanPppoe || '')}" placeholder="VLAN / User" class="tn-input font-mono">
                 </div>
               </div>
               <div>
-                <label class="block text-[11px] font-semibold text-slate-500 dark:text-zinc-400 mb-1">Señal CATV / Low</label>
-                <input type="text" id="acta-senal-low" value="${a.detallesServicio?.senalLow || ''}" placeholder="Opcional" class="tn-input font-mono">
-              </div>
-            </div>
-
-            <!-- 3. Planta Externa FTTH -->
-            <div class="tn-soft-card p-4 space-y-3">
-              <span class="text-xs font-bold text-slate-900 dark:text-white block">3. Planta Externa (FTTH)</span>
-              <div class="grid grid-cols-2 gap-2.5">
-                <div>
-                  <label class="block text-[11px] font-semibold text-slate-500 dark:text-zinc-400 mb-1">Nodo / Cluster</label>
-                  <input type="text" id="acta-nodo" value="${a.plantaExterna?.nodoCluster || ''}" placeholder="NODO-01" class="tn-input font-mono">
-                </div>
-                <div>
-                  <label class="block text-[11px] font-semibold text-slate-500 dark:text-zinc-400 mb-1">Caja NAP</label>
-                  <input type="text" id="acta-nap" value="${a.plantaExterna?.napCaja || ''}" placeholder="NAP-01-A" class="tn-input font-mono">
-                </div>
-              </div>
-              <div class="grid grid-cols-2 gap-2.5">
-                <div>
-                  <label class="block text-[11px] font-semibold text-slate-500 dark:text-zinc-400 mb-1">Puerto NAP</label>
-                  <input type="text" id="acta-puerto" value="${a.plantaExterna?.puerto || ''}" placeholder="Puerto 4" class="tn-input font-mono">
-                </div>
-                <div>
-                  <label class="block text-[11px] font-semibold text-slate-500 dark:text-zinc-400 mb-1">Potencia (dBm)</label>
-                  <input type="text" id="acta-dbm" value="${a.plantaExterna?.potenciaDbm || ''}" placeholder="-19.4 dBm" class="tn-input font-mono">
-                </div>
-              </div>
-              <div class="grid grid-cols-3 gap-2">
-                <div>
-                  <label class="block text-[11px] font-semibold text-slate-500 dark:text-zinc-400 mb-1">Atenuación</label>
-                  <input type="text" id="acta-atenuacion" value="${a.plantaExterna?.atenuacionEmpalme || ''}" placeholder="0.2 dB" class="tn-input font-mono">
-                </div>
-                <div>
-                  <label class="block text-[11px] font-semibold text-slate-500 dark:text-zinc-400 mb-1">Drop (m)</label>
-                  <input type="text" id="acta-drop" value="${a.plantaExterna?.dropMetros || ''}" placeholder="80 m" class="tn-input font-mono">
-                </div>
-                <div>
-                  <label class="block text-[11px] font-semibold text-slate-500 dark:text-zinc-400 mb-1">Precinto</label>
-                  <input type="text" id="acta-precinto" value="${a.plantaExterna?.precinto || ''}" placeholder="N°" class="tn-input font-mono">
-                </div>
+                <label class="block text-[11px] font-semibold text-slate-600 dark:text-zinc-400 mb-1">Señal CATV / Low</label>
+                <input type="text" id="acta-senal-low" value="${escTechHtml(a.detallesServicio?.senalLow || '')}" placeholder="Opcional" class="tn-input font-mono">
               </div>
             </div>
 
@@ -3537,7 +4235,7 @@
               </div>
               ${(cachedActaMochila.equipos || []).length > 0 ? `
                 <div class="flex flex-wrap gap-1.5">
-                  ${cachedActaMochila.equipos.map(eq => `<button type="button" onclick="addTechActaEquipoFromMochila('${eq.assignmentId}')" class="px-2.5 py-1 rounded-full bg-blue-100 dark:bg-blue-500/20 text-blue-700 dark:text-blue-300 text-[10px] font-semibold">+ ${eq.productName}</button>`).join('')}
+                  ${cachedActaMochila.equipos.map(eq => `<button type="button" onclick="addTechActaEquipoFromMochila('${escTechHtml(eq.assignmentId)}')" class="px-2.5 py-1 rounded-full bg-blue-100 dark:bg-blue-500/20 text-blue-800 dark:text-blue-300 text-[10px] font-semibold">+ ${escTechHtml(eq.productName)}</button>`).join('')}
                 </div>
               ` : ''}
               <div id="acta-equipos-list" class="space-y-2"></div>
@@ -3548,7 +4246,7 @@
               </div>
               ${(cachedActaMochila.materiales || []).length > 0 ? `
                 <div class="flex flex-wrap gap-1.5">
-                  ${cachedActaMochila.materiales.map(mt => `<button type="button" onclick="addTechActaMaterialFromMochila('${mt.assignmentId}')" class="px-2.5 py-1 rounded-full bg-indigo-100 dark:bg-indigo-500/20 text-indigo-700 dark:text-indigo-300 text-[10px] font-semibold">+ ${mt.productName}</button>`).join('')}
+                  ${cachedActaMochila.materiales.map(mt => `<button type="button" onclick="addTechActaMaterialFromMochila('${escTechHtml(mt.assignmentId)}')" class="px-2.5 py-1 rounded-full bg-indigo-100 dark:bg-indigo-500/20 text-indigo-800 dark:text-indigo-300 text-[10px] font-semibold">+ ${escTechHtml(mt.productName)}</button>`).join('')}
                 </div>
               ` : ''}
               <div id="acta-materiales-list" class="space-y-2"></div>
@@ -3557,23 +4255,27 @@
             <!-- 5. Evidencias y Observaciones -->
             <div class="tn-soft-card p-4 space-y-3">
               <span class="text-xs font-bold text-slate-900 dark:text-white block">5. Evidencias Fotográficas y Observaciones</span>
+              <select id="acta-ev-cat" class="tn-input">
+                <option value="router_equipos">Router / Equipos</option>
+                <option value="potencia_optica">Potencia Óptica</option>
+                <option value="instalacion_fachada">Fachada / Tendido</option>
+                <option value="dni_documento">DNI / Documento</option>
+                <option value="general">General</option>
+              </select>
               <div class="grid grid-cols-2 gap-2">
-                <select id="acta-ev-cat" class="tn-input">
-                  <option value="router_equipos">Router / Equipos</option>
-                  <option value="potencia_optica">Potencia Óptica</option>
-                  <option value="instalacion_fachada">Fachada / Tendido</option>
-                  <option value="dni_documento">DNI / Documento</option>
-                  <option value="general">General</option>
-                </select>
                 <label class="tn-pill-secondary py-2.5 px-3 text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer">
-                  <span>+ Tomar Fotos</span>
+                  <span>Cámara</span>
                   <input type="file" accept="image/*" capture="environment" multiple onchange="handleTechActaEvidenciaFiles(this)" class="hidden">
+                </label>
+                <label class="tn-pill-secondary py-2.5 px-3 text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer">
+                  <span>Galería</span>
+                  <input type="file" accept="image/*" multiple onchange="handleTechActaEvidenciaFiles(this)" class="hidden">
                 </label>
               </div>
               <div id="acta-evidencias-preview" class="flex flex-wrap gap-2"></div>
               <div>
-                <label class="block text-[11px] font-semibold text-slate-500 dark:text-zinc-400 mb-1">Observaciones</label>
-                <textarea id="acta-obs" rows="2" placeholder="Observaciones técnicas o conformidad..." class="tn-input">${a.observaciones || ''}</textarea>
+                <label class="block text-[11px] font-semibold text-slate-600 dark:text-zinc-400 mb-1">Observaciones</label>
+                <textarea id="acta-obs" rows="2" placeholder="Observaciones técnicas o conformidad..." class="tn-input">${escTechHtml(a.observaciones || '')}</textarea>
               </div>
             </div>
 
@@ -3581,56 +4283,70 @@
             <div class="tn-soft-card p-4 space-y-3">
               <span class="text-xs font-bold text-slate-900 dark:text-white block">6. Firmas Digitales</span>
               <div class="tn-inner-box space-y-2">
-                <div class="flex items-center justify-between">
-                  <span class="text-[11px] font-bold text-slate-700 dark:text-zinc-200">Firma del Cliente</span>
-                  <button type="button" onclick="clearTechSignaturePad('acta-sig-client','client')" class="text-[11px] font-semibold text-rose-500">Limpiar</button>
+                <div class="flex items-center justify-between gap-2">
+                  <span class="text-[11px] font-bold text-slate-800 dark:text-zinc-200">Firma del Cliente</span>
+                  <div class="flex items-center gap-2">
+                    <button type="button" onclick="openTechActaFullscreenSignature('client')" class="text-[11px] font-semibold text-blue-600 dark:text-blue-400">Pantalla completa</button>
+                    <button type="button" onclick="clearTechSignaturePad('acta-sig-client','client')" class="text-[11px] font-semibold text-rose-600 dark:text-rose-400">Limpiar</button>
+                  </div>
                 </div>
-                <canvas id="acta-sig-client" width="320" height="110" class="w-full h-28 rounded-xl bg-white border border-slate-200 touch-none"></canvas>
+                ${techActaExistingSigClient?.imageUrl ? `<div class="text-[10px] text-emerald-700 dark:text-emerald-300 font-semibold">✓ Firma previa guardada (dibuja para reemplazar)</div>` : ''}
+                <canvas id="acta-sig-client" width="320" height="110" class="w-full h-28 rounded-xl bg-white border border-slate-300 dark:border-white/20 touch-none"></canvas>
                 <div class="grid grid-cols-2 gap-2">
-                  <input type="text" id="acta-firma-cli-nombre" value="${a.firmaCliente?.firmanteNombre || a.cliente?.nombreCompleto || ''}" placeholder="Nombre firmante" class="tn-input text-[11px]">
-                  <input type="text" id="acta-firma-cli-dni" value="${a.firmaCliente?.firmanteDni || a.cliente?.dniRuc || ''}" placeholder="DNI firmante" class="tn-input font-mono text-[11px]">
+                  <input type="text" id="acta-firma-cli-nombre" value="${escTechHtml(a.firmaCliente?.firmanteNombre || a.cliente?.nombreCompleto || '')}" placeholder="Nombre firmante" class="tn-input text-[11px]">
+                  <input type="text" id="acta-firma-cli-dni" value="${escTechHtml(a.firmaCliente?.firmanteDni || a.cliente?.dniRuc || '')}" placeholder="DNI firmante" class="tn-input font-mono text-[11px]">
                 </div>
               </div>
 
               <div class="tn-inner-box space-y-2">
-                <div class="flex items-center justify-between">
-                  <span class="text-[11px] font-bold text-slate-700 dark:text-zinc-200">Firma del Técnico (${techUser?.name || ''})</span>
-                  <button type="button" onclick="clearTechSignaturePad('acta-sig-tech','tech')" class="text-[11px] font-semibold text-rose-500">Limpiar</button>
+                <div class="flex items-center justify-between gap-2">
+                  <span class="text-[11px] font-bold text-slate-800 dark:text-zinc-200">Firma del Técnico (${escTechHtml(techUser?.name || '')})</span>
+                  <div class="flex items-center gap-2">
+                    <button type="button" onclick="openTechActaFullscreenSignature('tech')" class="text-[11px] font-semibold text-blue-600 dark:text-blue-400">Pantalla completa</button>
+                    <button type="button" onclick="clearTechSignaturePad('acta-sig-tech','tech')" class="text-[11px] font-semibold text-rose-600 dark:text-rose-400">Limpiar</button>
+                  </div>
                 </div>
-                <canvas id="acta-sig-tech" width="320" height="110" class="w-full h-28 rounded-xl bg-white border border-slate-200 touch-none"></canvas>
+                ${techActaExistingSigTech?.imageUrl ? `<div class="text-[10px] text-emerald-700 dark:text-emerald-300 font-semibold">✓ Firma previa guardada (dibuja para reemplazar)</div>` : ''}
+                <canvas id="acta-sig-tech" width="320" height="110" class="w-full h-28 rounded-xl bg-white border border-slate-300 dark:border-white/20 touch-none"></canvas>
               </div>
             </div>
 
-            <button type="submit" id="tech-acta-submit-btn" class="tn-pill-primary w-full py-3.5 text-xs font-bold">
-              ${techActaEditingId ? 'Guardar Cambios del Acta' : 'Guardar y Emitir Acta'}
-            </button>
+            <div class="grid grid-cols-2 gap-2.5">
+              <button type="button" onclick="submitTechNewActa(null, 'En Proceso')" class="tn-pill-secondary w-full py-3.5 text-xs font-semibold">
+                Guardar En Proceso
+              </button>
+              <button type="submit" id="tech-acta-submit-btn" class="tn-pill-primary w-full py-3.5 text-xs font-bold">
+                ${techActaEditingId ? 'Guardar Cambios' : 'Guardar y Emitir'}
+              </button>
+            </div>
           </form>
         ` : `
           <div class="space-y-3">
-            ${cachedInstallations.length === 0 ? `<div class="tn-soft-card p-5 text-center text-xs text-slate-400">Sin órdenes asignadas por ahora.</div>` : cachedInstallations.map(inst => {
+            ${cachedInstallations.length === 0 ? `<div class="tn-soft-card p-5 text-center text-xs text-slate-500 dark:text-zinc-400">Sin órdenes asignadas por ahora.</div>` : cachedInstallations.map(inst => {
               const isDone = inst.status === 'completada';
               return `
                 <div class="tn-soft-card p-4 space-y-2.5">
                   <div class="flex items-center justify-between">
-                    <span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase ${inst.type === 'averia' ? 'bg-rose-100 dark:bg-rose-500/20 text-rose-700 dark:text-rose-300' : 'bg-blue-100 dark:bg-blue-500/20 text-blue-700 dark:text-blue-300'}">
-                      ${inst.type} • ${inst.code}
+                    <span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase ${inst.type === 'averia' ? 'bg-rose-100 dark:bg-rose-500/20 text-rose-800 dark:text-rose-300' : 'bg-blue-100 dark:bg-blue-500/20 text-blue-800 dark:text-blue-300'}">
+                      ${escTechHtml(inst.type)} • ${escTechHtml(inst.code)}
                     </span>
-                    <span class="px-2.5 py-0.5 rounded-full text-[10px] font-semibold ${isDone ? 'bg-emerald-100 dark:bg-emerald-500/20 text-emerald-700 dark:text-emerald-300' : 'bg-amber-100 dark:bg-amber-500/20 text-amber-700 dark:text-amber-300'}">
-                      ${inst.status.replace('_', ' ').toUpperCase()}
+                    <span class="px-2.5 py-0.5 rounded-full text-[10px] font-semibold ${isDone ? 'bg-emerald-100 dark:bg-emerald-500/20 text-emerald-800 dark:text-emerald-300' : 'bg-amber-100 dark:bg-amber-500/20 text-amber-800 dark:text-amber-300'}">
+                      ${escTechHtml(inst.status.replace('_', ' ').toUpperCase())}
                     </span>
                   </div>
                   <div>
-                    <div class="text-sm font-bold text-slate-900 dark:text-white">${inst.customerName} <span class="text-xs font-mono text-slate-500">(${inst.customerCiz})</span></div>
-                    <div class="text-xs text-slate-500 dark:text-zinc-400">${inst.address}</div>
+                    <div class="text-sm font-bold text-slate-900 dark:text-white">${escTechHtml(inst.customerName)} <span class="text-xs font-mono text-slate-500 dark:text-zinc-400">(${escTechHtml(inst.customerCiz)})</span></div>
+                    <div class="text-xs text-slate-600 dark:text-zinc-400">${escTechHtml(inst.address)}</div>
                   </div>
                   <div class="flex flex-wrap items-center gap-2 pt-2 border-t border-black/5 dark:border-white/10">
-                    <a href="tel:${inst.customerPhone}" class="tn-pill-secondary px-3 py-1.5 text-xs font-semibold">Llamar</a>
-                    <button type="button" onclick="openTechCoordsInMapbox(${Number(inst.lat || currentGps.lat)}, ${Number(inst.lng || currentGps.lng)}, '${String(inst.customerName || 'Cliente').replace(/'/g, "\\'")}')" class="tn-pill-secondary px-3 py-1.5 text-xs font-semibold">Mapa GPS</button>
+                    <a href="tel:${escTechHtml(inst.customerPhone)}" class="tn-pill-secondary px-3 py-1.5 text-xs font-semibold">Llamar</a>
+                    <button type="button" onclick="openTechCoordsInMapbox(${Number(inst.lat || currentGps.lat)}, ${Number(inst.lng || currentGps.lng)}, '${escTechHtml(inst.customerName || 'Cliente')}')" class="tn-pill-secondary px-3 py-1.5 text-xs font-semibold">Mapa GPS</button>
+                    <button type="button" onclick="techInstSubtab='crear'; renderAppInstallations().then(()=>applyOrderToTechActa('${escTechHtml(inst.id)}'))" class="tn-pill-secondary px-3 py-1.5 text-xs font-semibold">Crear Acta</button>
                     ${!isDone ? (canComplete ? `
-                      <button onclick="completeInstallationOrder('${inst.id}')" class="ml-auto tn-pill-primary px-3.5 py-1.5 text-xs font-semibold">
+                      <button onclick="completeInstallationOrder('${escTechHtml(inst.id)}')" class="ml-auto tn-pill-primary px-3.5 py-1.5 text-xs font-semibold">
                         Finalizar
                       </button>
-                    ` : '') : `<span class="ml-auto text-[11px] font-mono text-emerald-600 dark:text-emerald-400 font-bold">${inst.opticalPowerDbm || '-19.2'} dBm</span>`}
+                    ` : '') : `<span class="ml-auto text-[11px] font-mono text-emerald-700 dark:text-emerald-300 font-bold">${escTechHtml(inst.opticalPowerDbm || '-19.2')} dBm</span>`}
                   </div>
                 </div>
               `;
@@ -3639,8 +4355,11 @@
         `}
       `;
 
-      if (techInstSubtab === 'crear') {
+      if (techInstSubtab === 'actas') {
+        renderTechActasCardsOnly();
+      } else if (techInstSubtab === 'crear') {
         renderTechActaDynamicLists();
+        updateTechActaPotenciaBadge();
         initTechSignaturePad('acta-sig-client', (v) => { techActaSigClientDirty = v; });
         initTechSignaturePad('acta-sig-tech', (v) => { techActaSigTechDirty = v; });
       }
@@ -3809,6 +4528,817 @@
     }
     document.addEventListener('visibilitychange', syncTechAccessOnReturn);
     window.addEventListener('focus', syncTechAccessOnReturn);
+
+    // =========================================================================
+    // 9. TIEMPO REAL SOLICITUDES / DEVOLUCIONES + NOTIFICACIONES MÓVILES
+    // =========================================================================
+    let techMatEventSource = null;
+    let techMatPollTimer = null;
+    let techMatKnownStatuses = new Map();
+
+    function syncMaterialStatusSnapshot(list) {
+      techMatKnownStatuses.clear();
+      (list || []).forEach(m => {
+        if (m && m.id) techMatKnownStatuses.set(m.id, m.status);
+      });
+    }
+
+    function updateTechMaterialStatusListInPlace() {
+      const listEl = document.getElementById('tech-mat-status-list');
+      const countEl = document.getElementById('tech-mat-status-count');
+      if (!listEl) return;
+      const myUid = Number(techUser?.id || 0);
+      const myName = normalizeTechText(techUser?.name);
+      const myRequests = (cachedMaterialRequests || []).filter(m =>
+        (myUid > 0 && Number(m.techId) === myUid) ||
+        (myName && normalizeTechText(m.techName) === myName)
+      );
+      if (countEl) countEl.textContent = `${myRequests.length} reg.`;
+      listEl.innerHTML = myRequests.length === 0
+        ? `<div class="tn-soft-card p-5 text-center text-xs text-slate-500 dark:text-zinc-400">Aún no tienes solicitudes ni devoluciones registradas.</div>`
+        : myRequests.map(renderTechMaterialStatusCard).join('');
+    }
+
+    async function refreshMaterialRequestsLive(notifyChanges = true) {
+      if (!techUser) return;
+      try {
+        const prevMap = new Map(techMatKnownStatuses);
+        const [matRes, stockRes] = await Promise.all([
+          fetch('/api/apartados/material-requests', { cache: 'no-store' }).then(r => r.ok ? r.json() : null).catch(() => null),
+          fetch('/api/inventory/personnel-assignments', { cache: 'no-store' }).then(r => r.ok ? r.json() : null).catch(() => null),
+        ]);
+        if (matRes && Array.isArray(matRes.data)) {
+          cachedMaterialRequests = matRes.data;
+          const myUid = Number(techUser?.id || 0);
+          const myName = normalizeTechText(techUser?.name);
+          const mine = cachedMaterialRequests.filter(m =>
+            (myUid > 0 && Number(m.techId) === myUid) ||
+            (myName && normalizeTechText(m.techName) === myName)
+          );
+          if (notifyChanges && prevMap.size > 0) {
+            mine.forEach(m => {
+              const oldSt = prevMap.get(m.id);
+              if (oldSt && oldSt !== m.status) {
+                const isDev = m.type === 'devolucion';
+                const stText = m.status === 'aprobado' ? (isDev ? 'Aprobada (Devuelto)' : 'Aprobada (Asignado)')
+                  : m.status === 'rechazado' ? 'Rechazada' : 'En Revisión';
+                const title = isDev ? `Devolución ${stText}` : `Solicitud ${stText}`;
+                const body = `${m.itemName} × ${m.quantity}${m.adminNote ? ` • ${m.adminNote}` : ''}`;
+                showTechToast(`${title}: ${m.itemName}`, m.status === 'rechazado' ? 'error' : 'success');
+                if (window.TurboNative && typeof window.TurboNative.notifyLocal === 'function') {
+                  window.TurboNative.notifyLocal({
+                    title,
+                    body,
+                    channelId: 'turbo_urgent_orders',
+                    url: '/tech?open=material_requests',
+                    tag: `mat-${m.id}`,
+                  });
+                }
+              }
+            });
+          }
+          syncMaterialStatusSnapshot(cachedMaterialRequests);
+          if (currentOpenTechAppId === 'material_requests') {
+            updateTechMaterialStatusListInPlace();
+          }
+        }
+        if (stockRes) {
+          const allAsg = Array.isArray(stockRes.data) ? stockRes.data : (Array.isArray(stockRes) ? stockRes : []);
+          cachedStock = filterMyActiveBackpackAssignments(allAsg);
+          const kpiStock = document.getElementById('hero-kpi-stock');
+          if (kpiStock) kpiStock.textContent = cachedStock.length;
+        }
+      } catch (_) {}
+    }
+
+    function initMaterialRequestsRealtime() {
+      syncMaterialStatusSnapshot(cachedMaterialRequests);
+      if (techMatEventSource) {
+        try { techMatEventSource.close(); } catch (_) {}
+      }
+      const tenantId = getActiveTechTenantId();
+      try {
+        techMatEventSource = new EventSource(`/api/apartados/material-requests/events?tenantId=${encodeURIComponent(tenantId)}`);
+        techMatEventSource.onmessage = (ev) => {
+          try {
+            const evt = JSON.parse(ev.data || '{}');
+            if (evt.type === 'material_request_status' || evt.type === 'material_request_created') {
+              refreshMaterialRequestsLive(evt.type === 'material_request_status');
+            }
+          } catch (_) {}
+        };
+        techMatEventSource.onerror = () => {
+          try { techMatEventSource.close(); } catch (_) {}
+          techMatEventSource = null;
+          setTimeout(() => { if (techUser) initMaterialRequestsRealtime(); }, 8000);
+        };
+      } catch (_) {}
+
+      if (!techMatPollTimer) {
+        techMatPollTimer = setInterval(() => {
+          if (!document.hidden && techUser && (currentOpenTechAppId === 'material_requests' || !techMatEventSource)) {
+            refreshMaterialRequestsLive(true);
+          }
+        }, 15000);
+      }
+    }
+
+    // =========================================================================
+    // 10. RECORDATORIOS DE ALMUERZO EN EL CELULAR / APK
+    // =========================================================================
+    const LUNCH_START_NOTIF_ID = 9101;
+    const LUNCH_END_NOTIF_ID = 9102;
+    let techLunchCheckTimer = null;
+
+    function parseLunchStartTargetDate(workSchedule) {
+      const now = new Date();
+      let targetHour = 13;
+      let targetMin = 0;
+      const m = String(workSchedule || '').match(/(\d{1,2}):(\d{2})/);
+      if (m) {
+        const startH = parseInt(m[1], 10);
+        const startM = parseInt(m[2], 10);
+        if (isFinite(startH) && startH >= 5 && startH <= 14) {
+          const totalMins = startH * 60 + startM + 270; // 4h 30m después de entrada (ej. 08:00 -> 12:30, 08:30 -> 13:00)
+          targetHour = Math.floor(totalMins / 60);
+          targetMin = totalMins % 60;
+        }
+      }
+      const d = new Date(now.getFullYear(), now.getMonth(), now.getDate(), targetHour, targetMin, 0, 0);
+      return d;
+    }
+
+    function syncTechLunchNotifications(todayRec, workSchedule) {
+      if (!techUser || !window.TurboNative) return;
+      const rec = todayRec || {};
+      const outTime = rec.checkOut || rec.checkOutTime;
+      const todayKey = new Date().toISOString().slice(0, 10);
+
+      // Si ya cerró jornada, cancelar recordatorios
+      if (outTime) {
+        window.TurboNative.cancelLocalNotification(LUNCH_START_NOTIF_ID);
+        window.TurboNative.cancelLocalNotification(LUNCH_END_NOTIF_ID);
+        return;
+      }
+
+      // 1. Recordatorio para INICIAR almuerzo (si ya marcó entrada y aún no marca lunchStart)
+      if (rec.checkInTime && !rec.lunchStart) {
+        const lunchAt = parseLunchStartTargetDate(workSchedule);
+        const schedKey = `tn_lunch_start_sched_${todayKey}`;
+        if (lunchAt.getTime() > Date.now() + 15000 && localStorage.getItem(schedKey) !== String(lunchAt.getTime())) {
+          localStorage.setItem(schedKey, String(lunchAt.getTime()));
+          window.TurboNative.notifyLocal({
+            id: LUNCH_START_NOTIF_ID,
+            title: 'Hora de marcar Almuerzo',
+            body: 'Te toca iniciar tu refrigerio. Toca aquí para marcar en Asistencia GPS.',
+            channelId: 'turbo_attendance',
+            url: '/tech?open=attendance_gps',
+            scheduleAt: lunchAt.toISOString(),
+          });
+        }
+      } else if (rec.lunchStart) {
+        window.TurboNative.cancelLocalNotification(LUNCH_START_NOTIF_ID);
+      }
+
+      // 2. Recordatorio para FIN de almuerzo (60 min después de lunchStart)
+      if (rec.lunchStart && !rec.lunchEndTime) {
+        const pm = String(rec.lunchStart).match(/(\d{1,2}):(\d{2})/);
+        if (pm) {
+          const now = new Date();
+          const endAt = new Date(now.getFullYear(), now.getMonth(), now.getDate(), parseInt(pm[1], 10), parseInt(pm[2], 10) + 60, 0, 0);
+          const endKey = `tn_lunch_end_sched_${todayKey}`;
+          if (endAt.getTime() > Date.now() + 15000 && localStorage.getItem(endKey) !== String(endAt.getTime())) {
+            localStorage.setItem(endKey, String(endAt.getTime()));
+            window.TurboNative.notifyLocal({
+              id: LUNCH_END_NOTIF_ID,
+              title: 'Fin de Refrigerio',
+              body: 'Tu hora de almuerzo ha terminado. Marca tu retorno en Asistencia GPS.',
+              channelId: 'turbo_attendance',
+              url: '/tech?open=attendance_gps',
+              scheduleAt: endAt.toISOString(),
+            });
+          }
+        }
+      } else if (rec.lunchEndTime) {
+        window.TurboNative.cancelLocalNotification(LUNCH_END_NOTIF_ID);
+      }
+
+      if (!techLunchCheckTimer) {
+        techLunchCheckTimer = setInterval(() => {
+          if (!techUser) return;
+          const todayPeru = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Lima', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
+          const myRec = getMyRrhhAttendanceRecords().find(r => r.date === todayPeru) || {};
+          const closed = myRec.checkOut || myRec.checkOutTime;
+          if (!myRec.checkInTime || closed) return;
+          const nowMs = Date.now();
+          if (!myRec.lunchStart) {
+            const target = parseLunchStartTargetDate(workSchedule).getTime();
+            const firedKey = `tn_lunch_start_fired_${todayPeru}`;
+            if (nowMs >= target && nowMs <= target + 90 * 60000 && !localStorage.getItem(firedKey)) {
+              localStorage.setItem(firedKey, '1');
+              showTechToast('Te toca marcar tu inicio de almuerzo', 'warn');
+              window.TurboNative.notifyLocal({
+                id: LUNCH_START_NOTIF_ID,
+                title: 'Hora de marcar Almuerzo',
+                body: 'Te toca iniciar tu refrigerio en Asistencia GPS.',
+                channelId: 'turbo_attendance',
+                url: '/tech?open=attendance_gps',
+              });
+            }
+          } else if (!myRec.lunchEndTime) {
+            const pm = String(myRec.lunchStart).match(/(\d{1,2}):(\d{2})/);
+            if (pm) {
+              const d = new Date();
+              const endMs = new Date(d.getFullYear(), d.getMonth(), d.getDate(), parseInt(pm[1], 10), parseInt(pm[2], 10) + 60, 0, 0).getTime();
+              const firedEndKey = `tn_lunch_end_fired_${todayPeru}`;
+              if (nowMs >= endMs && nowMs <= endMs + 90 * 60000 && !localStorage.getItem(firedEndKey)) {
+                localStorage.setItem(firedEndKey, '1');
+                showTechToast('Te toca marcar el fin de tu almuerzo', 'warn');
+                window.TurboNative.notifyLocal({
+                  id: LUNCH_END_NOTIF_ID,
+                  title: 'Fin de Refrigerio',
+                  body: 'Marca tu retorno de almuerzo en Asistencia GPS.',
+                  channelId: 'turbo_attendance',
+                  url: '/tech?open=attendance_gps',
+                });
+              }
+            }
+          }
+        }, 60000);
+      }
+    }
+
+    // =========================================================================
+    // 11. MINI-APP: MENSAJES ASIGNADOS AL TÉCNICO (API OCTUVIA)
+    // =========================================================================
+    let techAssignedChats = [];
+    let techActiveChatId = null;
+    let techActiveChatMessages = [];
+    let techChatSearchQuery = '';
+    let techInboxEventSource = null;
+    let techInboxUnreadMap = new Map();
+
+    function updateTechChatUnreadBadge() {
+      const badge = document.getElementById('nav-chat-unread-badge');
+      if (!badge) return;
+      const total = (techAssignedChats || []).reduce((acc, c) => acc + (Number(c.unread_count) || 0), 0);
+      if (total > 0) {
+        badge.textContent = total > 99 ? '99+' : String(total);
+        badge.classList.remove('hidden');
+      } else {
+        badge.classList.add('hidden');
+      }
+    }
+
+    async function loadTechAssignedChats(notifyNew = false) {
+      if (!techUser) return [];
+      try {
+        const tenantId = getActiveTechTenantId();
+        const params = new URLSearchParams({
+          assigned_to_user_id: String(techUser.id || ''),
+          assigned_to_name: String(techUser.name || ''),
+        });
+        const res = await fetch(`/api/inbox?${params.toString()}`, {
+          cache: 'no-store',
+          headers: { 'x-tenant-id': tenantId },
+        });
+        if (!res.ok) return techAssignedChats;
+        const data = await res.json();
+        const prevMap = new Map(techInboxUnreadMap);
+        const list = Array.isArray(data.conversations) ? data.conversations : [];
+        techAssignedChats = list;
+
+        if (notifyNew && prevMap.size > 0) {
+          list.forEach(c => {
+            const prevUnread = prevMap.get(c.id) || 0;
+            const curUnread = Number(c.unread_count) || 0;
+            const isViewingThis = currentOpenTechAppId === 'tech_messages' && Number(techActiveChatId) === Number(c.id);
+            if (curUnread > prevUnread && !isViewingThis) {
+              const title = `Nuevo mensaje • ${c.contact_name || 'Cliente'}`;
+              const body = String(c.last_message_text || 'Mensaje nuevo').slice(0, 120);
+              showTechToast(title, 'info');
+              if (window.TurboNative && typeof window.TurboNative.notifyLocal === 'function') {
+                window.TurboNative.notifyLocal({
+                  title,
+                  body,
+                  channelId: 'turbo_chat',
+                  url: `/tech?open=tech_messages&conv=${c.id}`,
+                  tag: `chat-${c.id}`,
+                });
+              }
+            }
+          });
+        }
+        techInboxUnreadMap.clear();
+        list.forEach(c => techInboxUnreadMap.set(c.id, Number(c.unread_count) || 0));
+        updateTechChatUnreadBadge();
+        return list;
+      } catch (_) {
+        return techAssignedChats;
+      }
+    }
+
+    function initTechMessagesRealtime() {
+      loadTechAssignedChats(false);
+      if (techInboxEventSource) {
+        try { techInboxEventSource.close(); } catch (_) {}
+      }
+      const tenantId = getActiveTechTenantId();
+      try {
+        techInboxEventSource = new EventSource(`/api/inbox/events?tenantId=${encodeURIComponent(tenantId)}`);
+        techInboxEventSource.onmessage = async (ev) => {
+          try {
+            const evt = JSON.parse(ev.data || '{}');
+            if (evt.type === 'new_message') {
+              await loadTechAssignedChats(true);
+              if (currentOpenTechAppId === 'tech_messages') {
+                if (techActiveChatId && (!evt.conversationId || Number(evt.conversationId) === Number(techActiveChatId))) {
+                  await loadTechChatConversationMessages(techActiveChatId, true);
+                } else if (!techActiveChatId) {
+                  renderTechAssignedChatsList();
+                }
+              }
+            }
+          } catch (_) {}
+        };
+        techInboxEventSource.onerror = () => {
+          try { techInboxEventSource.close(); } catch (_) {}
+          techInboxEventSource = null;
+          setTimeout(() => { if (techUser) initTechMessagesRealtime(); }, 10000);
+        };
+      } catch (_) {}
+    }
+
+    async function openTechChatConversation(convId) {
+      techActiveChatId = Number(convId);
+      pushTechNavHistory('tech_chat_detail');
+      await loadTechChatConversationMessages(techActiveChatId, false);
+      renderAppTechMessages(techActiveChatId);
+      try {
+        await fetch(`/api/inbox/conversations/${encodeURIComponent(techActiveChatId)}/read`, { method: 'POST' });
+        const c = techAssignedChats.find(x => Number(x.id) === Number(techActiveChatId));
+        if (c) c.unread_count = 0;
+        techInboxUnreadMap.set(techActiveChatId, 0);
+        updateTechChatUnreadBadge();
+      } catch (_) {}
+    }
+
+    function closeTechChatConversation() {
+      techActiveChatId = null;
+      techActiveChatMessages = [];
+      renderAppTechMessages(null);
+    }
+
+    async function loadTechChatConversationMessages(convId, onlyUpdateDom = false) {
+      try {
+        const res = await fetch(`/api/inbox/conversations/${encodeURIComponent(convId)}/messages?limit=80`, { cache: 'no-store' });
+        if (!res.ok) return;
+        const data = await res.json();
+        techActiveChatMessages = Array.isArray(data.messages) ? data.messages : (Array.isArray(data) ? data : []);
+        if (onlyUpdateDom) {
+          renderTechChatMessagesFeed();
+        }
+      } catch (_) {}
+    }
+
+    function renderTechChatMessagesFeed() {
+      const feed = document.getElementById('tech-chat-messages-feed');
+      if (!feed) return;
+      if (!techActiveChatMessages.length) {
+        feed.innerHTML = `<div class="py-10 text-center text-xs text-slate-500 dark:text-zinc-400">Inicia la conversación con el cliente por Octuvia API.</div>`;
+        return;
+      }
+      feed.innerHTML = techActiveChatMessages.map(m => {
+        const isOut = m.sender_type === 'agent' || m.sender_type === 'bot' || m.sender_type === 'system';
+        const ticks = isOut
+          ? (m.delivery_status === 'read' ? '✓✓' : m.delivery_status === 'delivered' ? '✓✓' : m.delivery_status === 'failed' ? '!' : '✓')
+          : '';
+        const tickCls = m.delivery_status === 'read' ? 'text-sky-400' : m.delivery_status === 'failed' ? 'text-rose-400' : 'opacity-70';
+        const mediaHtml = m.media_url && m.media_type === 'image'
+          ? `<img src="${escTechHtml(m.media_url)}" alt="Imagen" class="rounded-xl max-h-52 w-auto object-cover mb-1.5 border border-black/10 dark:border-white/10">`
+          : m.media_url && m.media_type === 'audio'
+          ? `<audio controls src="${escTechHtml(m.media_url)}" class="w-48 h-8 mb-1"></audio>`
+          : m.media_url && m.media_type === 'document'
+          ? `<a href="${escTechHtml(m.media_url)}" target="_blank" class="block underline text-xs mb-1">${escTechHtml(m.media_filename || 'Ver documento')}</a>`
+          : '';
+        return `
+          <div class="flex ${isOut ? 'justify-end' : 'justify-start'}">
+            <div class="max-w-[82%] px-3.5 py-2.5 rounded-2xl text-xs leading-relaxed ${
+              isOut
+                ? 'bg-slate-900 text-white dark:bg-white dark:text-slate-950 rounded-br-md'
+                : 'tn-soft-card text-slate-900 dark:text-white rounded-bl-md'
+            }">
+              ${mediaHtml}
+              ${m.body ? `<div class="whitespace-pre-wrap break-words">${escTechHtml(m.body)}</div>` : ''}
+              <div class="flex items-center justify-end gap-1 mt-1 text-[9.5px] opacity-70 font-mono">
+                <span>${escTechHtml(m.time_label || '')}</span>
+                ${ticks ? `<span class="${tickCls}">${ticks}</span>` : ''}
+              </div>
+            </div>
+          </div>
+        `;
+      }).join('');
+      feed.scrollTop = feed.scrollHeight;
+    }
+
+    async function sendTechOctuviaChatMessage(e) {
+      if (e) e.preventDefault();
+      if (!techActiveChatId) return;
+      const input = document.getElementById('tech-chat-input');
+      const btn = document.getElementById('tech-chat-send-btn');
+      const text = (input?.value || '').trim();
+      if (!text) return;
+      if (btn) btn.disabled = true;
+      try {
+        const res = await fetch(`/api/inbox/conversations/${encodeURIComponent(techActiveChatId)}/messages`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ body: text, message_type: 'text' }),
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          showTechToast(data.error || 'No se pudo enviar por Octuvia', 'error');
+          return;
+        }
+        if (input) input.value = '';
+        await loadTechChatConversationMessages(techActiveChatId, true);
+        loadTechAssignedChats(false);
+      } catch (_) {
+        showTechToast('Error al enviar mensaje', 'error');
+      } finally {
+        if (btn) btn.disabled = false;
+      }
+    }
+
+    async function sendTechChatImageFile(inputEl) {
+      const file = inputEl?.files?.[0];
+      if (!file || !techActiveChatId) return;
+      inputEl.value = '';
+      try {
+        const dataUrl = await compressImageFileToDataUrl(file, 1024, 0.75);
+        const res = await fetch(`/api/inbox/conversations/${encodeURIComponent(techActiveChatId)}/messages`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            body: '',
+            message_type: 'image',
+            media_type: 'image',
+            media_url: dataUrl,
+            media_filename: file.name || 'foto.jpg',
+            media_mimetype: 'image/jpeg',
+          }),
+        });
+        if (!res.ok) {
+          showTechToast('No se pudo enviar la imagen', 'error');
+          return;
+        }
+        await loadTechChatConversationMessages(techActiveChatId, true);
+      } catch (_) {
+        showTechToast('Error enviando imagen', 'error');
+      }
+    }
+
+    async function sendTechChatCurrentLocation() {
+      if (!techActiveChatId) return;
+      try {
+        const res = await fetch(`/api/inbox/conversations/${encodeURIComponent(techActiveChatId)}/messages`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            body: `Mi ubicación actual: https://maps.google.com/?q=${currentGps.lat.toFixed(6)},${currentGps.lng.toFixed(6)}`,
+            location: {
+              latitude: currentGps.lat,
+              longitude: currentGps.lng,
+              name: `Técnico ${techUser?.name || ''}`.trim(),
+              address: 'Ubicación en campo',
+            },
+          }),
+        });
+        if (res.ok) {
+          showTechToast('Ubicación enviada al cliente');
+          await loadTechChatConversationMessages(techActiveChatId, true);
+        }
+      } catch (_) {
+        showTechToast('No se pudo enviar ubicación', 'error');
+      }
+    }
+
+    function renderTechAssignedChatsList() {
+      const listEl = document.getElementById('tech-assigned-chats-list');
+      if (!listEl) return;
+      const q = String(techChatSearchQuery || '').trim().toLowerCase();
+      const filtered = (techAssignedChats || []).filter(c => {
+        if (!q) return true;
+        return [c.contact_name, c.contact_handle, c.last_message_text, c.channel]
+          .filter(Boolean).join(' ').toLowerCase().includes(q);
+      });
+
+      if (filtered.length === 0) {
+        listEl.innerHTML = `
+          <div class="tn-soft-card p-6 text-center space-y-2">
+            <p class="text-sm font-bold text-slate-900 dark:text-white">${techAssignedChats.length === 0 ? 'Sin chats asignados' : 'Sin coincidencias'}</p>
+            <p class="text-xs text-slate-500 dark:text-zinc-400">${techAssignedChats.length === 0 ? 'Cuando soporte o central te asigne una conversación de cliente, aparecerá aquí.' : 'Prueba con otro nombre o número.'}</p>
+          </div>
+        `;
+        return;
+      }
+
+      listEl.innerHTML = filtered.map(c => {
+        const initials = String(c.contact_name || 'CL').trim().split(/\s+/).slice(0, 2).map(w => w[0]).join('').toUpperCase() || 'CL';
+        const unread = Number(c.unread_count) || 0;
+        const ch = String(c.channel || 'whatsapp').toUpperCase();
+        const isOctuvia = Boolean(c.octuvia_conversation_id || c.octuvia_account_id);
+        return `
+          <button type="button" onclick="openTechChatConversation(${Number(c.id)})" class="tn-soft-card p-3.5 w-full text-left flex items-center gap-3 active:scale-[0.99] transition">
+            <div class="w-11 h-11 rounded-full bg-slate-900 dark:bg-white text-white dark:text-slate-950 font-bold text-xs flex items-center justify-center shrink-0">
+              ${c.avatar_url ? `<img src="${escTechHtml(c.avatar_url)}" class="w-full h-full rounded-full object-cover" alt="">` : escTechHtml(initials)}
+            </div>
+            <div class="min-w-0 flex-1">
+              <div class="flex items-center justify-between gap-2">
+                <span class="text-sm font-bold text-slate-900 dark:text-white truncate">${escTechHtml(c.contact_name || c.contact_handle || 'Cliente')}</span>
+                <span class="text-[10px] font-mono text-slate-500 dark:text-zinc-400 shrink-0">${escTechHtml(c.last_message_time || '')}</span>
+              </div>
+              <div class="flex items-center justify-between gap-2 mt-0.5">
+                <span class="text-xs text-slate-600 dark:text-zinc-400 truncate">${escTechHtml(c.last_message_text || 'Sin mensajes')}</span>
+                ${unread > 0 ? `<span class="min-w-[18px] h-[18px] px-1.5 rounded-full bg-emerald-600 text-white text-[10px] font-bold flex items-center justify-center shrink-0">${unread}</span>` : ''}
+              </div>
+              <div class="flex items-center gap-1.5 mt-1">
+                <span class="px-2 py-0.5 rounded-full text-[9px] font-bold bg-emerald-100 text-emerald-800 dark:bg-emerald-500/20 dark:text-emerald-300">${escTechHtml(ch)}</span>
+                ${isOctuvia ? `<span class="px-2 py-0.5 rounded-full text-[9px] font-bold bg-blue-100 text-blue-800 dark:bg-blue-500/20 dark:text-blue-300">Octuvia API</span>` : ''}
+              </div>
+            </div>
+          </button>
+        `;
+      }).join('');
+    }
+
+    async function renderAppTechMessages(convIdParam = null) {
+      const body = document.getElementById('techModalBody');
+      if (!body) return;
+
+      if (convIdParam && !techActiveChatId) {
+        techActiveChatId = Number(convIdParam);
+      }
+
+      if (techActiveChatId) {
+        if (!techAssignedChats.length) await loadTechAssignedChats(false);
+        const conv = techAssignedChats.find(c => Number(c.id) === Number(techActiveChatId));
+        if (!techActiveChatMessages.length) await loadTechChatConversationMessages(techActiveChatId, false);
+
+        body.innerHTML = `
+          <div class="flex flex-col h-[calc(100dvh-10.5rem)] space-y-2.5">
+            <div class="tn-soft-card p-3 flex items-center justify-between gap-2">
+              <button type="button" onclick="closeTechChatConversation()" class="tn-pill-secondary px-3 py-1.5 text-xs font-semibold flex items-center gap-1 shrink-0">
+                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"/></svg>
+                Chats
+              </button>
+              <div class="min-w-0 flex-1 text-center">
+                <div class="text-xs font-bold text-slate-900 dark:text-white truncate">${escTechHtml(conv?.contact_name || 'Cliente')}</div>
+                <div class="text-[10px] font-mono text-slate-500 dark:text-zinc-400 truncate">${escTechHtml(conv?.contact_handle || '')} • Octuvia API</div>
+              </div>
+              <button type="button" onclick="sendTechChatCurrentLocation()" title="Enviar mi ubicación GPS" class="tn-pill-secondary px-2.5 py-1.5 text-[11px] font-semibold shrink-0">GPS</button>
+            </div>
+
+            <div id="tech-chat-messages-feed" class="flex-1 overflow-y-auto space-y-2 px-1 py-1"></div>
+
+            <form onsubmit="sendTechOctuviaChatMessage(event)" class="tn-soft-card p-2 flex items-center gap-1.5">
+              <label class="tn-icon-btn w-9 h-9 cursor-pointer shrink-0" title="Enviar foto">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z"/><path stroke-linecap="round" stroke-linejoin="round" d="M15 13a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+                <input type="file" accept="image/*" capture="environment" onchange="sendTechChatImageFile(this)" class="hidden">
+              </label>
+              <input id="tech-chat-input" type="text" enterkeyhint="send" autocomplete="off" placeholder="Escribe al cliente..." class="tn-input flex-1 py-2 text-xs">
+              <button id="tech-chat-send-btn" type="submit" class="tn-pill-primary px-4 py-2 text-xs font-bold shrink-0">Enviar</button>
+            </form>
+          </div>
+        `;
+        renderTechChatMessagesFeed();
+        return;
+      }
+
+      body.innerHTML = `<div class="p-6 text-center text-xs text-slate-500 dark:text-zinc-400">Cargando tus chats asignados...</div>`;
+      await loadTechAssignedChats(false);
+
+      body.innerHTML = `
+        <div class="space-y-3">
+          <div class="flex items-center justify-between gap-2 px-0.5">
+            <div>
+              <div class="text-xs font-bold text-slate-900 dark:text-white">Solo tus chats asignados</div>
+              <div class="text-[11px] text-slate-500 dark:text-zinc-400">Conectado a clientes vía API de Octuvia</div>
+            </div>
+            <button type="button" onclick="renderAppTechMessages()" class="tn-pill-secondary px-3 py-1.5 text-[11px] font-semibold">Actualizar</button>
+          </div>
+          <div class="tn-picker-wrap">
+            <svg class="w-4 h-4 text-slate-400 flex-shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
+            <input type="text" value="${escTechHtml(techChatSearchQuery)}" placeholder="Buscar cliente o teléfono..." oninput="techChatSearchQuery=this.value; renderTechAssignedChatsList();" class="tn-picker-input">
+          </div>
+          <div id="tech-assigned-chats-list" class="space-y-2.5"></div>
+        </div>
+      `;
+      renderTechAssignedChatsList();
+    }
+
+    // =========================================================================
+    // 12. GESTOS DE ATRÁS NATIVOS (EDGE SWIPE + BOTÓN ATRÁS ANDROID + HISTORIAL)
+    // =========================================================================
+    let techLastBackExitPromptAt = 0;
+
+    function pushTechNavHistory(layerName) {
+      try {
+        window.history.pushState({ techApp: currentOpenTechAppId || 'home', layer: layerName }, '');
+      } catch (_) {}
+    }
+
+    function handleTechBackGesture(fromPopState = false) {
+      // 1. Overlays de Actas (QR / Firma pantalla completa)
+      if (document.getElementById('tech-acta-fs-sig-overlay')) {
+        closeTechActaFullscreenSignature();
+        return true;
+      }
+      if (document.getElementById('tech-acta-qr-overlay')) {
+        stopTechActaQrScanner();
+        return true;
+      }
+      // 2. Webview de Acta abierto
+      if (currentOpenTechAppId === 'my_installations' && activeActaWebviewUrl) {
+        closeActaWebview();
+        return true;
+      }
+      // 3. Formulario Crear/Editar Acta -> volver a Mis Actas
+      if (currentOpenTechAppId === 'my_installations' && techInstSubtab === 'crear') {
+        setTechInstSubtab('actas');
+        return true;
+      }
+      // 4. Conversación de Chat abierta -> volver a lista de chats asignados
+      if (currentOpenTechAppId === 'tech_messages' && techActiveChatId) {
+        closeTechChatConversation();
+        return true;
+      }
+      // 5. Cualquier Mini-App abierta -> cerrar hacia Inicio
+      if (isTechScreenOpen()) {
+        closeTechDialog(fromPopState);
+        return true;
+      }
+      // 6. En Inicio (APK): doble gesto atrás para salir/minimizar
+      if (window.TurboNative && window.TurboNative.isNative && !fromPopState) {
+        const now = Date.now();
+        if (now - techLastBackExitPromptAt < 2200) {
+          return false; // Permitir que Capacitor minimice la app
+        }
+        techLastBackExitPromptAt = now;
+        showTechToast('Desliza atrás nuevamente para salir', 'info');
+        if (window.TurboNative.haptic) window.TurboNative.haptic('LIGHT');
+        return true;
+      }
+      return false;
+    }
+
+    function setupTechBackGestures() {
+      if (window._techBackGesturesBound) return;
+      window._techBackGesturesBound = true;
+
+      // Indicador visual del gesto de borde izquierdo
+      let edgeIndicator = document.getElementById('tn-back-edge-indicator');
+      if (!edgeIndicator) {
+        edgeIndicator = document.createElement('div');
+        edgeIndicator.id = 'tn-back-edge-indicator';
+        edgeIndicator.className = 'tn-back-edge-indicator';
+        edgeIndicator.innerHTML = `<svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"/></svg>`;
+        document.body.appendChild(edgeIndicator);
+      }
+
+      // Escuchar botón físico / gesto del sistema Android desde native-bridge.js
+      window.addEventListener('turbonetwork:native-back', (ev) => {
+        const handled = handleTechBackGesture(false);
+        if (handled) {
+          ev.preventDefault();
+        }
+      });
+
+      // Escuchar deep-links desde notificaciones Push / Locales
+      window.addEventListener('turbonetwork:open-url', (ev) => {
+        const url = ev?.detail?.url;
+        if (url && typeof url === 'string' && url.includes('/tech')) {
+          ev.preventDefault();
+          handleTechDeepLink(url);
+        }
+      });
+
+      // Gesto táctil de deslizamiento desde el borde izquierdo (1:1 tracking)
+      let startX = 0;
+      let startY = 0;
+      let startTime = 0;
+      let tracking = false;
+      let horizontalLocked = false;
+      let hapticCrossed = false;
+      let lastDx = 0;
+
+      document.addEventListener('touchstart', (e) => {
+        if (!e.touches || e.touches.length !== 1) return;
+        const t = e.touches[0];
+        // Solo iniciar gesto desde el borde izquierdo (<= 34px) y si hay algo a lo que volver
+        if (t.clientX > 34) return;
+        if (!isTechScreenOpen() && !document.getElementById('tech-acta-fs-sig-overlay') && !document.getElementById('tech-acta-qr-overlay')) return;
+        // Evitar conflicto con firma en canvas
+        if (e.target && e.target.tagName === 'CANVAS') return;
+
+        startX = t.clientX;
+        startY = t.clientY;
+        startTime = Date.now();
+        tracking = true;
+        horizontalLocked = false;
+        hapticCrossed = false;
+        lastDx = 0;
+      }, { passive: true });
+
+      document.addEventListener('touchmove', (e) => {
+        if (!tracking || !e.touches || e.touches.length !== 1) return;
+        const t = e.touches[0];
+        const dx = t.clientX - startX;
+        const dy = t.clientY - startY;
+
+        if (!horizontalLocked) {
+          if (Math.abs(dy) > Math.abs(dx) && Math.abs(dy) > 12) {
+            tracking = false;
+            return;
+          }
+          if (dx > 12 && Math.abs(dx) > Math.abs(dy) * 1.2) {
+            horizontalLocked = true;
+            if (techScreen && isTechScreenOpen()) {
+              techScreen.classList.add('is-dragging');
+            }
+          } else {
+            return;
+          }
+        }
+
+        if (dx < 0) return;
+        lastDx = dx;
+        const w = Math.max(window.innerWidth || 360, 320);
+        const progress = Math.min(1, dx / (w * 0.35));
+
+        if (edgeIndicator) {
+          edgeIndicator.style.opacity = String(Math.min(1, progress * 1.2));
+          edgeIndicator.style.transform = `translate3d(${Math.min(0, -40 + progress * 40)}px, -50%, 0)`;
+        }
+
+        // Solo arrastrar toda la pantalla si el gesto cerrará la mini-app principal
+        const isTopLevelScreen = isTechScreenOpen()
+          && !activeActaWebviewUrl
+          && !(currentOpenTechAppId === 'my_installations' && techInstSubtab === 'crear')
+          && !(currentOpenTechAppId === 'tech_messages' && techActiveChatId);
+
+        if (isTopLevelScreen && techScreen) {
+          techScreen.style.transform = `translate3d(calc(-50% + ${dx}px), 0, 0)`;
+        }
+
+        if (!hapticCrossed && dx > Math.min(110, w * 0.28)) {
+          hapticCrossed = true;
+          if (window.TurboNative && window.TurboNative.haptic) window.TurboNative.haptic('LIGHT');
+        }
+      }, { passive: true });
+
+      const finishSwipe = () => {
+        if (!tracking) return;
+        tracking = false;
+        if (edgeIndicator) {
+          edgeIndicator.style.opacity = '0';
+          edgeIndicator.style.transform = 'translate3d(-100%, -50%, 0)';
+        }
+        if (techScreen) {
+          techScreen.classList.remove('is-dragging');
+          techScreen.style.transform = '';
+        }
+        if (!horizontalLocked) return;
+
+        const dt = Math.max(1, Date.now() - startTime);
+        const velocity = lastDx / dt; // px/ms
+        const w = Math.max(window.innerWidth || 360, 320);
+        if (lastDx > Math.min(110, w * 0.28) || (lastDx > 48 && velocity > 0.45)) {
+          handleTechBackGesture(false);
+        }
+      };
+
+      document.addEventListener('touchend', finishSwipe, { passive: true });
+      document.addEventListener('touchcancel', finishSwipe, { passive: true });
+    }
+
+    function handleTechDeepLink(rawUrl) {
+      try {
+        const u = new URL(rawUrl, window.location.origin);
+        const openApp = u.searchParams.get('open');
+        const convId = u.searchParams.get('conv');
+        if (openApp === 'material_requests') {
+          openTechApp('material_requests');
+        } else if (openApp === 'tech_messages') {
+          if (convId) techActiveChatId = Number(convId);
+          openTechApp('tech_messages', convId ? Number(convId) : null);
+        } else if (openApp === 'attendance_gps') {
+          openTechApp('attendance_gps');
+        } else if (openApp === 'my_installations') {
+          openTechApp('my_installations');
+        }
+      } catch (_) {}
+    }
   </script>
   <!-- Fase 3: Modo Offline IndexedDB -->
   <div id="tn-offline-sync-badge" style="display:none; position:fixed; top:10px; left:50%; transform:translateX(-50%); z-index:9999; background:#f59e0b; color:#111827; font-size:11px; font-weight:700; padding:4px 12px; border-radius:999px; box-shadow:0 4px 12px rgba(0,0,0,0.35);"></div>

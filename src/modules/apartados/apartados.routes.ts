@@ -3,6 +3,7 @@ import fs from "fs";
 import path from "path";
 import crypto from "crypto";
 import { resolveTenantId, getTenantFilePath, loadTenantsFromDisk } from "../tenants/tenants.service";
+import { MobilePushService } from "../mobile/push.service";
 import {
   getAssets,
   loadProducts,
@@ -1030,6 +1031,52 @@ export const apartadosRoutes: FastifyPluginAsync = async (fastify) => {
     return reply.send(fs.createReadStream(fullPath));
   });
 
+  const materialRequestEventListeners = new Set<(payload: any) => void>();
+  const emitMaterialRequestEvent = (payload: any) => {
+    for (const fn of materialRequestEventListeners) {
+      try {
+        fn(payload);
+      } catch {
+        // ignore listener error
+      }
+    }
+  };
+
+  fastify.get("/apartados/material-requests/events", async (request, reply) => {
+    const tenantId = resolveTenantId(request);
+    reply.raw.writeHead(200, {
+      "Content-Type": "text/event-stream; charset=utf-8",
+      "Cache-Control": "no-cache, no-transform",
+      Connection: "keep-alive",
+      "X-Accel-Buffering": "no",
+    });
+    reply.raw.write(`data: ${JSON.stringify({ type: "connected", tenantId, ts: Date.now() })}\n\n`);
+
+    const onEvent = (evt: any) => {
+      if (evt.tenantId && evt.tenantId !== tenantId) return;
+      try {
+        reply.raw.write(`data: ${JSON.stringify(evt)}\n\n`);
+      } catch {
+        // ignore broken pipe
+      }
+    };
+    materialRequestEventListeners.add(onEvent);
+
+    const heartbeat = setInterval(() => {
+      try {
+        reply.raw.write(`: ping ${Date.now()}\n\n`);
+      } catch {
+        // ignore
+      }
+    }, 25000);
+
+    request.raw.on("close", () => {
+      clearInterval(heartbeat);
+      materialRequestEventListeners.delete(onEvent);
+    });
+    return reply;
+  });
+
   fastify.get("/apartados/material-requests", async (request, reply) => {
     const tenantId = resolveTenantId(request);
     const list = loadMaterialRequestsForTenant(tenantId);
@@ -1106,6 +1153,16 @@ export const apartadosRoutes: FastifyPluginAsync = async (fastify) => {
     };
     list.unshift(entry);
     saveMaterialRequestsForTenant(tenantId, list);
+    emitMaterialRequestEvent({
+      type: "material_request_created",
+      tenantId,
+      requestId: entry.id,
+      techId: entry.techId,
+      reqType: entry.type,
+      status: entry.status,
+      itemName: entry.itemName,
+      ts: Date.now(),
+    });
     return reply.send({
       success: true,
       message: entry.type === "devolucion" ? "Devolución enviada con evidencia al almacén" : "Solicitud enviada al almacén",
@@ -1191,6 +1248,50 @@ export const apartadosRoutes: FastifyPluginAsync = async (fastify) => {
     }
     list[idx] = reqItem;
     saveMaterialRequestsForTenant(tenantId, list);
+
+    emitMaterialRequestEvent({
+      type: "material_request_status",
+      tenantId,
+      requestId: reqItem.id,
+      techId: reqItem.techId,
+      techName: reqItem.techName,
+      reqType: reqItem.type,
+      prevStatus,
+      status: reqItem.status,
+      itemName: reqItem.itemName,
+      quantity: reqItem.quantity,
+      adminNote: reqItem.adminNote || "",
+      ts: Date.now(),
+    });
+
+    if (prevStatus !== reqItem.status && reqItem.techId) {
+      const isDev = reqItem.type === "devolucion";
+      const statusLabel =
+        reqItem.status === "aprobado"
+          ? isDev
+            ? "Aprobada (Devuelto)"
+            : "Aprobada (Asignado)"
+          : reqItem.status === "rechazado"
+          ? "Rechazada"
+          : "En Revisión";
+      const title = isDev
+        ? `Devolución ${statusLabel}`
+        : `Solicitud de Material ${statusLabel}`;
+      const bodyText = `${reqItem.itemName} (×${reqItem.quantity})${reqItem.adminNote ? ` • ${reqItem.adminNote}` : ""}`;
+      MobilePushService.sendToUser(tenantId, Number(reqItem.techId), {
+        title,
+        body: bodyText,
+        channelId: "turbo_urgent_orders",
+        url: "/tech?open=material_requests",
+        tag: `mat-${reqItem.id}`,
+        data: {
+          kind: isDev ? "return_status" : "material_status",
+          requestId: reqItem.id,
+          status: reqItem.status,
+        },
+      }).catch(() => {});
+    }
+
     return reply.send({
       success: true,
       message:

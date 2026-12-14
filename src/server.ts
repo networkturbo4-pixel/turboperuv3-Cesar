@@ -180,7 +180,7 @@ export async function buildApp() {
   // Ruta directa de Vista Pública / PDF de Acta de Instalación (sin requerir autenticación)
   fastify.get("/acta/:token", async (req, reply) => {
     const { token } = req.params as { token: string };
-    const q = (req.query || {}) as { print?: string };
+    const q = (req.query || {}) as { print?: string; embed?: string; theme?: string };
     const found = findActaByPublicToken(token);
     if (!found) {
       return reply.status(404).type("text/html; charset=utf-8").send(`
@@ -194,7 +194,10 @@ export async function buildApp() {
     const host = req.headers.host || "localhost:3000";
     const protocol = req.protocol || "http";
     const baseUrl = `${protocol}://${host}`;
-    const html = await renderPublicActaHtml(found.tenantId, found.acta, baseUrl, q.print === "1");
+    const html = await renderPublicActaHtml(found.tenantId, found.acta, baseUrl, q.print === "1", {
+      embed: q.embed === "1",
+      theme: q.theme,
+    });
     return reply.type("text/html; charset=utf-8").send(html);
   });
 
