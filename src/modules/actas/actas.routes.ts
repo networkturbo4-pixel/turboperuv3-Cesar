@@ -241,14 +241,14 @@ export async function actasRoutes(fastify: FastifyInstance) {
     const normalizedPhone = rawPhone.length === 9 ? `51${rawPhone}` : rawPhone;
 
     const textMessage =
-      `📋 *ACTA DE INSTALACIÓN #${acta.folioCompleto}*\n` +
-      `🏢 *${tenant?.name || "TurboNetwork"}*\n\n` +
-      `👤 *Cliente:* ${acta.cliente?.nombreCompleto || "--"}\n` +
-      `📅 *Fecha:* ${acta.detallesServicio?.fecha || "--"}\n` +
-      `🛠️ *Tipo:* ${acta.detallesServicio?.tipo || "Instalación"}\n` +
-      `✅ *Estado:* ${acta.detallesServicio?.estadoFinal || "Finalizada"}\n` +
-      `👷 *Técnico:* ${acta.detallesServicio?.tecnicoNombre || "--"}\n\n` +
-      `🔗 *Ver / Descargar / Firmar Acta:*\n${publicUrl}`;
+      `*ACTA DE INSTALACION #${acta.folioCompleto}*\n` +
+      `*${tenant?.name || "TurboNetwork"}*\n\n` +
+      `*Cliente:* ${acta.cliente?.nombreCompleto || "--"}\n` +
+      `*Fecha:* ${acta.detallesServicio?.fecha || "--"}\n` +
+      `*Tipo:* ${acta.detallesServicio?.tipo || "Instalación"}\n` +
+      `*Estado:* ${acta.detallesServicio?.estadoFinal || "Finalizada"}\n` +
+      `*Tecnico:* ${acta.detallesServicio?.tecnicoNombre || "--"}\n\n` +
+      `*Ver / Descargar / Firmar Acta:*\n${publicUrl}`;
 
     let sentDirect = false;
     if (normalizedPhone.length >= 8) {
@@ -269,9 +269,10 @@ export async function actasRoutes(fastify: FastifyInstance) {
       sentDirect,
       waUrl,
       publicUrl,
+      textMessage,
       message: sentDirect
         ? "Acta enviada por WhatsApp directamente"
-        : "Enlace de WhatsApp listo para abrir",
+        : "Enlace de WhatsApp listo para compartir",
     });
   });
 

@@ -2954,17 +2954,29 @@
         if (data.success) {
           if (data.sentDirect) {
             showTechToast(data.message || 'Acta enviada por WhatsApp');
-          } else if (data.waUrl) {
-            showTechToast('Abriendo WhatsApp...');
-            const isMobileOrNative = Boolean(
-              (window.TurboNative && window.TurboNative.isNative) ||
-              /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent || '')
-            );
-            if (isMobileOrNative) {
-              window.location.href = data.waUrl;
+            return;
+          }
+          // 1. En móvil / APK WebView usar Web Share API nativo (evita ERR_UNKNOWN_URL_SCHEME de whatsapp://)
+          if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
+            try {
+              await navigator.share({
+                title: 'Acta de Instalación',
+                text: data.textMessage || `Acta de Instalación: ${data.publicUrl || ''}`,
+                url: data.publicUrl || undefined,
+              });
+              return;
+            } catch (shareErr) {
+              if (shareErr && shareErr.name === 'AbortError') return;
+            }
+          }
+          // 2. Fallback seguro: abrir en navegador externo (_blank) y copiar al portapapeles (nunca location.href en WebView)
+          if (data.waUrl) {
+            const win = window.open(data.waUrl, '_blank', 'noopener,noreferrer');
+            if (!win && data.textMessage && navigator.clipboard) {
+              await navigator.clipboard.writeText(data.textMessage).catch(() => {});
+              showTechToast('Mensaje y enlace del acta copiados para pegar en WhatsApp');
             } else {
-              const win = window.open(data.waUrl, '_blank', 'noopener,noreferrer');
-              if (!win) window.location.href = data.waUrl;
+              showTechToast('Abriendo WhatsApp...');
             }
           }
         } else {
