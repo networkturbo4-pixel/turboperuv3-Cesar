@@ -513,14 +513,24 @@ export const connectionsRoutes: FastifyPluginAsync = async (fastify) => {
       const data: any = await res.json().catch(() => null);
 
       if (res.ok && data) {
+        const d = data.data || data;
+        const dir = d.direccion_completa || d.direccion || d.domicilio || d.address || "";
         return reply.send({
           success: true,
           dni: cleanDni,
           data: {
-            nombres: data.nombres || data.first_name || "",
-            apellidoPaterno: data.apellidoPaterno || data.last_name || "",
-            apellidoMaterno: data.apellidoMaterno || "",
-            nombreCompleto: data.nombreCompleto || `${data.nombres || ""} ${data.apellidoPaterno || ""} ${data.apellidoMaterno || ""}`.trim(),
+            nombres: d.nombres || d.first_name || "",
+            apellidoPaterno: d.apellidoPaterno || d.apellido_paterno || d.last_name || "",
+            apellidoMaterno: d.apellidoMaterno || d.apellido_materno || "",
+            nombreCompleto:
+              d.nombreCompleto ||
+              d.nombre_completo ||
+              `${d.nombres || d.first_name || ""} ${d.apellidoPaterno || d.apellido_paterno || d.last_name || ""} ${d.apellidoMaterno || d.apellido_materno || ""}`.trim(),
+            direccion: dir,
+            direccion_completa: dir,
+            distrito: d.distrito || "",
+            provincia: d.provincia || "",
+            departamento: d.departamento || "",
             raw: data,
           },
         });
@@ -569,17 +579,20 @@ export const connectionsRoutes: FastifyPluginAsync = async (fastify) => {
       const data: any = await res.json().catch(() => null);
 
       if (res.ok && data) {
+        const d = data.data || data;
+        const dir = d.direccion_completa || d.direccion || d.domicilio_fiscal || d.domicilio || d.address || "";
         return reply.send({
           success: true,
           ruc: cleanRuc,
           data: {
-            razonSocial: data.razonSocial || data.name || "",
-            estado: data.estado || "ACTIVO",
-            condicion: data.condicion || "HABIDO",
-            direccion: data.direccion || data.address || "",
-            departamento: data.departamento || "",
-            provincia: data.provincia || "",
-            distrito: data.distrito || "",
+            razonSocial: d.razonSocial || d.nombre_o_razon_social || d.razon_social || d.name || "",
+            estado: d.estado || "ACTIVO",
+            condicion: d.condicion || "HABIDO",
+            direccion: dir,
+            direccion_completa: dir,
+            departamento: d.departamento || "",
+            provincia: d.provincia || "",
+            distrito: d.distrito || "",
             raw: data,
           },
         });

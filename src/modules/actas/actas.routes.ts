@@ -1,6 +1,7 @@
 import { FastifyInstance } from "fastify";
 import { resolveTenantId, loadTenantsFromDisk } from "../tenants/tenants.service";
 import { getPersonnelAssignments, loadProducts } from "../inventory/inventory.service";
+import { syncInstallationOrderFromActa } from "../apartados/apartados.routes";
 import { sendWhatsAppQrDirectMessage } from "../messages/whatsapp-qr-service";
 import {
   loadActas,
@@ -68,10 +69,36 @@ export async function actasRoutes(fastify: FastifyInstance) {
   fastify.get("/actas/technician-mochila/:employeeId", async (request, reply) => {
     const tenantId = resolveTenantId(request);
     const { employeeId } = request.params as { employeeId: string };
+    const q = (request.query || {}) as { employeeName?: string; dni?: string };
 
-    const activeAssignments = getPersonnelAssignments(tenantId, {
-      employeeId,
-      status: "asignado",
+    const normText = (v: unknown) =>
+      String(v || "")
+        .normalize("NFD")
+        .replace(/[\u0300-\u036f]/g, "")
+        .replace(/\([^)]*\)/g, "")
+        .replace(/\s+/g, " ")
+        .trim()
+        .toLowerCase();
+
+    const targetId = String(employeeId || "").trim();
+    const targetName = normText(q.employeeName);
+    const targetDni = String(q.dni || "").trim();
+    const closedStatuses = new Set(["devuelto", "baja", "returned", "inactive", "consumido"]);
+
+    const allAssignments = getPersonnelAssignments(tenantId);
+    const activeAssignments = allAssignments.filter((a) => {
+      if (!a || Number(a.quantity || 0) <= 0) return false;
+      const st = String(a.status || "").trim().toLowerCase();
+      if (closedStatuses.has(st)) return false;
+
+      const aEmpId = String(a.employeeId ?? "").trim();
+      if (targetId && aEmpId && aEmpId === targetId) return true;
+      if (targetDni && aEmpId && aEmpId === targetDni) return true;
+      const aName = normText((a as any).employeeName || (a as any).personnelName);
+      if (targetName && aName && (aName === targetName || aName.includes(targetName) || targetName.includes(aName))) {
+        return true;
+      }
+      return false;
     });
 
     const products = loadProducts(tenantId);
@@ -155,6 +182,7 @@ export async function actasRoutes(fastify: FastifyInstance) {
 
     const operatorName = request.authUser?.name || "Sistema";
     const created = createActa(tenantId, body, operatorName);
+    try { syncInstallationOrderFromActa(tenantId, created); } catch {}
     return reply.status(201).send({
       success: true,
       message: `Acta #${created.folioCompleto} creada correctamente`,
@@ -173,6 +201,7 @@ export async function actasRoutes(fastify: FastifyInstance) {
     if (!updated) {
       return reply.status(404).send({ success: false, message: "Acta no encontrada" });
     }
+    try { syncInstallationOrderFromActa(tenantId, updated); } catch {}
     return reply.send({
       success: true,
       message: `Acta #${updated.folioCompleto} actualizada`,

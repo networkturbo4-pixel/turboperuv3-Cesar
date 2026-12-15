@@ -597,92 +597,85 @@ function loadCustomersForSeed(tenantId: string): any[] {
 
 function loadInstallationsForTenant(tenantId: string): FieldInstallationOrder[] {
   const filePath = getTenantFilePath(tenantId, "apartado_installations.json");
+  const legacyDemoIds = new Set(["ORD-1001", "ORD-1002", "ORD-1003"]);
   try {
     if (fs.existsSync(filePath)) {
       const parsed = JSON.parse(fs.readFileSync(filePath, "utf-8"));
-      if (Array.isArray(parsed)) return parsed;
+      if (Array.isArray(parsed)) {
+        const cleaned = parsed.filter((item: any) => item && !legacyDemoIds.has(String(item.id || "")));
+        if (cleaned.length !== parsed.length) {
+          saveInstallationsForTenant(tenantId, cleaned);
+        }
+        return cleaned;
+      }
     }
   } catch {}
+  return [];
+}
 
-  const customers = loadCustomersForSeed(tenantId);
-  const today = new Date().toISOString().slice(0, 10);
-  const seed: FieldInstallationOrder[] = [
-    {
-      id: "ORD-1001",
-      code: "INS-2026-089",
-      type: "instalacion",
-      priority: "alta",
-      status: "pendiente",
-      customerId: customers[0]?.id || 1,
-      customerName: customers[0]?.name || "Juan Carlos Quispe Mendoza",
-      customerCiz: `CIZ-${String(customers[0]?.id || 101).padStart(4, "0")}`,
-      customerDni: customers[0]?.documentNumber || "45892103",
-      customerPhone: customers[0]?.phone || "+51 987 654 321",
-      address: customers[0]?.address || "Av. Los Libertadores 450 - Urb. San Miguel",
-      reference: "Casa de 2 pisos fachada blanca frente al parque",
-      planName: customers[0]?.planName || "Fibra Hogar 200 Mbps Simétrico",
-      napCode: "NAP-01-A",
-      napPort: "Puerto 4",
-      lat: -12.0765,
-      lng: -77.0842,
-      assignedTechName: "Cuadrilla FTTH",
-      scheduledTime: "09:30 AM",
-      scheduledDate: today,
-      notes: "Llevar ONU Dual Band WiFi 6 y 80m de fibra drop.",
-      createdAt: new Date().toISOString(),
-    },
-    {
-      id: "ORD-1002",
-      code: "AVE-2026-042",
-      type: "averia",
-      priority: "urgente",
-      status: "en_camino",
-      customerId: customers[1]?.id || 2,
-      customerName: customers[1]?.name || "María Elena Vargas Soto",
-      customerCiz: `CIZ-${String(customers[1]?.id || 102).padStart(4, "0")}`,
-      customerDni: customers[1]?.documentNumber || "71029384",
-      customerPhone: customers[1]?.phone || "+51 945 112 233",
-      address: customers[1]?.address || "Jr. Las Magnolias 218 - Sector Norte",
-      reference: "Al costado de la botica MiSalud",
-      planName: customers[1]?.planName || "Fibra Gamer 300 Mbps",
-      napCode: "NAP-02-B",
-      napPort: "Puerto 7",
-      lat: -12.0789,
-      lng: -77.0815,
-      assignedTechName: "Cuadrilla FTTH",
-      scheduledTime: "11:15 AM",
-      scheduledDate: today,
-      opticalPowerDbm: "-27.8",
-      notes: "Foco LOS rojo parpadeando. Revisar conector APC en roseta óptica.",
-      createdAt: new Date().toISOString(),
-    },
-    {
-      id: "ORD-1003",
-      code: "INS-2026-090",
-      type: "migracion",
-      priority: "normal",
-      status: "pendiente",
-      customerId: customers[2]?.id || 3,
-      customerName: customers[2]?.name || "Comercial Los Andes S.A.C.",
-      customerCiz: `CIZ-${String(customers[2]?.id || 103).padStart(4, "0")}`,
-      customerDni: customers[2]?.documentNumber || "20601928371",
-      customerPhone: customers[2]?.phone || "+51 998 776 655",
-      address: customers[2]?.address || "Calle Comercio 890 - Interior B",
-      reference: "Segundo piso oficina contable",
-      planName: "Fibra Negocios 500 Mbps",
-      napCode: "NAP-03-C",
-      napPort: "Puerto 2",
-      lat: -12.0741,
-      lng: -77.0869,
-      assignedTechName: "Cuadrilla FTTH",
-      scheduledTime: "03:00 PM",
-      scheduledDate: today,
-      notes: "Cambio de ONU por upgrade a plan 500 Mbps.",
-      createdAt: new Date().toISOString(),
-    },
-  ];
-  saveInstallationsForTenant(tenantId, seed);
-  return seed;
+export function syncInstallationOrderFromActa(tenantId: string, acta: any): FieldInstallationOrder | null {
+  if (!acta) return null;
+  const techIdRaw = String(acta.detallesServicio?.tecnicoId || "").trim();
+  const techNameRaw = String(acta.detallesServicio?.tecnicoNombre || "").trim();
+  if (!techIdRaw && !techNameRaw) return null;
+
+  const list = loadInstallationsForTenant(tenantId);
+  const orderId = `ACTA-${acta.id}`;
+  const existingIdx = list.findIndex((o) => o.id === orderId || o.code === acta.folioCompleto);
+
+  const tipoLower = String(acta.detallesServicio?.tipo || "").toLowerCase();
+  const orderType: FieldInstallationOrder["type"] = tipoLower.includes("aver") || tipoLower.includes("mant")
+    ? "averia"
+    : tipoLower.includes("migra")
+    ? "migracion"
+    : tipoLower.includes("retiro")
+    ? "retiro"
+    : "instalacion";
+
+  const estadoActa = String(acta.detallesServicio?.estadoFinal || "");
+  const orderStatus: FieldInstallationOrder["status"] =
+    estadoActa === "Finalizada (Éxito)"
+      ? "completada"
+      : estadoActa === "En Proceso"
+      ? "en_progreso"
+      : "pendiente";
+
+  const numericTechId = Number(techIdRaw);
+  const entry: FieldInstallationOrder = {
+    id: existingIdx >= 0 ? list[existingIdx].id : orderId,
+    code: acta.folioCompleto || (existingIdx >= 0 ? list[existingIdx].code : `ORD-${Date.now().toString().slice(-4)}`),
+    type: orderType,
+    priority: "normal",
+    status: orderStatus,
+    customerId: acta.cliente?.customerId ? Number(acta.cliente.customerId) : undefined,
+    customerName: acta.cliente?.nombreCompleto || "Cliente",
+    customerCiz: acta.cliente?.customerId ? `CIZ-${String(acta.cliente.customerId).padStart(4, "0")}` : (acta.cliente?.dniRuc || "S/C"),
+    customerDni: acta.cliente?.dniRuc || "",
+    customerPhone: acta.cliente?.whatsappPrincipal || acta.cliente?.celularAlternativo || "",
+    address: [acta.cliente?.direccion, acta.cliente?.distrito].filter(Boolean).join(" - ") || "Sin dirección",
+    reference: acta.cliente?.referencia || "",
+    planName: acta.detallesServicio?.servicioContratadoNombre || "Sin plan",
+    napCode: acta.plantaExterna?.napCaja || "",
+    napPort: acta.plantaExterna?.puerto || "",
+    lat: acta.cliente?.latitud ? Number(acta.cliente.latitud) : undefined,
+    lng: acta.cliente?.longitud ? Number(acta.cliente.longitud) : undefined,
+    assignedTechId: isFinite(numericTechId) && numericTechId > 0 ? numericTechId : undefined,
+    assignedTechName: techNameRaw || "Técnico",
+    scheduledTime: acta.detallesServicio?.horaInicio || "09:00",
+    scheduledDate: acta.detallesServicio?.fecha || new Date().toISOString().slice(0, 10),
+    opticalPowerDbm: acta.plantaExterna?.potenciaDbm || undefined,
+    notes: acta.observaciones || "",
+    completedAt: orderStatus === "completada" ? new Date().toISOString() : undefined,
+    createdAt: existingIdx >= 0 ? list[existingIdx].createdAt : new Date().toISOString(),
+  };
+
+  if (existingIdx >= 0) {
+    list[existingIdx] = { ...list[existingIdx], ...entry };
+  } else {
+    list.unshift(entry);
+  }
+  saveInstallationsForTenant(tenantId, list);
+  return entry;
 }
 
 function saveInstallationsForTenant(tenantId: string, list: FieldInstallationOrder[]): void {

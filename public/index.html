@@ -9802,6 +9802,22 @@
                 </button>
               </div>
 
+              <!-- ASIGNACIÓN DE TÉCNICO (ENVÍA ORDEN AL APARTADO DEL TÉCNICO) -->
+              <div class="rounded-2xl p-3.5 bg-slate-50/90 dark:bg-white/[0.03] border border-slate-200/80 dark:border-white/10">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+                  <div class="min-w-0">
+                    <label for="acta-tecnico-top-select" class="m3-field-label !mb-0 flex items-center gap-1.5">
+                      <i class="ri-user-settings-line dynamic-primary-text"></i>
+                      <span>Asignar Técnico</span>
+                    </label>
+                    <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">El técnico asignado verá esta orden en su apartado y podrá precargarla al crear una nueva acta.</p>
+                  </div>
+                  <select id="acta-tecnico-top-select" onchange="syncActaTechnicianFromTop(this.value)" class="w-full sm:w-72 px-3 py-2.5 rounded-xl text-xs bg-white dark:bg-[#0f131c] border border-slate-200 dark:border-white/10 text-slate-900 dark:text-white">
+                    <option value="">Seleccionar técnico...</option>
+                  </select>
+                </div>
+              </div>
+
               <!-- FILA 1: CAMPO UNIFICADO CLIENTE (Buscador + Nombre + DNI/RUC) + ROTULADO QR -->
               <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
                 <div class="lg:col-span-8 relative">

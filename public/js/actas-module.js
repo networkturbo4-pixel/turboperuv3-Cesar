@@ -82,14 +82,31 @@
 
   async function loadCatalogsForActas() {
     try {
-      const [custRes, plansRes, empRes] = await Promise.all([
+      const [custRes, plansRes, empRes, usersRes] = await Promise.all([
         api("/api/customers").catch(() => ({ data: [] })),
         api("/api/plans").catch(() => ({ data: [] })),
         api("/api/rrhh/employees").catch(() => ({ data: [] })),
+        api("/api/users").catch(() => ({ data: [] })),
       ]);
       state.customers = Array.isArray(custRes?.data) ? custRes.data : Array.isArray(custRes) ? custRes : [];
       state.plans = Array.isArray(plansRes?.data) ? plansRes.data : Array.isArray(plansRes) ? plansRes : [];
-      state.employees = Array.isArray(empRes?.data) ? empRes.data : Array.isArray(empRes) ? empRes : [];
+      const emps = Array.isArray(empRes?.data) ? empRes.data : Array.isArray(empRes) ? empRes : [];
+      const users = Array.isArray(usersRes?.data) ? usersRes.data : Array.isArray(usersRes) ? usersRes : [];
+      const seen = new Set();
+      const merged = [];
+      emps.filter((e) => e && e.status !== "cesado").forEach((e) => {
+        const key = String(e.id);
+        seen.add(key);
+        merged.push({ id: e.id, fullName: e.fullName || e.name || "Técnico", dni: e.dni || "" });
+      });
+      users.filter((u) => u && u.active !== false && u.status !== "inactive").forEach((u) => {
+        const key = String(u.id);
+        if (!seen.has(key)) {
+          seen.add(key);
+          merged.push({ id: u.id, fullName: u.name || u.fullName || u.email || "Usuario", dni: u.dni || "" });
+        }
+      });
+      state.employees = merged;
 
       populatePlanSelect();
       populateTechSelects();
@@ -123,14 +140,21 @@
 
   function populateTechSelects() {
     const formSel = document.getElementById("acta-tecnico-select");
+    const topSel = document.getElementById("acta-tecnico-top-select");
     const filterSel = document.getElementById("actas-filter-tecnico");
     const activeEmps = state.employees.filter((e) => e.status !== "cesado");
+    const optsHtml = `<option value="">Seleccionar técnico...</option>` +
+      activeEmps.map((e) => `<option value="${safeEsc(e.id)}" data-name="${safeEsc(e.fullName || e.name)}" data-dni="${safeEsc(e.dni || "")}">${safeEsc(e.fullName || e.name)}</option>`).join("");
 
     if (formSel) {
       const prev = formSel.value;
-      formSel.innerHTML = `<option value="">Seleccionar técnico...</option>` +
-        activeEmps.map((e) => `<option value="${safeEsc(e.id)}" data-name="${safeEsc(e.fullName || e.name)}">${safeEsc(e.fullName || e.name)}</option>`).join("");
+      formSel.innerHTML = optsHtml;
       if (prev) formSel.value = prev;
+    }
+    if (topSel) {
+      const prevTop = topSel.value || (formSel ? formSel.value : "");
+      topSel.innerHTML = optsHtml;
+      if (prevTop) topSel.value = prevTop;
     }
     if (filterSel) {
       const prevF = filterSel.value;
@@ -139,6 +163,14 @@
       if (prevF) filterSel.value = prevF;
     }
   }
+
+  window.syncActaTechnicianFromTop = function (val) {
+    const formSel = document.getElementById("acta-tecnico-select");
+    if (formSel) formSel.value = val || "";
+    if (typeof window.onActaTechnicianChange === "function") {
+      window.onActaTechnicianChange();
+    }
+  };
 
   function populateDatalists() {
     const distritos = new Set();
@@ -686,6 +718,7 @@
       setVal("acta-estado", acta.detallesServicio?.estadoFinal || "En Proceso");
       setVal("acta-plan-select", acta.detallesServicio?.servicioContratadoId || "");
       setVal("acta-tecnico-select", acta.detallesServicio?.tecnicoId || "");
+      setVal("acta-tecnico-top-select", acta.detallesServicio?.tecnicoId || "");
 
       setVal("acta-ssid", acta.detallesServicio?.ssidWifi || "");
       setVal("acta-wifi-pass", acta.detallesServicio?.passwordWifi || "");
@@ -700,7 +733,7 @@
       setVal("acta-firma-cliente-nombre", acta.firmaCliente?.firmanteNombre || acta.cliente?.nombreCompleto || "");
 
       if (acta.detallesServicio?.tecnicoId) {
-        await loadTechnicianMochila(acta.detallesServicio.tecnicoId);
+        await loadTechnicianMochila(acta.detallesServicio.tecnicoId, acta.detallesServicio?.tecnicoNombre || "");
       }
 
       renderEquiposList();
@@ -738,7 +771,7 @@
       "acta-cliente-whatsapp", "acta-cliente-celular", "acta-cliente-lat", "acta-cliente-lng",
       "acta-pe-nodo", "acta-pe-nap", "acta-pe-puerto", "acta-pe-potencia", "acta-pe-atenuacion",
       "acta-pe-drop", "acta-pe-precinto", "acta-hora-inicio", "acta-hora-fin",
-      "acta-plan-select", "acta-tecnico-select", "acta-ssid", "acta-wifi-pass",
+      "acta-plan-select", "acta-tecnico-select", "acta-tecnico-top-select", "acta-ssid", "acta-wifi-pass",
       "acta-speed-dl", "acta-speed-ul", "acta-num-tvs", "acta-splitters",
       "acta-senal-low", "acta-vlan", "acta-observaciones", "acta-firma-cliente-nombre",
     ];
@@ -1065,18 +1098,40 @@
         res = await api(jsonpeEndpoint);
       }
       if (res?.success && res?.data) {
-        const d = res.data;
+        const d = res.data.data || res.data;
+        const raw = d.raw?.data || d.raw || {};
+        const direccion =
+          d.direccion_completa ||
+          d.direccion ||
+          d.domicilio_fiscal ||
+          d.domicilio ||
+          d.address ||
+          raw.direccion_completa ||
+          raw.direccion ||
+          raw.domicilio_fiscal ||
+          raw.domicilio ||
+          "";
+        const distrito =
+          d.distrito ||
+          raw.distrito ||
+          [d.provincia || raw.provincia, d.departamento || raw.departamento].filter(Boolean).join(", ") ||
+          "";
+
         if (doc.length === 11) {
-          setVal("acta-cliente-nombre", d.razonSocial || d.nombre || "");
-          if (d.direccion) setVal("acta-cliente-direccion", d.direccion);
+          setVal("acta-cliente-nombre", d.razonSocial || d.nombre_o_razon_social || d.razon_social || d.nombre || raw.razonSocial || "");
         } else {
-          const full = d.nombreCompleto || d.nombre || `${d.nombres || ""} ${d.apellidoPaterno || ""} ${d.apellidoMaterno || ""}`.trim();
+          const full =
+            d.nombreCompleto ||
+            d.nombre_completo ||
+            d.nombre ||
+            `${d.nombres || ""} ${d.apellidoPaterno || d.apellido_paterno || ""} ${d.apellidoMaterno || d.apellido_materno || ""}`.trim();
           setVal("acta-cliente-nombre", full);
-          if (d.direccion) setVal("acta-cliente-direccion", d.direccion);
         }
+        if (direccion) setVal("acta-cliente-direccion", direccion);
+        if (distrito) setVal("acta-cliente-distrito", distrito);
         setVal("acta-firma-cliente-nombre", getVal("acta-cliente-nombre"));
         window.syncActaUnifiedCustomerUI();
-        toast("Consulta RENIEC / SUNAT exitosa", "success");
+        toast(direccion ? "Consulta RENIEC / SUNAT exitosa (con dirección)" : "Consulta RENIEC / SUNAT exitosa", "success");
       } else {
         toast(res?.message || "No se encontró el documento", "error");
       }
@@ -1459,19 +1514,28 @@
   // MOCHILA DEL TÉCNICO -> EQUIPOS Y MATERIALES
   // ==========================================================================
   window.onActaTechnicianChange = async function () {
+    const sel = document.getElementById("acta-tecnico-select");
+    const topSel = document.getElementById("acta-tecnico-top-select");
     const techId = getVal("acta-tecnico-select");
+    if (topSel && topSel.value !== techId) topSel.value = techId;
     if (!techId) {
       state.mochilaEquipos = [];
       state.mochilaMateriales = [];
       renderMochilaPanels();
       return;
     }
-    await loadTechnicianMochila(techId);
+    const opt = sel?.selectedOptions?.[0];
+    const techName = opt?.dataset?.name || opt?.textContent || "";
+    const techDni = opt?.dataset?.dni || "";
+    await loadTechnicianMochila(techId, techName, techDni);
   };
 
-  async function loadTechnicianMochila(employeeId) {
+  async function loadTechnicianMochila(employeeId, employeeName = "", dni = "") {
     try {
-      const res = await api(`/api/actas/technician-mochila/${encodeURIComponent(employeeId)}`);
+      const qs = new URLSearchParams();
+      if (employeeName) qs.set("employeeName", employeeName);
+      if (dni) qs.set("dni", dni);
+      const res = await api(`/api/actas/technician-mochila/${encodeURIComponent(employeeId)}${qs.toString() ? `?${qs.toString()}` : ""}`);
       state.mochilaEquipos = res?.data?.equipos || [];
       state.mochilaMateriales = res?.data?.materiales || [];
       renderMochilaPanels();
