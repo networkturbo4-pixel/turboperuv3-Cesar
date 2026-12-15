@@ -270,7 +270,15 @@ export const botRoutes: FastifyPluginAsync = async (fastify) => {
     try {
       const tenantId = resolveTenantId(request);
       const res = await db.query(
-        "SELECT * FROM bot_support_tickets WHERE tenant_id = $1 ORDER BY id DESC LIMIT 100",
+        `SELECT t.*,
+                c.contact_handle,
+                c.contact_name AS conv_contact_name,
+                c.channel
+         FROM bot_support_tickets t
+         LEFT JOIN omnichannel_conversations c ON c.id = t.conversation_id
+         WHERE t.tenant_id = $1
+         ORDER BY t.id DESC
+         LIMIT 150`,
         [tenantId]
       );
       return reply.send({ tickets: res.rows });
@@ -339,7 +347,7 @@ export const botRoutes: FastifyPluginAsync = async (fastify) => {
         ]
       );
       if (!res.rows[0]) return reply.status(404).send({ error: "Ticket no encontrado." });
-      return reply.send({ ticket: res.rows[0] });
+      return reply.send({ success: true, ticket: res.rows[0] });
     } catch (err) {
       return reply.status(500).send({ error: (err as Error).message });
     }

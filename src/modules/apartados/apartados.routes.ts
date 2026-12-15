@@ -213,6 +213,34 @@ export const APARTADO_APPS_CATALOG: ApartadoAppDefinition[] = [
     ],
   },
   {
+    id: "active_orders",
+    name: "Órdenes Activas",
+    shortName: "Órdenes Activas",
+    description: "Órdenes técnicas asignadas en curso (instalaciones, averías y visitas) con ruta GPS, llamada rápida y cierre en campo.",
+    icon: "clipboard-list",
+    color: "blue",
+    badge: "En Curso",
+    scope: "tecnicos",
+    permissions: [
+      { id: "orders:view", name: "Ver Órdenes Activas", description: "Consultar órdenes técnicas asignadas al técnico" },
+      { id: "orders:update", name: "Actualizar y Finalizar Órdenes", description: "Cambiar estado en ruta/en proceso y cerrar órdenes con potencia dBm" },
+    ],
+  },
+  {
+    id: "support_tickets",
+    name: "Tickets de Soporte",
+    shortName: "Tickets Soporte",
+    description: "Tickets de soporte asignados desde Mensajes con el detalle del asunto, prioridad, cliente y seguimiento de atención.",
+    icon: "ticket-support",
+    color: "rose",
+    badge: "Soporte",
+    scope: "tecnicos",
+    permissions: [
+      { id: "tickets:view", name: "Ver Tickets Asignados", description: "Consultar tickets de soporte asignados desde Mensajes/CRM" },
+      { id: "tickets:update", name: "Atender y Resolver Tickets", description: "Actualizar estado (en camino, en proceso, resuelto) y registrar notas técnicas" },
+    ],
+  },
+  {
     id: "ciz_search",
     name: "Buscador CIZ",
     shortName: "Buscador CIZ",
@@ -511,6 +539,27 @@ export function loadApartadosForTenant(tenantId: string): ApartadoConfig[] {
               opsApt.enabledPermissions.push("ops:map_view");
             }
             changed = true;
+          }
+        }
+        // Garantizar que el apartado técnico existente reciba las apps Órdenes Activas y Tickets de Soporte
+        const techApt = parsed.find((a: ApartadoConfig) => a.id === "apt-tecnicos" || a.slug === "tecnicos");
+        if (techApt) {
+          if (!Array.isArray(techApt.enabledApps)) techApt.enabledApps = [];
+          if (!Array.isArray(techApt.enabledPermissions)) techApt.enabledPermissions = [];
+          const newTechApps: Array<{ id: string; perms: string[] }> = [
+            { id: "active_orders", perms: ["orders:view", "orders:update"] },
+            { id: "support_tickets", perms: ["tickets:view", "tickets:update"] },
+          ];
+          for (const item of newTechApps) {
+            if (!techApt.enabledApps.includes(item.id)) {
+              techApt.enabledApps.push(item.id);
+              for (const perm of item.perms) {
+                if (!techApt.enabledPermissions.includes(perm)) {
+                  techApt.enabledPermissions.push(perm);
+                }
+              }
+              changed = true;
+            }
           }
         }
         if (changed) {

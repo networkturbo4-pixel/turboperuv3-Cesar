@@ -775,15 +775,6 @@
         </div>
       </section>
 
-      <!-- AGENDA RÁPIDA DE PRÓXIMA VISITA EN CAMPO -->
-      <section id="next-visit-card-section" class="space-y-2.5">
-        <div class="flex items-center justify-between px-0.5">
-          <h3 class="text-sm font-bold text-slate-900 dark:text-white">Próxima orden asignada</h3>
-          <button onclick="openTechApp('my_installations')" class="text-xs font-medium text-slate-500 dark:text-zinc-400 hover:text-black dark:hover:text-white transition">Ver todas</button>
-        </div>
-        <div id="next-visit-preview"></div>
-      </section>
-
     </main>
     </div>
 
@@ -893,6 +884,7 @@
     let currentGps = { lat: -12.0765, lng: -77.0842, accuracy: 12, ready: false };
 
     let cachedInstallations = [];
+    let cachedSupportTickets = [];
     let cachedStock = [];
     let cachedProducts = [];
     let cachedCommissions = [];
@@ -1156,6 +1148,8 @@
         'qr-code': `<svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v1m6 11h2m-6 0h-2v4m0-11v3m0 0h.01M12 12h4.01M16 20h4M4 12h4m12 0h.01M5 8h2a1 1 0 001-1V5a1 1 0 00-1-1H5a1 1 0 00-1 1v2a1 1 0 001 1zm12 0h2a1 1 0 001-1V5a1 1 0 00-1-1h-2a1 1 0 00-1 1v2a1 1 0 001 1zM5 20h2a1 1 0 001-1v-2a1 1 0 00-1-1H5a1 1 0 00-1 1v2a1 1 0 001 1z"/></svg>`,
         'arrows-exchange': `<svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4 4m-4-4l4-4"/></svg>`,
         'wrench-check': `<svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4"/></svg>`,
+        'clipboard-list': `<svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-3 7h3m-3 4h3m-6-4h.01M9 16h.01"/></svg>`,
+        'ticket-support': `<svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 5v2m0 4v2m0 4v2M5 5a2 2 0 00-2 2v3a2 2 0 110 4v3a2 2 0 002 2h14a2 2 0 002-2v-3a2 2 0 110-4V7a2 2 0 00-2-2H5z"/></svg>`,
         'search-ciz': `<svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>`
       };
       return icons[iconId] || icons['wrench-check'];
@@ -1198,8 +1192,17 @@
         return;
       }
 
+      const pendingOrdersCount = (cachedInstallations || []).filter(i => i && i.status !== 'completada').length;
+      const openTicketsCount = (cachedSupportTickets || []).filter(t => t && !['resolved', 'closed', 'completed'].includes(String(t.status || '').toLowerCase())).length;
+
       grid.innerHTML = launchpadApps.map((app) => {
         const clr = getAppColorClasses(app.color);
+        let dynamicBadge = app.badge;
+        if (app.id === 'active_orders') {
+          dynamicBadge = pendingOrdersCount > 0 ? `${pendingOrdersCount} activa${pendingOrdersCount === 1 ? '' : 's'}` : 'Al día';
+        } else if (app.id === 'support_tickets') {
+          dynamicBadge = openTicketsCount > 0 ? `${openTicketsCount} abierto${openTicketsCount === 1 ? '' : 's'}` : 'Al día';
+        }
         return `
           <button
             type="button"
@@ -1212,7 +1215,7 @@
             <div class="w-full min-w-0">
               <div class="text-[11px] font-bold text-slate-900 dark:text-white leading-tight line-clamp-2">${app.shortName || app.name}</div>
               <span class="inline-block mt-1 px-2 py-0.5 rounded-full text-[9px] font-semibold ${clr.pill} truncate max-w-full">
-                ${app.badge}
+                ${dynamicBadge}
               </span>
             </div>
           </button>
@@ -1310,6 +1313,23 @@
       });
     }
 
+    function filterMyAssignedSupportTickets(allTickets) {
+      if (!Array.isArray(allTickets)) return [];
+      const uname = normalizeTechText(techUser?.name);
+      const uemail = String(techUser?.email || '').trim().toLowerCase();
+      return allTickets.filter((t) => {
+        if (!t) return false;
+        const assignedRaw = String(t.assigned_technician || t.assignedTechnician || '').trim();
+        if (!assignedRaw) return false;
+        const assignedNorm = normalizeTechText(assignedRaw);
+        if (uname && assignedNorm && (assignedNorm === uname || assignedNorm.includes(uname) || uname.includes(assignedNorm))) {
+          return true;
+        }
+        if (uemail && assignedRaw.toLowerCase() === uemail) return true;
+        return false;
+      });
+    }
+
     async function refreshAllTechData(skipAccessReload = false) {
       if (!techUser) return;
       try {
@@ -1317,13 +1337,15 @@
           await loadTechAccessConfig();
         }
         const empIdParam = techUser?.id ? `?employeeId=${encodeURIComponent(techUser.id)}` : '';
-        const [instRes, stockRes, commRes, advRes, matRes, attRes] = await Promise.all([
-          fetch('/api/apartados/installations').then(r => r.ok ? r.json() : { data: [] }).catch(() => ({ data: [] })),
-          fetch('/api/inventory/personnel-assignments').then(r => r.ok ? r.json() : { data: [] }).catch(() => ({ data: [] })),
-          fetch('/api/rrhh/commissions').then(r => r.ok ? r.json() : { data: [] }).catch(() => ({ data: [] })),
-          fetch('/api/apartados/advances').then(r => r.ok ? r.json() : { data: [] }).catch(() => ({ data: [] })),
-          fetch('/api/apartados/material-requests').then(r => r.ok ? r.json() : { data: [] }).catch(() => ({ data: [] })),
-          fetch(`/api/rrhh/attendance${empIdParam}`).then(r => r.ok ? r.json() : { data: [] }).catch(() => ({ data: [] })),
+        const tenantHeaders = { 'x-tenant-id': getActiveTechTenantId() };
+        const [instRes, stockRes, commRes, advRes, matRes, attRes, tktRes] = await Promise.all([
+          fetch('/api/apartados/installations', { headers: tenantHeaders }).then(r => r.ok ? r.json() : { data: [] }).catch(() => ({ data: [] })),
+          fetch('/api/inventory/personnel-assignments', { headers: tenantHeaders }).then(r => r.ok ? r.json() : { data: [] }).catch(() => ({ data: [] })),
+          fetch('/api/rrhh/commissions', { headers: tenantHeaders }).then(r => r.ok ? r.json() : { data: [] }).catch(() => ({ data: [] })),
+          fetch('/api/apartados/advances', { headers: tenantHeaders }).then(r => r.ok ? r.json() : { data: [] }).catch(() => ({ data: [] })),
+          fetch('/api/apartados/material-requests', { headers: tenantHeaders }).then(r => r.ok ? r.json() : { data: [] }).catch(() => ({ data: [] })),
+          fetch(`/api/rrhh/attendance${empIdParam}`, { headers: tenantHeaders }).then(r => r.ok ? r.json() : { data: [] }).catch(() => ({ data: [] })),
+          fetch('/api/bot/tickets', { headers: tenantHeaders }).then(r => r.ok ? r.json() : { tickets: [] }).catch(() => ({ tickets: [] })),
         ]);
 
         if (!techUser) return;
@@ -1340,6 +1362,10 @@
           if (myNameInst && aName && (aName === myNameInst || aName.includes(myNameInst) || myNameInst.includes(aName))) return true;
           return false;
         });
+
+        const allTickets = Array.isArray(tktRes.tickets) ? tktRes.tickets : [];
+        cachedSupportTickets = filterMyAssignedSupportTickets(allTickets);
+
         const allAssignments = Array.isArray(stockRes.data) ? stockRes.data : (Array.isArray(stockRes) ? stockRes : []);
         cachedStock = filterMyActiveBackpackAssignments(allAssignments);
         cachedCommissions = Array.isArray(commRes.data) ? commRes.data : [];
@@ -1359,7 +1385,7 @@
         if (kpiComm) kpiComm.textContent = `S/ ${totalComm.toFixed(0)}`;
 
         renderHomeAttendanceWidget();
-        renderNextVisitPreview(pendingInst[0]);
+        renderTechLaunchpad();
       } catch (err) {
         console.warn('Error sincronizando datos de campo:', err);
       }
@@ -1587,6 +1613,8 @@
       else if (appId === 'qr_scanner') renderAppQrScanner();
       else if (appId === 'material_requests') renderAppMaterialRequests();
       else if (appId === 'my_installations') renderAppInstallations();
+      else if (appId === 'active_orders') renderAppActiveOrders();
+      else if (appId === 'support_tickets') renderAppSupportTickets();
       else if (appId === 'ciz_search') renderAppCizSearch(initialParam || '');
       else if (appId === 'tech_messages') renderAppTechMessages(initialParam || null);
     }
@@ -4425,12 +4453,403 @@
         const data = await res.json();
         if (data.success) {
           showTechToast('Instalación finalizada y reportada al sistema');
-          await refreshAllTechData();
-          renderAppInstallations();
+          await refreshAllTechData(true);
+          if (currentOpenTechAppId === 'active_orders') {
+            renderAppActiveOrders();
+          } else {
+            renderAppInstallations();
+          }
         }
       } catch (e) {
         showTechToast('No se pudo cerrar la orden', 'error');
       }
+    }
+
+    // =========================================================================
+    // 7B. MINI-APP: ÓRDENES ACTIVAS (AGENDA DE CAMPO Y CIERRE)
+    // =========================================================================
+    let techActiveOrdersTab = 'activas'; // 'activas' | 'completadas'
+    let techActiveOrdersQuery = '';
+
+    function setTechActiveOrdersTab(tab) {
+      techActiveOrdersTab = tab;
+      renderAppActiveOrders();
+    }
+
+    async function refreshTechOrdersOnly() {
+      await refreshAllTechData(true);
+      if (currentOpenTechAppId === 'active_orders') renderAppActiveOrders();
+      showTechToast('Órdenes actualizadas');
+    }
+
+    async function updateInstallationOrderStatus(orderId, nextStatus) {
+      try {
+        const res = await fetch(`/api/apartados/installations/${encodeURIComponent(orderId)}`, {
+          method: 'PUT',
+          headers: {
+            'Content-Type': 'application/json',
+            'x-tenant-id': getActiveTechTenantId()
+          },
+          body: JSON.stringify({ status: nextStatus })
+        });
+        const data = await res.json();
+        if (!res.ok || !data.success) {
+          showTechToast(data.message || 'No se pudo actualizar el estado de la orden', 'error');
+          return;
+        }
+        const label = nextStatus === 'en_camino' ? 'En camino' : nextStatus === 'en_progreso' ? 'En proceso' : nextStatus;
+        showTechToast(`Orden actualizada: ${label}`);
+        await refreshAllTechData(true);
+        if (currentOpenTechAppId === 'active_orders') renderAppActiveOrders();
+      } catch (e) {
+        showTechToast('Error al actualizar orden', 'error');
+      }
+    }
+
+    function openOrderActaFromActiveOrders(orderId) {
+      techInstSubtab = 'crear';
+      if (isTechAppEnabled('my_installations')) {
+        openTechApp('my_installations');
+        setTimeout(() => {
+          if (typeof applyOrderToTechActa === 'function') {
+            applyOrderToTechActa(orderId);
+          }
+        }, 350);
+      } else {
+        showTechToast('La aplicación Mis Instalaciones no está habilitada.', 'warn');
+      }
+    }
+
+    function renderAppActiveOrders() {
+      const body = document.getElementById('techModalBody');
+      if (!body) return;
+
+      const activeList = (cachedInstallations || []).filter(i => i && i.status !== 'completada');
+      const doneList = (cachedInstallations || []).filter(i => i && i.status === 'completada');
+      const canUpdate = hasAppPermission('orders:update') || hasAppPermission('installations:complete');
+
+      body.innerHTML = `
+        <div class="space-y-3">
+          <div class="tn-seg-bar">
+            <button type="button" onclick="setTechActiveOrdersTab('activas')" class="tn-seg-btn ${techActiveOrdersTab === 'activas' ? 'is-active' : ''}">Activas (${activeList.length})</button>
+            <button type="button" onclick="setTechActiveOrdersTab('completadas')" class="tn-seg-btn ${techActiveOrdersTab === 'completadas' ? 'is-active' : ''}">Completadas (${doneList.length})</button>
+          </div>
+
+          <div class="flex items-center gap-2">
+            <div class="tn-picker-wrap flex-1 min-w-0">
+              <svg class="w-4 h-4 text-slate-400 flex-shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
+              <input type="text" value="${escTechHtml(techActiveOrdersQuery)}" placeholder="Buscar cliente, código, dirección..." oninput="techActiveOrdersQuery=this.value; renderActiveOrdersListOnly();" class="tn-picker-input">
+            </div>
+            <button type="button" onclick="refreshTechOrdersOnly()" class="tn-icon-btn flex-shrink-0" title="Actualizar órdenes">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
+            </button>
+          </div>
+
+          <div id="tech-active-orders-list" class="space-y-3"></div>
+        </div>
+      `;
+
+      renderActiveOrdersListOnly(canUpdate);
+    }
+
+    function renderActiveOrdersListOnly(canUpdateOverride) {
+      const listEl = document.getElementById('tech-active-orders-list');
+      if (!listEl) return;
+
+      const canUpdate = typeof canUpdateOverride === 'boolean'
+        ? canUpdateOverride
+        : (hasAppPermission('orders:update') || hasAppPermission('installations:complete'));
+      const source = techActiveOrdersTab === 'completadas'
+        ? (cachedInstallations || []).filter(i => i && i.status === 'completada')
+        : (cachedInstallations || []).filter(i => i && i.status !== 'completada');
+
+      const q = normalizeTechText(techActiveOrdersQuery);
+      const filtered = q
+        ? source.filter(i => normalizeTechText(`${i.code || ''} ${i.customerName || ''} ${i.customerCiz || ''} ${i.address || ''} ${i.type || ''} ${i.napCode || ''}`).includes(q))
+        : source;
+
+      if (filtered.length === 0) {
+        listEl.innerHTML = `
+          <div class="tn-soft-card p-6 text-center space-y-1.5">
+            <div class="text-sm font-bold text-slate-900 dark:text-white">${techActiveOrdersTab === 'completadas' ? 'Sin órdenes completadas' : 'Sin órdenes activas'}</div>
+            <p class="text-xs text-slate-500 dark:text-zinc-400">
+              ${q ? 'No se encontraron órdenes con ese criterio.' : (techActiveOrdersTab === 'completadas' ? 'Aún no tienes órdenes finalizadas.' : 'Todas tus órdenes asignadas están al día.')}
+            </p>
+          </div>
+        `;
+        return;
+      }
+
+      listEl.innerHTML = filtered.map(inst => {
+        const isDone = inst.status === 'completada';
+        const stLower = String(inst.status || 'pendiente').toLowerCase();
+        const typeCls = inst.type === 'averia'
+          ? 'bg-rose-100 dark:bg-rose-500/20 text-rose-800 dark:text-rose-300'
+          : 'bg-blue-100 dark:bg-blue-500/20 text-blue-800 dark:text-blue-300';
+        const statusCls = isDone
+          ? 'bg-emerald-100 dark:bg-emerald-500/20 text-emerald-800 dark:text-emerald-300'
+          : stLower === 'en_progreso'
+            ? 'bg-blue-100 dark:bg-blue-500/20 text-blue-800 dark:text-blue-300'
+            : stLower === 'en_camino'
+              ? 'bg-indigo-100 dark:bg-indigo-500/20 text-indigo-800 dark:text-indigo-300'
+              : 'bg-amber-100 dark:bg-amber-500/20 text-amber-800 dark:text-amber-300';
+
+        return `
+          <div class="tn-soft-card p-4 space-y-3">
+            <div class="flex items-center justify-between gap-2">
+              <span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase ${typeCls}">
+                ${escTechHtml(inst.type || 'ORDEN')} • ${escTechHtml(inst.code || inst.id)}
+              </span>
+              <span class="px-2.5 py-0.5 rounded-full text-[10px] font-semibold ${statusCls}">
+                ${escTechHtml(String(inst.status || 'pendiente').replace(/_/g, ' ').toUpperCase())}
+              </span>
+            </div>
+
+            <div class="space-y-1">
+              <div class="flex items-baseline justify-between gap-2">
+                <div class="text-sm font-bold text-slate-900 dark:text-white leading-snug">
+                  ${escTechHtml(inst.customerName || 'Cliente')}
+                  ${inst.customerCiz ? `<span class="text-xs font-mono text-slate-500 dark:text-zinc-400">(${escTechHtml(inst.customerCiz)})</span>` : ''}
+                </div>
+                ${inst.scheduledTime ? `<span class="text-[11px] font-mono font-semibold text-slate-500 dark:text-zinc-400 flex-shrink-0">${escTechHtml(inst.scheduledTime)}</span>` : ''}
+              </div>
+              ${inst.address ? `<div class="text-xs text-slate-600 dark:text-zinc-400">${escTechHtml(inst.address)}</div>` : ''}
+              ${(inst.napCode || inst.napPort) ? `
+                <div class="text-[11px] font-mono text-slate-600 dark:text-zinc-300 font-semibold">
+                  ${escTechHtml(inst.napCode || 'NAP')}${inst.napPort ? ` • ${escTechHtml(inst.napPort)}` : ''}
+                </div>
+              ` : ''}
+            </div>
+
+            ${inst.notes ? `
+              <div class="tn-inner-box text-xs text-slate-700 dark:text-zinc-300 leading-relaxed">
+                <div class="text-[10px] font-bold uppercase tracking-wide text-slate-400 dark:text-zinc-500 mb-1">Detalle / Observación</div>
+                <div class="whitespace-pre-line">${escTechHtml(inst.notes)}</div>
+              </div>
+            ` : ''}
+
+            <div class="flex flex-wrap items-center gap-2 pt-2 border-t border-black/5 dark:border-white/10">
+              ${inst.customerPhone ? `<a href="tel:${escTechHtml(inst.customerPhone)}" class="tn-pill-secondary px-3 py-1.5 text-xs font-semibold">Llamar</a>` : ''}
+              <button type="button" onclick="openTechCoordsInMapbox(${Number(inst.lat || currentGps.lat)}, ${Number(inst.lng || currentGps.lng)}, '${escTechHtml(inst.customerName || 'Orden').replace(/'/g, "\\'")}')" class="tn-pill-secondary px-3 py-1.5 text-xs font-semibold">Mapa GPS</button>
+              <button type="button" onclick="openOrderActaFromActiveOrders('${escTechHtml(inst.id)}')" class="tn-pill-secondary px-3 py-1.5 text-xs font-semibold">Crear Acta</button>
+              ${!isDone && canUpdate ? `
+                ${stLower === 'pendiente' ? `<button type="button" onclick="updateInstallationOrderStatus('${escTechHtml(inst.id)}', 'en_camino')" class="tn-pill-secondary px-3 py-1.5 text-xs font-semibold">En camino</button>` : ''}
+                ${stLower !== 'en_progreso' ? `<button type="button" onclick="updateInstallationOrderStatus('${escTechHtml(inst.id)}', 'en_progreso')" class="tn-pill-secondary px-3 py-1.5 text-xs font-semibold">Iniciar</button>` : ''}
+                <button type="button" onclick="completeInstallationOrder('${escTechHtml(inst.id)}')" class="ml-auto tn-pill-primary px-3.5 py-1.5 text-xs font-semibold">Finalizar</button>
+              ` : isDone ? `<span class="ml-auto text-[11px] font-mono text-emerald-700 dark:text-emerald-300 font-bold">${escTechHtml(inst.opticalPowerDbm || '-19.2')} dBm</span>` : ''}
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    // =========================================================================
+    // 7C. MINI-APP: TICKETS DE SOPORTE (ASIGNADOS DESDE MENSAJES / CRM)
+    // =========================================================================
+    let techTicketsTab = 'activos'; // 'activos' | 'resueltos'
+    let techTicketsQuery = '';
+
+    function setTechTicketsTab(tab) {
+      techTicketsTab = tab;
+      renderAppSupportTickets();
+    }
+
+    function getTechTicketStatusMeta(status) {
+      const s = String(status || 'open').toLowerCase();
+      if (s === 'in_progress') return { label: 'En proceso', cls: 'bg-blue-100 dark:bg-blue-500/20 text-blue-800 dark:text-blue-300' };
+      if (s === 'on_the_way') return { label: 'En camino', cls: 'bg-indigo-100 dark:bg-indigo-500/20 text-indigo-800 dark:text-indigo-300' };
+      if (s === 'resolved') return { label: 'Resuelto', cls: 'bg-emerald-100 dark:bg-emerald-500/20 text-emerald-800 dark:text-emerald-300' };
+      if (s === 'closed') return { label: 'Cerrado', cls: 'bg-slate-200 dark:bg-white/15 text-slate-700 dark:text-zinc-300' };
+      return { label: 'Abierto', cls: 'bg-amber-100 dark:bg-amber-500/20 text-amber-800 dark:text-amber-300' };
+    }
+
+    function getTechTicketPriorityMeta(priority) {
+      const p = String(priority || 'normal').toLowerCase();
+      if (p === 'urgent' || p === 'urgente') return { label: 'Urgente', cls: 'bg-rose-100 dark:bg-rose-500/20 text-rose-800 dark:text-rose-300' };
+      if (p === 'high' || p === 'alta') return { label: 'Alta', cls: 'bg-orange-100 dark:bg-orange-500/20 text-orange-800 dark:text-orange-300' };
+      if (p === 'low' || p === 'baja') return { label: 'Baja', cls: 'bg-slate-200/80 dark:bg-white/10 text-slate-600 dark:text-zinc-300' };
+      return { label: 'Normal', cls: 'bg-slate-200/80 dark:bg-white/10 text-slate-700 dark:text-zinc-200' };
+    }
+
+    async function refreshTechTicketsOnly() {
+      await refreshAllTechData(true);
+      if (currentOpenTechAppId === 'support_tickets') renderAppSupportTickets();
+      showTechToast('Tickets actualizados');
+    }
+
+    async function updateTechSupportTicketStatus(ticketId, nextStatus) {
+      try {
+        const res = await fetch(`/api/bot/tickets/${encodeURIComponent(ticketId)}`, {
+          method: 'PUT',
+          headers: {
+            'Content-Type': 'application/json',
+            'x-tenant-id': getActiveTechTenantId()
+          },
+          body: JSON.stringify({ status: nextStatus })
+        });
+        const data = await res.json();
+        if (!res.ok || data.error) {
+          showTechToast(data.error || 'No se pudo actualizar el ticket', 'error');
+          return;
+        }
+        const meta = getTechTicketStatusMeta(nextStatus);
+        showTechToast(`Ticket #TKT-${String(ticketId).padStart(4, '0')}: ${meta.label}`);
+        await refreshAllTechData(true);
+        if (currentOpenTechAppId === 'support_tickets') renderAppSupportTickets();
+      } catch (e) {
+        showTechToast('Error al actualizar estado del ticket', 'error');
+      }
+    }
+
+    async function addTechSupportTicketNote(ticketId) {
+      const tkt = (cachedSupportTickets || []).find(t => Number(t.id) === Number(ticketId));
+      if (!tkt) return;
+      const note = prompt('Agregar nota técnica o diagnóstico de atención:');
+      if (!note || !note.trim()) return;
+      const stamp = new Date().toLocaleString('es-PE', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' });
+      const author = techUser?.name || 'Técnico';
+      const existing = String(tkt.description || '').trim();
+      const nextDesc = existing
+        ? `${existing}\n[${stamp} • ${author}]: ${note.trim()}`
+        : `[${stamp} • ${author}]: ${note.trim()}`;
+      try {
+        const res = await fetch(`/api/bot/tickets/${encodeURIComponent(ticketId)}`, {
+          method: 'PUT',
+          headers: {
+            'Content-Type': 'application/json',
+            'x-tenant-id': getActiveTechTenantId()
+          },
+          body: JSON.stringify({ description: nextDesc })
+        });
+        const data = await res.json();
+        if (!res.ok || data.error) {
+          showTechToast(data.error || 'No se pudo guardar la nota', 'error');
+          return;
+        }
+        showTechToast('Nota técnica guardada en el ticket');
+        await refreshAllTechData(true);
+        if (currentOpenTechAppId === 'support_tickets') renderAppSupportTickets();
+      } catch (e) {
+        showTechToast('Error al guardar nota del ticket', 'error');
+      }
+    }
+
+    async function renderAppSupportTickets() {
+      const body = document.getElementById('techModalBody');
+      if (!body) return;
+
+      const isDoneTicket = (t) => ['resolved', 'closed', 'completed'].includes(String(t?.status || '').toLowerCase());
+      const activeList = (cachedSupportTickets || []).filter(t => t && !isDoneTicket(t));
+      const doneList = (cachedSupportTickets || []).filter(t => t && isDoneTicket(t));
+      const canUpdate = hasAppPermission('tickets:update');
+
+      body.innerHTML = `
+        <div class="space-y-3">
+          <div class="tn-seg-bar">
+            <button type="button" onclick="setTechTicketsTab('activos')" class="tn-seg-btn ${techTicketsTab === 'activos' ? 'is-active' : ''}">Activos (${activeList.length})</button>
+            <button type="button" onclick="setTechTicketsTab('resueltos')" class="tn-seg-btn ${techTicketsTab === 'resueltos' ? 'is-active' : ''}">Resueltos (${doneList.length})</button>
+          </div>
+
+          <div class="flex items-center gap-2">
+            <div class="tn-picker-wrap flex-1 min-w-0">
+              <svg class="w-4 h-4 text-slate-400 flex-shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
+              <input type="text" value="${escTechHtml(techTicketsQuery)}" placeholder="Buscar TKT, asunto, cliente, detalle..." oninput="techTicketsQuery=this.value; renderSupportTicketsListOnly();" class="tn-picker-input">
+            </div>
+            <button type="button" onclick="refreshTechTicketsOnly()" class="tn-icon-btn flex-shrink-0" title="Actualizar tickets">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
+            </button>
+          </div>
+
+          <div id="tech-support-tickets-list" class="space-y-3"></div>
+        </div>
+      `;
+
+      renderSupportTicketsListOnly(canUpdate);
+    }
+
+    function renderSupportTicketsListOnly(canUpdateOverride) {
+      const listEl = document.getElementById('tech-support-tickets-list');
+      if (!listEl) return;
+
+      const canUpdate = typeof canUpdateOverride === 'boolean' ? canUpdateOverride : hasAppPermission('tickets:update');
+      const isDoneTicket = (t) => ['resolved', 'closed', 'completed'].includes(String(t?.status || '').toLowerCase());
+      const source = techTicketsTab === 'resueltos'
+        ? (cachedSupportTickets || []).filter(t => t && isDoneTicket(t))
+        : (cachedSupportTickets || []).filter(t => t && !isDoneTicket(t));
+
+      const q = normalizeTechText(techTicketsQuery);
+      const filtered = q
+        ? source.filter(t => {
+            const code = `TKT-${String(t.id || 0).padStart(4, '0')}`;
+            return normalizeTechText(`${code} ${t.subject || ''} ${t.description || ''} ${t.customer_name || ''} ${t.category || ''}`).includes(q);
+          })
+        : source;
+
+      if (filtered.length === 0) {
+        listEl.innerHTML = `
+          <div class="tn-soft-card p-6 text-center space-y-1.5">
+            <div class="text-sm font-bold text-slate-900 dark:text-white">${techTicketsTab === 'resueltos' ? 'Sin tickets resueltos' : 'Sin tickets de soporte pendientes'}</div>
+            <p class="text-xs text-slate-500 dark:text-zinc-400">
+              ${q ? 'No se encontraron tickets con ese criterio.' : (techTicketsTab === 'resueltos' ? 'Aún no tienes tickets marcados como resueltos.' : 'Cuando te asignen un ticket desde Mensajes aparecerá aquí con todo su detalle.')}
+            </p>
+          </div>
+        `;
+        return;
+      }
+
+      listEl.innerHTML = filtered.map(t => {
+        const code = `TKT-${String(t.id || 0).padStart(4, '0')}`;
+        const st = String(t.status || 'open').toLowerCase();
+        const stMeta = getTechTicketStatusMeta(st);
+        const prMeta = getTechTicketPriorityMeta(t.priority);
+        const dateStr = t.updated_at || t.created_at
+          ? new Date(t.updated_at || t.created_at).toLocaleDateString('es-PE', { day: '2-digit', month: 'short', year: 'numeric' })
+          : '';
+        const phoneDigits = String(t.contact_handle || '').replace(/[^\d+]/g, '');
+        const hasPhone = phoneDigits.length >= 7;
+        const customerLabel = t.customer_name || t.conv_contact_name || 'Cliente sin nombre';
+
+        return `
+          <div class="tn-soft-card p-4 space-y-3">
+            <div class="flex items-center justify-between gap-2">
+              <div class="flex items-center gap-1.5 min-w-0 flex-wrap">
+                <span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold font-mono bg-slate-900 text-white dark:bg-white dark:text-slate-950">${escTechHtml(code)}</span>
+                <span class="px-2 py-0.5 rounded-full text-[10px] font-semibold ${prMeta.cls}">${escTechHtml(prMeta.label)}</span>
+              </div>
+              <span class="px-2.5 py-0.5 rounded-full text-[10px] font-semibold flex-shrink-0 ${stMeta.cls}">${escTechHtml(stMeta.label)}</span>
+            </div>
+
+            <div class="space-y-1">
+              <div class="text-sm font-bold text-slate-900 dark:text-white leading-snug">${escTechHtml(t.subject || 'Ticket de soporte')}</div>
+              <div class="flex items-center flex-wrap gap-x-2 gap-y-0.5 text-xs text-slate-600 dark:text-zinc-400">
+                <span class="font-semibold text-slate-800 dark:text-zinc-200">${escTechHtml(customerLabel)}</span>
+                ${t.category ? `<span>• ${escTechHtml(t.category)}</span>` : ''}
+                ${dateStr ? `<span>• ${escTechHtml(dateStr)}</span>` : ''}
+              </div>
+            </div>
+
+            <div class="tn-inner-box space-y-1">
+              <div class="text-[10px] font-bold uppercase tracking-wide text-slate-400 dark:text-zinc-500">Detalle del asunto</div>
+              <div class="text-xs text-slate-700 dark:text-zinc-300 leading-relaxed whitespace-pre-line">${t.description ? escTechHtml(t.description) : '<span class="italic text-slate-400 dark:text-zinc-500">Sin detalle adicional registrado.</span>'}</div>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-2 pt-2 border-t border-black/5 dark:border-white/10">
+              ${canUpdate ? `
+                <select onchange="updateTechSupportTicketStatus(${Number(t.id)}, this.value)" class="tn-input" style="flex:1 1 8.5rem; min-width:8.5rem; padding:0.45rem 0.7rem; font-size:0.74rem;">
+                  <option value="open" ${st === 'open' ? 'selected' : ''}>Abierto</option>
+                  <option value="on_the_way" ${st === 'on_the_way' ? 'selected' : ''}>En camino</option>
+                  <option value="in_progress" ${st === 'in_progress' ? 'selected' : ''}>En proceso</option>
+                  <option value="resolved" ${st === 'resolved' ? 'selected' : ''}>Resuelto</option>
+                  <option value="closed" ${st === 'closed' ? 'selected' : ''}>Cerrado</option>
+                </select>
+                <button type="button" onclick="addTechSupportTicketNote(${Number(t.id)})" class="tn-pill-secondary px-3 py-1.5 text-xs font-semibold">+ Nota</button>
+              ` : ''}
+              ${hasPhone ? `<a href="tel:${escTechHtml(phoneDigits)}" class="tn-pill-secondary px-3 py-1.5 text-xs font-semibold">Llamar</a>` : ''}
+              ${t.conversation_id ? `<button type="button" onclick="openTechApp('tech_messages', ${Number(t.conversation_id)})" class="tn-pill-primary px-3 py-1.5 text-xs font-semibold">Chat</button>` : ''}
+            </div>
+          </div>
+        `;
+      }).join('');
     }
 
     // =========================================================================
@@ -5379,6 +5798,10 @@
           openTechApp('attendance_gps');
         } else if (openApp === 'my_installations') {
           openTechApp('my_installations');
+        } else if (openApp === 'active_orders') {
+          openTechApp('active_orders');
+        } else if (openApp === 'support_tickets') {
+          openTechApp('support_tickets');
         }
       } catch (_) {}
     }
