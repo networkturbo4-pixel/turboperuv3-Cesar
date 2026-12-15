@@ -3995,11 +3995,11 @@
             </div>
 
             <div class="flex gap-2 items-center w-full">
-              <div class="tn-picker-wrap flex-1 min-w-0">
+              <div class="tn-picker-wrap" style="flex:1 1 0%; min-width:0;">
                 <svg class="w-4 h-4 text-slate-400 flex-shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
                 <input type="text" value="${escTechHtml(techActaSearchQuery)}" placeholder="Buscar folio, cliente, DNI..." oninput="techActaSearchQuery=this.value; renderTechActasCardsOnly();" class="tn-picker-input">
               </div>
-              <select onchange="techActaFilterEstado=this.value; renderTechActasCardsOnly();" class="tn-input w-28 shrink-0">
+              <select onchange="techActaFilterEstado=this.value; renderTechActasCardsOnly();" class="tn-input" style="width:7.25rem; flex:0 0 7.25rem; padding:0.65rem 0.65rem;">
                 <option value="ALL" ${techActaFilterEstado === 'ALL' ? 'selected' : ''}>Todos</option>
                 <option value="Finalizada (Éxito)" ${techActaFilterEstado === 'Finalizada (Éxito)' ? 'selected' : ''}>Finalizadas</option>
                 <option value="En Proceso" ${techActaFilterEstado === 'En Proceso' ? 'selected' : ''}>En Proceso</option>
