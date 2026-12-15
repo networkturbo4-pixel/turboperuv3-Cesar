@@ -49,15 +49,19 @@ function mountMenuAt(x: number, y: number, html: string): HTMLElement {
   const onOutside = () => {
     closeOmnichannelContextMenu();
     document.removeEventListener('click', onOutside);
-    document.removeEventListener('scroll', onOutside, true);
+    document.removeEventListener('scroll', onScrollOutside, true);
     document.removeEventListener('keydown', onEsc);
+  };
+  const onScrollOutside = (e: Event) => {
+    if (e.target instanceof Node && menu.contains(e.target)) return;
+    onOutside();
   };
   const onEsc = (e: KeyboardEvent) => {
     if (e.key === 'Escape') onOutside();
   };
   setTimeout(() => {
     document.addEventListener('click', onOutside);
-    document.addEventListener('scroll', onOutside, true);
+    document.addEventListener('scroll', onScrollOutside, true);
     document.addEventListener('keydown', onEsc);
   }, 0);
 
@@ -89,39 +93,64 @@ export function openChatContextMenu(
 
   const agentsHtml =
     users.length > 0
-      ? users
-          .map((u) => {
-            const agentLabel = String((u as any).full_name || (u as any).name || 'Agente');
-            const active = conv.assigned_to_user_id === String(u.id) || conv.assigned_to_name === agentLabel;
-            return `
-              <button type="button" class="omni-ctx-subitem js-ctx-assign-agent ${active ? 'is-active' : ''}" data-uid="${esc(u.id)}" data-uname="${esc(agentLabel)}">
-                <i class="${active ? 'ri-check-line' : 'ri-user-line'}"></i>
-                <span>${esc(agentLabel)}</span>
-              </button>
-            `;
-          })
-          .join('') +
-        (conv.assigned_to_name
-          ? `<button type="button" class="omni-ctx-subitem js-ctx-assign-agent" data-uid="" data-uname="">
-               <i class="ri-user-unfollow-line"></i><span>Quitar asignación</span>
-             </button>`
-          : '')
+      ? `
+          <div class="omni-ctx-sub-search-wrap">
+            <i class="ri-search-line"></i>
+            <input type="text" class="omni-ctx-sub-search" id="ctx-assign-search" placeholder="Buscar agente o técnico..." autocomplete="off" />
+          </div>
+          <div class="omni-ctx-sub-list" id="ctx-assign-list">
+            ${users
+              .map((u) => {
+                const agentLabel = String((u as any).full_name || (u as any).name || 'Agente');
+                const roleLabel = String((u as any).roleName || (u as any).role_name || (u as any).role || '').trim();
+                const initials = agentLabel
+                  .trim()
+                  .split(/\s+/)
+                  .slice(0, 2)
+                  .map((w) => w[0])
+                  .join('')
+                  .toUpperCase() || 'AG';
+                const active = conv.assigned_to_user_id === String(u.id) || conv.assigned_to_name === agentLabel;
+                return `
+                  <button type="button" class="omni-ctx-subitem js-ctx-assign-agent ${active ? 'is-active' : ''}" data-uid="${esc(u.id)}" data-uname="${esc(agentLabel)}" data-search="${esc(`${agentLabel} ${roleLabel}`.toLowerCase())}">
+                    <span class="omni-ctx-sub-avatar">${esc(initials)}</span>
+                    <span style="flex:1;min-width:0;display:flex;flex-direction:column;line-height:1.2;">
+                      <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc(agentLabel)}</span>
+                      ${roleLabel ? `<span style="font-size:0.68rem;opacity:0.6;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc(roleLabel)}</span>` : ''}
+                    </span>
+                    ${active ? '<i class="ri-check-line" style="color:var(--ui-accent, #2563eb);margin-left:auto;"></i>' : ''}
+                  </button>
+                `;
+              })
+              .join('')}
+          </div>
+          ${
+            conv.assigned_to_name
+              ? `<div class="omni-ctx-sep"></div>
+                 <button type="button" class="omni-ctx-subitem js-ctx-assign-agent" data-uid="" data-uname="" style="color:#ef4444;">
+                   <i class="ri-user-unfollow-line"></i><span>Quitar asignación</span>
+                 </button>`
+              : ''
+          }
+        `
       : `<div class="omni-ctx-empty">No hay agentes disponibles</div>`;
 
   const tagsHtml =
     chatTags.length > 0
-      ? chatTags
-          .map((t) => {
-            const on = currentTags.has(t.name);
-            return `
-              <button type="button" class="omni-ctx-subitem js-ctx-toggle-tag ${on ? 'is-active' : ''}" data-tag="${esc(t.name)}">
-                <span class="omni-ctx-tag-dot" style="background:${esc(t.color || '#3b82f6')};"></span>
-                <span style="flex:1;">${esc(t.name)}</span>
-                ${on ? '<i class="ri-check-line" style="color:var(--ui-accent);"></i>' : ''}
-              </button>
-            `;
-          })
-          .join('')
+      ? `<div class="omni-ctx-sub-list">
+          ${chatTags
+            .map((t) => {
+              const on = currentTags.has(t.name);
+              return `
+                <button type="button" class="omni-ctx-subitem js-ctx-toggle-tag ${on ? 'is-active' : ''}" data-tag="${esc(t.name)}">
+                  <span class="omni-ctx-tag-dot" style="background:${esc(t.color || '#3b82f6')};"></span>
+                  <span style="flex:1;">${esc(t.name)}</span>
+                  ${on ? '<i class="ri-check-line" style="color:var(--ui-accent, #2563eb);"></i>' : ''}
+                </button>
+              `;
+            })
+            .join('')}
+        </div>`
       : `<div class="omni-ctx-empty">Sin etiquetas creadas</div>`;
 
   const menu = mountMenuAt(
@@ -169,19 +198,107 @@ export function openChatContextMenu(
     `
   );
 
-  // Toggle submenus (Asignar / Etiquetar)
-  menu.querySelectorAll('.js-ctx-open-sub').forEach((btn) => {
-    btn.addEventListener('click', (e) => {
+  // Submenús flotantes a la derecha (se abren al pasar el mouse o al hacer clic)
+  let subCloseTimer: number | null = null;
+  const cancelSubClose = () => {
+    if (subCloseTimer !== null) {
+      window.clearTimeout(subCloseTimer);
+      subCloseTimer = null;
+    }
+  };
+  const closeAllSubmenus = () => {
+    menu.querySelectorAll('.omni-ctx-submenu').forEach((s) => {
+      (s as HTMLElement).style.display = 'none';
+    });
+    menu.querySelectorAll('.js-ctx-open-sub').forEach((b) => b.classList.remove('is-sub-open'));
+  };
+  const openSubmenuAtRight = (triggerBtn: HTMLElement, targetKey: string, focusSearch = false) => {
+    cancelSubClose();
+    closeAllSubmenus();
+    const subEl = menu.querySelector(`#ctx-sub-${targetKey}`) as HTMLElement | null;
+    if (!subEl) return;
+    triggerBtn.classList.add('is-sub-open');
+    subEl.style.visibility = 'hidden';
+    subEl.style.display = 'flex';
+
+    const menuRect = menu.getBoundingClientRect();
+    const btnRect = triggerBtn.getBoundingClientRect();
+    const subRect = subEl.getBoundingClientRect();
+    const vw = window.innerWidth;
+    const vh = window.innerHeight;
+
+    // Priorizar siempre a la derecha; si no cabe en pantalla, voltear a la izquierda
+    let left = menuRect.right + 6;
+    if (left + subRect.width > vw - 10) {
+      left = Math.max(10, menuRect.left - subRect.width - 6);
+    }
+    let top = btnRect.top - 6;
+    if (top + subRect.height > vh - 10) {
+      top = Math.max(10, vh - subRect.height - 10);
+    }
+
+    subEl.style.left = `${left}px`;
+    subEl.style.top = `${top}px`;
+    subEl.style.visibility = 'visible';
+
+    if (focusSearch && targetKey === 'assign') {
+      const searchInp = subEl.querySelector('#ctx-assign-search') as HTMLInputElement | null;
+      if (searchInp) setTimeout(() => searchInp.focus(), 20);
+    }
+  };
+
+  menu.querySelectorAll('.omni-ctx-has-sub').forEach((wrap) => {
+    const triggerBtn = wrap.querySelector('.js-ctx-open-sub') as HTMLElement | null;
+    const targetKey = triggerBtn?.dataset.sub || '';
+    const subEl = wrap.querySelector('.omni-ctx-submenu') as HTMLElement | null;
+    if (!triggerBtn || !targetKey || !subEl) return;
+
+    triggerBtn.addEventListener('mouseenter', () => {
+      openSubmenuAtRight(triggerBtn, targetKey, false);
+    });
+    triggerBtn.addEventListener('click', (e) => {
       e.stopPropagation();
-      const targetKey = (btn as HTMLElement).dataset.sub;
-      menu.querySelectorAll('.omni-ctx-submenu').forEach((s) => {
-        const el = s as HTMLElement;
-        if (el.id === `ctx-sub-${targetKey}`) {
-          el.style.display = el.style.display === 'flex' ? 'none' : 'flex';
-        } else {
-          el.style.display = 'none';
+      const isOpen = subEl.style.display === 'flex';
+      if (isOpen) {
+        closeAllSubmenus();
+      } else {
+        openSubmenuAtRight(triggerBtn, targetKey, true);
+      }
+    });
+    subEl.addEventListener('mouseenter', cancelSubClose);
+    wrap.addEventListener('mouseleave', () => {
+      cancelSubClose();
+      subCloseTimer = window.setTimeout(() => {
+        if (!wrap.matches(':hover') && !subEl.matches(':hover')) {
+          closeAllSubmenus();
         }
-      });
+      }, 180);
+    });
+  });
+
+  // Cerrar submenús si el usuario pasa el mouse por otro ítem principal
+  menu.querySelectorAll(':scope > .omni-ctx-item').forEach((item) => {
+    item.addEventListener('mouseenter', () => {
+      cancelSubClose();
+      closeAllSubmenus();
+    });
+  });
+
+  // Buscador rápido dentro del submenú Asignar
+  const assignSearch = menu.querySelector('#ctx-assign-search') as HTMLInputElement | null;
+  assignSearch?.addEventListener('input', () => {
+    const q = assignSearch.value
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .trim()
+      .toLowerCase();
+    menu.querySelectorAll('#ctx-assign-list .js-ctx-assign-agent').forEach((el) => {
+      const btnEl = el as HTMLElement;
+      const hay = (btnEl.dataset.search || '')
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .toLowerCase();
+      btnEl.style.display = !q || hay.includes(q) ? 'flex' : 'none';
     });
   });
 
