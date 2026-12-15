@@ -1541,6 +1541,73 @@
       q = multMatch[2].trim();
     }
 
+    // Detector de QR de Credencial Técnica (TurboTech Perfil: "TNTECH|ID:...|DNI:...|NAME:...|CODE:TN-TECH-...")
+    if (q.toUpperCase().startsWith("TNTECH|") || /^TN-TECH-\d+$/i.test(q)) {
+      const parsed = { id: "", dni: "", name: "", code: "" };
+      if (q.toUpperCase().startsWith("TNTECH|")) {
+        q.split("|").slice(1).forEach((part) => {
+          const idx = part.indexOf(":");
+          if (idx > 0) {
+            const k = part.slice(0, idx).trim().toUpperCase();
+            const v = part.slice(idx + 1).trim();
+            if (k === "ID") parsed.id = v;
+            else if (k === "DNI") parsed.dni = v;
+            else if (k === "NAME") parsed.name = v;
+            else if (k === "CODE") parsed.code = v;
+          }
+        });
+      } else {
+        parsed.code = q.toUpperCase();
+        parsed.id = String(parseInt(q.replace(/\D/g, ""), 10) || "");
+      }
+
+      const norm = (s) =>
+        String(s || "")
+          .normalize("NFD")
+          .replace(/[\u0300-\u036f]/g, "")
+          .trim()
+          .toLowerCase();
+
+      const matchedEmp = (almEmployees || []).find((emp) => {
+        if (!emp) return false;
+        if (parsed.id && (String(emp.id) === parsed.id || String(emp.operatorId || "") === parsed.id)) return true;
+        if (parsed.dni && emp.dni && String(emp.dni).trim() === parsed.dni) return true;
+        if (parsed.name) {
+          const empName = norm(getEmployeeDisplayName(emp));
+          const target = norm(parsed.name);
+          if (empName && target && (empName === target || empName.includes(target) || target.includes(empName))) return true;
+        }
+        return false;
+      });
+
+      if (matchedEmp) {
+        const displayName = getEmployeeDisplayName(matchedEmp);
+        playBeep("ok");
+        if (activeTab === "returns") {
+          const rFilter = document.getElementById("returns-employee-filter");
+          if (rFilter) {
+            rFilter.value = String(matchedEmp.id);
+            renderReturnsList();
+          }
+        } else {
+          if (activeTab !== "dispatch") switchAlmacenTab("dispatch");
+          if (typeof window.selectDispatchTechAjax === "function") {
+            window.selectDispatchTechAjax(matchedEmp.id);
+          }
+        }
+        showToast(
+          `Técnico identificado: ${displayName}${matchedEmp.dni ? ` • DNI ${matchedEmp.dni}` : ""}${parsed.code ? ` (${parsed.code})` : ""}`,
+          "success"
+        );
+        speakFeedback(`Técnico ${displayName} seleccionado`);
+      } else {
+        playBeep("error");
+        showToast(`Técnico "${parsed.name || parsed.code || q}" no encontrado en personal activo`, "warn");
+        speakFeedback("Técnico no encontrado");
+      }
+      return;
+    }
+
     // Detector de Caja Master (Carton Box QR: "BOX:SKU|SN1,SN2,SN3" o múltiples códigos separados por ;)
     if ((q.includes(";") || q.toUpperCase().startsWith("BOX:")) && (activeTab === "dispatch" || activeTab === "purchases")) {
       handleCartonBoxMasterQr(q);

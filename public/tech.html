@@ -26,12 +26,13 @@
   <meta name="apple-mobile-web-app-title" content="TurboTech">
   <link rel="icon" type="image/png" href="/icons/icon-192.png">
 
-  <link rel="stylesheet" href="/assets/tailwind.min.css?v=tech_v4">
+  <link rel="stylesheet" href="/assets/tailwind.min.css?v=tech_v5">
   <link rel="stylesheet" href="/assets/mapbox-gl.css">
   <script src="/js/mapbox-gl.js"></script>
   <script src="/js/session-guard.js"></script>
   <script src="/js/native-bridge.js"></script>
   <script src="/js/jsQR.min.js"></script>
+  <script src="/js/qrcode.min.js"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -640,6 +641,15 @@
       -webkit-overflow-scrolling: touch;
       padding: 1.15rem 1.25rem 6.75rem 1.25rem;
     }
+    .tn-native-screen.is-chat-fullscreen .tn-native-screen-body {
+      padding: 0 !important;
+      overflow: hidden !important;
+      display: flex;
+      flex-direction: column;
+    }
+    body.tn-hide-bottom-nav .tech-bottom-nav {
+      display: none !important;
+    }
     .pin-dot.active {
       background-color: #0a0a0c;
       border-color: #0a0a0c;
@@ -814,9 +824,9 @@
           <span class="tech-nav-label">Asistencia</span>
         </button>
 
-        <button id="nav-btn-qr" onclick="setActiveTechNav('qr'); openTechApp('qr_scanner');" class="tech-nav-btn" title="Escáner QR">
-          <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v1m6 11h2m-6 0h-2v4m0-11v3m0 0h.01M12 12h4.01M16 20h4M4 12h4m12 0h.01M5 8h2a1 1 0 001-1V5a1 1 0 00-1-1H5a1 1 0 00-1 1v2a1 1 0 001 1zm12 0h2a1 1 0 001-1V5a1 1 0 00-1-1h-2a1 1 0 00-1 1v2a1 1 0 001 1zM5 20h2a1 1 0 001-1v-2a1 1 0 00-1-1H5a1 1 0 00-1 1v2a1 1 0 001 1z"/></svg>
-          <span class="tech-nav-label">QR</span>
+        <button id="nav-btn-profile" onclick="setActiveTechNav('profile'); openTechApp('tech_profile');" class="tech-nav-btn" title="Mi Perfil">
+          <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"/></svg>
+          <span class="tech-nav-label">Perfil</span>
         </button>
 
         <button id="nav-btn-naps" onclick="setActiveTechNav('naps'); openTechApp('nearby_naps');" class="tech-nav-btn" title="NAPs GPS">
@@ -860,7 +870,7 @@
       const map = {
         home: 'nav-btn-home',
         attendance: 'nav-btn-attendance',
-        qr: 'nav-btn-qr',
+        profile: 'nav-btn-profile',
         naps: 'nav-btn-naps',
         chat: 'nav-btn-chat'
       };
@@ -891,6 +901,8 @@
     let cachedAdvances = [];
     let cachedMaterialRequests = [];
     let cachedMapNodes = [];
+    let cachedMapProjects = [];
+    let selectedTechMapId = '';
     let qrVideoStream = null;
     let qrScanInterval = null;
 
@@ -926,7 +938,7 @@
     let lastTechAccessSyncAt = 0;
 
     function isTechAppEnabled(appId) {
-      if (appId === 'tech_messages') return true;
+      if (appId === 'tech_messages' || appId === 'tech_profile') return true;
       if (appId === 'ciz_search') return false;
       if (!techApartado) return true;
       return Array.isArray(techEnabledApps) && techEnabledApps.some(a => a.id === appId);
@@ -982,10 +994,8 @@
 
       // Navbar inferior flotante
       const navAtt = document.getElementById('nav-btn-attendance');
-      const navQr = document.getElementById('nav-btn-qr');
       const navNaps = document.getElementById('nav-btn-naps');
       if (navAtt) navAtt.classList.toggle('hidden', !hasAtt);
-      if (navQr) navQr.classList.toggle('hidden', !hasQr);
       if (navNaps) navNaps.classList.toggle('hidden', !hasNaps);
 
       // Si una mini-app está abierta y fue desactivada por admin, cerrarla
@@ -1244,23 +1254,36 @@
       return 'turbonetwork';
     }
 
-    async function ensureTechMapDataLoaded() {
-      if (techMapDataLoaded || !techUser) return;
+    async function ensureTechMapDataLoaded(forceReload = false) {
+      if ((techMapDataLoaded && !forceReload) || !techUser) return;
       techMapDataLoaded = true;
       const tenantId = getActiveTechTenantId();
       try {
         const [mapRes, connRes] = await Promise.all([
-          fetch(`/api/maps/data?tenantId=${encodeURIComponent(tenantId)}`).then(r => r.ok ? r.json() : { nodes: [] }).catch(() => ({ nodes: [] })),
-          fetch(`/api/settings/connections?tenantId=${encodeURIComponent(tenantId)}`).then(r => r.ok ? r.json() : {}).catch(() => ({})),
+          fetch(`/api/maps/data?tenantId=${encodeURIComponent(tenantId)}`, { cache: 'no-store', headers: { 'x-tenant-id': tenantId } }).then(r => r.ok ? r.json() : { nodes: [], maps: [] }).catch(() => ({ nodes: [], maps: [] })),
+          fetch(`/api/settings/connections?tenantId=${encodeURIComponent(tenantId)}`, { headers: { 'x-tenant-id': tenantId } }).then(r => r.ok ? r.json() : {}).catch(() => ({})),
         ]);
         const mapPayload = mapRes.data || mapRes || {};
-        cachedMapNodes = Array.isArray(mapPayload.nodes) ? mapPayload.nodes : (Array.isArray(mapRes.nodes) ? mapRes.nodes : []);
-        if (Array.isArray(mapPayload.center) && mapPayload.center.length === 2) techMapboxConfig.center = mapPayload.center;
-        if (mapPayload.zoom) techMapboxConfig.zoom = mapPayload.zoom;
+        const projectsList = Array.isArray(mapRes.maps) ? mapRes.maps : (Array.isArray(mapPayload.maps) ? mapPayload.maps : []);
+        cachedMapProjects = projectsList;
+        if (projectsList.length > 0) {
+          const exists = projectsList.some(m => m.id === selectedTechMapId);
+          if (!exists) {
+            selectedTechMapId = mapRes.activeMapId || mapPayload.activeMapId || projectsList[0].id;
+          }
+          const activeProj = projectsList.find(m => m.id === selectedTechMapId) || projectsList[0];
+          cachedMapNodes = Array.isArray(activeProj?.nodes) ? activeProj.nodes : [];
+          if (Array.isArray(activeProj?.center) && activeProj.center.length === 2) techMapboxConfig.center = activeProj.center;
+          if (activeProj?.zoom) techMapboxConfig.zoom = activeProj.zoom;
+        } else {
+          cachedMapNodes = Array.isArray(mapPayload.nodes) ? mapPayload.nodes : (Array.isArray(mapRes.nodes) ? mapRes.nodes : []);
+          if (Array.isArray(mapPayload.center) && mapPayload.center.length === 2) techMapboxConfig.center = mapPayload.center;
+          if (mapPayload.zoom) techMapboxConfig.zoom = mapPayload.zoom;
+        }
         if (connRes?.data?.mapbox) {
           techMapboxConfig.accessToken = connRes.data.mapbox.accessToken || '';
           techMapboxConfig.defaultStyle = connRes.data.mapbox.defaultStyle || techMapboxConfig.defaultStyle;
-          if (Array.isArray(connRes.data.mapbox.defaultCenter) && connRes.data.mapbox.defaultCenter.length === 2) {
+          if (!cachedMapProjects.length && Array.isArray(connRes.data.mapbox.defaultCenter) && connRes.data.mapbox.defaultCenter.length === 2) {
             techMapboxConfig.center = connRes.data.mapbox.defaultCenter;
           }
         }
@@ -1553,9 +1576,18 @@
     // =========================================================================
     // CONTROL DE APERTURA DE LAS 8 MINI-APPS EN EL DIALOG NATIVO
     // =========================================================================
+    function setTechChatFullscreenMode(active) {
+      document.body.classList.toggle('tn-hide-bottom-nav', Boolean(active));
+      if (techScreen) {
+        techScreen.classList.toggle('is-chat-fullscreen', Boolean(active));
+      }
+    }
+
     function closeTechDialog(fromPopState = false) {
       const wasOpen = isTechScreenOpen();
       currentOpenTechAppId = null;
+      techActiveChatId = null;
+      setTechChatFullscreenMode(false);
       stopQrCameraStream();
       if (techScreen) {
         techScreen.classList.remove('is-open');
@@ -1571,7 +1603,7 @@
     }
 
     function openTechApp(appId, initialParam) {
-      const builtInApps = new Set(['tech_messages']);
+      const builtInApps = new Set(['tech_messages', 'tech_profile']);
       const isEnabled = builtInApps.has(appId) || techEnabledApps.some(a => a.id === appId);
       if (!isEnabled) {
         showTechToast('Esta mini-aplicación está deshabilitada en tu apartado.', 'error');
@@ -1580,14 +1612,20 @@
 
       const wasOpen = isTechScreenOpen();
       currentOpenTechAppId = appId;
+      if (appId !== 'tech_messages') {
+        techActiveChatId = null;
+        setTechChatFullscreenMode(false);
+      }
       const appMeta = appId === 'tech_messages'
         ? { name: 'Mensajes Asignados', badge: 'Octuvia API' }
+        : appId === 'tech_profile'
+        ? { name: 'Mi Perfil Técnico', badge: 'Credencial & Historial' }
         : (techCatalog.find(a => a.id === appId) || { name: 'Aplicación', badge: 'App' });
       document.getElementById('techModalSubtitle').textContent = appMeta.badge || 'Mini-App';
       document.getElementById('techModalTitle').textContent = appMeta.name;
 
       if (appId === 'attendance_gps') setActiveTechNav('attendance');
-      else if (appId === 'qr_scanner') setActiveTechNav('qr');
+      else if (appId === 'tech_profile') setActiveTechNav('profile');
       else if (appId === 'nearby_naps') setActiveTechNav('naps');
       else if (appId === 'tech_messages') setActiveTechNav('chat');
       else setActiveTechNav('home');
@@ -1615,6 +1653,7 @@
       else if (appId === 'my_installations') renderAppInstallations();
       else if (appId === 'active_orders') renderAppActiveOrders();
       else if (appId === 'support_tickets') renderAppSupportTickets();
+      else if (appId === 'tech_profile') renderAppTechProfile();
       else if (appId === 'ciz_search') renderAppCizSearch(initialParam || '');
       else if (appId === 'tech_messages') renderAppTechMessages(initialParam || null);
     }
@@ -1919,45 +1958,110 @@
       };
     }
 
-    async function renderAppNearbyNaps() {
-      const body = document.getElementById('techModalBody');
-      if (!techMapDataLoaded) {
-        body.innerHTML = `<div class="p-6 text-center text-xs text-slate-400 font-mono">Cargando nodos NAP y mapa FTTH...</div>`;
-        await ensureTechMapDataLoaded();
+    function selectTechMapProject(mapId) {
+      selectedTechMapId = mapId;
+      const proj = (cachedMapProjects || []).find(m => m.id === mapId);
+      if (proj) {
+        cachedMapNodes = Array.isArray(proj.nodes) ? proj.nodes : [];
       }
-      const fallbackNaps = [
-        { id: 'nap-1', name: 'NAP-01-A (Troncal Norte)', type: 'nap', lat: currentGps.lat + 0.0006, lng: currentGps.lng - 0.0004, portsFree: 5, portsTotal: 16, dbm: '-18.4 dBm' },
-        { id: 'nap-2', name: 'NAP-02-B (Parque Central)', type: 'nap', lat: currentGps.lat - 0.0009, lng: currentGps.lng + 0.0008, portsFree: 3, portsTotal: 8, dbm: '-19.1 dBm' },
-        { id: 'nap-3', name: 'NAP-03-C (Av. Comercio)', type: 'nap', lat: currentGps.lat + 0.0014, lng: currentGps.lng + 0.0011, portsFree: 9, portsTotal: 16, dbm: '-17.9 dBm' },
-        { id: 'nap-4', name: 'MUFA-01 (Distribución)', type: 'mufa', lat: currentGps.lat - 0.0018, lng: currentGps.lng - 0.0012, portsFree: 12, portsTotal: 24, dbm: '-15.2 dBm' }
-      ];
+      renderAppNearbyNaps(false);
+    }
 
-      const rawNodes = cachedMapNodes.length > 0 ? cachedMapNodes : fallbackNaps;
-      const sortedNaps = rawNodes.map((n, idx) => {
-        const nLat = Number(n.lat || n.latitude || (currentGps.lat + (idx + 1) * 0.0007));
-        const nLng = Number(n.lng || n.longitude || (currentGps.lng - (idx + 1) * 0.0005));
+    async function refreshTechMapsFromModule() {
+      await ensureTechMapDataLoaded(true);
+      renderAppNearbyNaps(false);
+      showTechToast('Mapas sincronizados desde el módulo de Mapas');
+    }
+
+    async function renderAppNearbyNaps(allowInitialLoad = true) {
+      const body = document.getElementById('techModalBody');
+      if (!body) return;
+      if (allowInitialLoad && !techMapDataLoaded) {
+        body.innerHTML = `<div class="p-6 text-center text-xs text-slate-400 font-mono">Cargando mapas creados y nodos FTTH...</div>`;
+        await ensureTechMapDataLoaded(true);
+      }
+
+      const activeProj = (cachedMapProjects || []).find(m => m.id === selectedTechMapId) || cachedMapProjects[0] || null;
+      if (activeProj && !selectedTechMapId) selectedTechMapId = activeProj.id;
+
+      const projNodes = activeProj && Array.isArray(activeProj.nodes) ? activeProj.nodes : cachedMapNodes;
+      const projLines = activeProj && Array.isArray(activeProj.lines) ? activeProj.lines : [];
+      const projAreas = activeProj && Array.isArray(activeProj.areas) ? activeProj.areas : [];
+
+      const sortedNaps = (projNodes || []).map((n, idx) => {
+        const nLat = Number(n.lat ?? n.latitude);
+        const nLng = Number(n.lng ?? n.longitude);
+        if (!Number.isFinite(nLat) || !Number.isFinite(nLng)) return null;
         const dist = calcDistanceMeters(currentGps.lat, currentGps.lng, nLat, nLng);
+        const slots = Array.isArray(n.napSlots) ? n.napSlots : [];
+        const totalPorts = n.napThreads || n.portsTotal || n.totalPorts || slots.length || 16;
+        const usedPorts = slots.filter(s => s && s.status === 'active').length;
+        const freePorts = n.portsFree ?? n.freePorts ?? Math.max(0, totalPorts - usedPorts);
         return {
           id: n.id || `nap-${idx}`,
-          name: n.name || n.label || `NAP-0${idx + 1}`,
-          type: (n.type || 'NAP').toUpperCase(),
+          name: n.name || n.label || `Nodo ${idx + 1}`,
+          type: String(n.type || 'NAP').toUpperCase(),
+          color: n.color || '#10b981',
+          address: n.address || '',
+          notes: n.notes || '',
+          status: n.status || 'active',
           lat: nLat,
           lng: nLng,
           distance: dist,
-          portsFree: n.portsFree ?? n.freePorts ?? ((idx * 3 + 4) % 8 + 1),
-          portsTotal: n.portsTotal ?? n.totalPorts ?? 16,
-          dbm: n.dbm || n.power || `-1${8 + (idx % 3)}.${idx + 2} dBm`
+          portsFree: freePorts,
+          portsTotal: totalPorts,
+          dbm: n.dbm || n.power || n.capacity || ''
         };
-      }).sort((a, b) => a.distance - b.distance);
+      }).filter(Boolean).sort((a, b) => a.distance - b.distance);
       techSortedNapsCache = sortedNaps;
 
+      const mapProjectsHtml = cachedMapProjects.length > 0 ? `
+        <div class="space-y-2">
+          <div class="flex items-center justify-between px-0.5">
+            <span class="text-xs font-bold text-slate-900 dark:text-white">Mapas creados (${cachedMapProjects.length})</span>
+            <button type="button" onclick="refreshTechMapsFromModule()" class="text-[11px] font-semibold text-slate-500 dark:text-zinc-400 hover:text-black dark:hover:text-white transition">Actualizar</button>
+          </div>
+          <div class="flex gap-2 overflow-x-auto pb-1">
+            ${cachedMapProjects.map(m => {
+              const isSelected = activeProj && m.id === activeProj.id;
+              const nCount = Array.isArray(m.nodes) ? m.nodes.length : 0;
+              const lCount = Array.isArray(m.lines) ? m.lines.length : 0;
+              return `
+                <button
+                  type="button"
+                  onclick="selectTechMapProject('${escTechHtml(m.id)}')"
+                  class="shrink-0 px-3.5 py-2 rounded-2xl text-left border transition ${
+                    isSelected
+                      ? 'bg-slate-900 text-white border-slate-900 dark:bg-white dark:text-slate-950 dark:border-white shadow-sm'
+                      : 'tn-soft-card text-slate-800 dark:text-zinc-200 border-black/10 dark:border-white/10'
+                  }"
+                >
+                  <div class="flex items-center gap-1.5">
+                    <span class="w-2 h-2 rounded-full shrink-0" style="background:${escTechHtml(m.color || '#2563eb')}"></span>
+                    <span class="text-xs font-bold whitespace-nowrap">${escTechHtml(m.name || 'Mapa')}</span>
+                  </div>
+                  <div class="text-[10px] opacity-75 font-mono mt-0.5 whitespace-nowrap">${nCount} nodos • ${lCount} trazados${m.district ? ` • ${escTechHtml(m.district)}` : ''}</div>
+                </button>
+              `;
+            }).join('')}
+          </div>
+        </div>
+      ` : `
+        <div class="tn-soft-card p-3 flex items-center justify-between gap-2">
+          <div class="text-xs text-slate-600 dark:text-zinc-400">No hay mapas creados aún en el módulo de Mapas.</div>
+          <button type="button" onclick="refreshTechMapsFromModule()" class="tn-pill-secondary px-3 py-1 text-[11px] font-semibold shrink-0">Recargar</button>
+        </div>
+      `;
+
       body.innerHTML = `
+        ${mapProjectsHtml}
+
         <div class="relative rounded-3xl overflow-hidden border border-slate-200 dark:border-white/10 shadow-md bg-slate-900" style="height: 320px;">
           <div id="tech-mapbox-canvas" class="w-full h-full" style="transform: translate3d(0,0,0); will-change: transform;"></div>
           <div class="absolute top-2.5 left-2.5 right-2.5 flex items-center justify-between gap-2 pointer-events-none">
-            <div class="px-3 py-1.5 rounded-2xl bg-slate-900/85 backdrop-blur-md border border-white/15 text-white pointer-events-auto">
-              <div class="text-[10px] font-bold text-blue-400">Mapbox FTTH en Vivo</div>
-              <div class="text-[10px] font-mono text-slate-300">${sortedNaps.length} nodos • ${currentGps.lat.toFixed(4)}, ${currentGps.lng.toFixed(4)}</div>
+            <div class="px-3 py-1.5 rounded-2xl bg-slate-900/85 backdrop-blur-md border border-white/15 text-white pointer-events-auto max-w-[58%]">
+              <div class="text-[10px] font-bold text-blue-400 truncate">${escTechHtml(activeProj?.name || 'Mapa FTTH en Vivo')}</div>
+              <div class="text-[10px] font-mono text-slate-300 truncate">${sortedNaps.length} nodos • ${projLines.length} líneas • ${projAreas.length} zonas</div>
             </div>
             <div class="flex items-center gap-1.5 pointer-events-auto">
               <button type="button" onclick="toggleTechMapStyle()" class="px-2.5 py-1.5 rounded-xl bg-slate-900/85 hover:bg-slate-800 backdrop-blur-md border border-white/15 text-white text-[10px] font-bold transition">
@@ -1973,16 +2077,21 @@
         <div id="tech-selected-nap-banner" class="hidden p-3 rounded-2xl bg-blue-600/15 border border-blue-500/30 text-xs text-slate-800 dark:text-slate-100"></div>
 
         <div class="space-y-2 max-h-[260px] overflow-y-auto pr-0.5">
-          ${sortedNaps.map((nap, idx) => `
+          ${sortedNaps.length === 0 ? `
+            <div class="tn-soft-card p-5 text-center text-xs text-slate-500 dark:text-zinc-400">
+              Este mapa no tiene nodos registrados todavía.
+            </div>
+          ` : sortedNaps.map((nap, idx) => `
             <div onclick="focusTechNapOnMap(${idx})" class="cursor-pointer p-3 rounded-2xl bg-slate-50 dark:bg-white/5 hover:bg-blue-500/10 border border-slate-200/80 dark:border-white/10 flex items-center justify-between gap-3 transition">
               <div class="min-w-0">
                 <div class="flex items-center gap-2">
-                  <span class="px-2 py-0.5 rounded-md text-[10px] font-mono font-bold bg-blue-500/15 text-blue-500">${nap.type}</span>
-                  <span class="text-xs font-extrabold text-slate-900 dark:text-white truncate">${nap.name}</span>
+                  <span class="px-2 py-0.5 rounded-md text-[10px] font-mono font-bold text-white" style="background:${escTechHtml(nap.color)}">${escTechHtml(nap.type)}</span>
+                  <span class="text-xs font-extrabold text-slate-900 dark:text-white truncate">${escTechHtml(nap.name)}</span>
                 </div>
                 <div class="text-[11px] font-mono text-slate-500 dark:text-slate-400 mt-1">
-                  Distancia: <strong class="text-emerald-500">${nap.distance} m</strong> • Libres: <strong>${nap.portsFree}/${nap.portsTotal}</strong> • ${nap.dbm}
+                  Distancia: <strong class="text-emerald-500">${nap.distance} m</strong>${nap.type === 'NAP' ? ` • Libres: <strong>${nap.portsFree}/${nap.portsTotal}</strong>` : ''}${nap.dbm ? ` • ${escTechHtml(nap.dbm)}` : ''}
                 </div>
+                ${nap.address ? `<div class="text-[10.5px] text-slate-500 dark:text-zinc-400 truncate mt-0.5">${escTechHtml(nap.address)}</div>` : ''}
               </div>
               <button type="button" onclick="event.stopPropagation(); focusTechNapOnMap(${idx});" class="px-3 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold flex-shrink-0 transition">
                 Ver Ruta
@@ -1992,10 +2101,10 @@
         </div>
       `;
 
-      requestAnimationFrame(() => initTechMapbox(sortedNaps));
+      requestAnimationFrame(() => initTechMapbox(sortedNaps, projLines, projAreas, activeProj));
     }
 
-    function initTechMapbox(naps) {
+    function initTechMapbox(naps, lines = [], areas = [], activeProj = null) {
       const container = document.getElementById('tech-mapbox-canvas');
       if (!container || typeof mapboxgl === 'undefined') return;
       if (techMapInstance) {
@@ -2015,7 +2124,9 @@
         styleSpec = getTechFallbackMapStyle(techMapStyleMode);
       }
 
-      const initialCenter = (naps[0] && Number.isFinite(naps[0].lng) && Number.isFinite(naps[0].lat))
+      const initialCenter = (activeProj && Array.isArray(activeProj.center) && activeProj.center.length === 2 && Number.isFinite(Number(activeProj.center[0])) && Number.isFinite(Number(activeProj.center[1])))
+        ? [Number(activeProj.center[0]), Number(activeProj.center[1])]
+        : (naps[0] && Number.isFinite(naps[0].lng) && Number.isFinite(naps[0].lat))
         ? [naps[0].lng, naps[0].lat]
         : [currentGps.lng, currentGps.lat];
 
@@ -2023,7 +2134,7 @@
         container: 'tech-mapbox-canvas',
         style: styleSpec,
         center: initialCenter,
-        zoom: 15,
+        zoom: Number(activeProj?.zoom) || 14.5,
         attributionControl: false,
         trackResize: true,
         touchZoomRotate: true,
@@ -2036,7 +2147,64 @@
       if (ro) ro.observe(container);
 
       map.on('load', () => {
-        // Fuente GeoJSON para línea de ruta GPS -> NAP
+        // 1. Áreas / Zonas de cobertura creadas en el módulo de Mapas
+        const areaFeatures = (areas || [])
+          .filter(a => Array.isArray(a?.coordinates) && a.coordinates.length >= 3)
+          .map(a => {
+            const ring = a.coordinates.slice();
+            const first = ring[0];
+            const last = ring[ring.length - 1];
+            if (first && last && (first[0] !== last[0] || first[1] !== last[1])) ring.push(first);
+            return {
+              type: 'Feature',
+              properties: {
+                name: a.name || 'Zona',
+                fillColor: a.fillColor || '#3b82f6',
+                strokeColor: a.strokeColor || '#2563eb',
+                fillOpacity: Number(a.fillOpacity) || 0.22
+              },
+              geometry: { type: 'Polygon', coordinates: [ring] }
+            };
+          });
+        if (areaFeatures.length > 0) {
+          map.addSource('tech-map-areas', { type: 'geojson', data: { type: 'FeatureCollection', features: areaFeatures } });
+          map.addLayer({
+            id: 'tech-map-areas-fill',
+            type: 'fill',
+            source: 'tech-map-areas',
+            paint: { 'fill-color': ['get', 'fillColor'], 'fill-opacity': ['get', 'fillOpacity'] }
+          });
+          map.addLayer({
+            id: 'tech-map-areas-stroke',
+            type: 'line',
+            source: 'tech-map-areas',
+            paint: { 'line-color': ['get', 'strokeColor'], 'line-width': 2 }
+          });
+        }
+
+        // 2. Trazados de fibra / cables creados en el módulo de Mapas
+        const lineFeatures = (lines || [])
+          .filter(l => Array.isArray(l?.coordinates) && l.coordinates.length >= 2)
+          .map(l => ({
+            type: 'Feature',
+            properties: {
+              name: l.name || 'Fibra',
+              color: l.color || '#10b981',
+              width: Number(l.width) || 3
+            },
+            geometry: { type: 'LineString', coordinates: l.coordinates }
+          }));
+        if (lineFeatures.length > 0) {
+          map.addSource('tech-map-lines', { type: 'geojson', data: { type: 'FeatureCollection', features: lineFeatures } });
+          map.addLayer({
+            id: 'tech-map-lines-layer',
+            type: 'line',
+            source: 'tech-map-lines',
+            paint: { 'line-color': ['get', 'color'], 'line-width': ['get', 'width'] }
+          });
+        }
+
+        // 3. Fuente GeoJSON para línea de ruta GPS -> Nodo
         map.addSource('tech-route-line', {
           type: 'geojson',
           data: { type: 'FeatureCollection', features: [] }
@@ -2060,10 +2228,11 @@
           .setPopup(new mapboxgl.Popup({ offset: 12 }).setText('Tu ubicación GPS actual'))
           .addTo(map);
 
-        // Marcadores de NAPs / Mufas
+        // Marcadores de nodos del mapa seleccionado
         naps.forEach((nap, idx) => {
           const el = document.createElement('div');
-          el.className = 'px-1.5 py-0.5 rounded-lg bg-emerald-600 text-white text-[10px] font-mono font-bold border border-white shadow cursor-pointer';
+          el.className = 'px-1.5 py-0.5 rounded-lg text-white text-[10px] font-mono font-bold border border-white shadow cursor-pointer';
+          el.style.backgroundColor = nap.color || '#10b981';
           el.textContent = nap.type;
           el.addEventListener('click', () => focusTechNapOnMap(idx));
           new mapboxgl.Marker(el)
@@ -2105,7 +2274,13 @@
 
     function toggleTechMapStyle() {
       techMapStyleMode = techMapStyleMode === 'satellite' ? 'streets' : 'satellite';
-      initTechMapbox(techSortedNapsCache);
+      const activeProj = (cachedMapProjects || []).find(m => m.id === selectedTechMapId) || cachedMapProjects[0] || null;
+      initTechMapbox(
+        techSortedNapsCache,
+        Array.isArray(activeProj?.lines) ? activeProj.lines : [],
+        Array.isArray(activeProj?.areas) ? activeProj.areas : [],
+        activeProj
+      );
     }
 
     function openTechCoordsInMapbox(lat, lng, label) {
@@ -5231,6 +5406,255 @@
     }
 
     // =========================================================================
+    // 10B. MINI-APP: PERFIL TÉCNICO (TARJETA DE ACCESO + QR ALMACÉN + HISTORIAL)
+    // =========================================================================
+    let techProfileTab = 'credencial'; // 'credencial' | 'historial'
+    let techProfileHistoryFilter = 'all'; // 'all' | 'attendance' | 'orders' | 'tickets' | 'materials'
+
+    function setTechProfileTab(tab) {
+      techProfileTab = tab;
+      renderAppTechProfile();
+    }
+
+    function setTechProfileHistoryFilter(f) {
+      techProfileHistoryFilter = f;
+      renderTechProfileHistoryList();
+    }
+
+    function getTechAccessCode() {
+      const uid = String(techUser?.id || 0).padStart(4, '0');
+      return `TN-TECH-${uid}`;
+    }
+
+    function getTechWarehouseQrPayload() {
+      const uid = String(techUser?.id || '');
+      const dni = String(techUser?.dni || '').trim();
+      const name = String(techUser?.name || 'Tecnico').replace(/\|/g, ' ').trim();
+      const code = getTechAccessCode();
+      return `TNTECH|ID:${uid}|DNI:${dni}|NAME:${name}|CODE:${code}`;
+    }
+
+    async function copyTechAccessCode() {
+      const code = getTechAccessCode();
+      try {
+        await navigator.clipboard.writeText(code);
+        showTechToast(`Código ${code} copiado`);
+      } catch (_) {
+        showTechToast(`Código: ${code}`);
+      }
+    }
+
+    function buildTechProfileHistoryItems() {
+      const items = [];
+      (getMyRrhhAttendanceRecords() || []).slice(0, 15).forEach(r => {
+        const outT = r.checkOut || r.checkOutTime || '--:--';
+        items.push({
+          type: 'attendance',
+          date: r.date || '',
+          title: `Asistencia GPS • ${r.date || ''}`,
+          subtitle: `Entrada: ${r.checkInTime || '--:--'} | Almuerzo: ${r.lunchStart || '--:--'} | Salida: ${outT}`,
+          badge: r.status || 'Registrado',
+          badgeCls: 'bg-emerald-100 dark:bg-emerald-500/20 text-emerald-800 dark:text-emerald-300',
+        });
+      });
+
+      (cachedInstallations || []).slice(0, 20).forEach(o => {
+        const done = o.status === 'completada';
+        items.push({
+          type: 'orders',
+          date: o.completedAt || o.updatedAt || o.scheduledDate || '',
+          title: `${String(o.type || 'Orden').toUpperCase()} • ${o.code || o.id}`,
+          subtitle: `${o.customerName || 'Cliente'}${o.address ? ` — ${o.address}` : ''}`,
+          badge: String(o.status || 'pendiente').replace(/_/g, ' ').toUpperCase(),
+          badgeCls: done ? 'bg-emerald-100 dark:bg-emerald-500/20 text-emerald-800 dark:text-emerald-300' : 'bg-blue-100 dark:bg-blue-500/20 text-blue-800 dark:text-blue-300',
+        });
+      });
+
+      (cachedSupportTickets || []).slice(0, 20).forEach(t => {
+        const stMeta = getTechTicketStatusMeta(t.status);
+        items.push({
+          type: 'tickets',
+          date: t.updated_at || t.created_at || '',
+          title: `TKT-${String(t.id || 0).padStart(4, '0')} • ${t.subject || 'Ticket de soporte'}`,
+          subtitle: `${t.customer_name || t.conv_contact_name || 'Cliente'}${t.category ? ` • ${t.category}` : ''}`,
+          badge: stMeta.label,
+          badgeCls: stMeta.cls,
+        });
+      });
+
+      (cachedMaterialRequests || []).slice(0, 15).forEach(m => {
+        items.push({
+          type: 'materials',
+          date: m.updatedAt || m.createdAt || '',
+          title: `${m.type === 'devolucion' ? 'Devolución' : 'Pedido Almacén'} • ${m.productName || m.itemName || 'Material'}`,
+          subtitle: `Cantidad: ${m.quantity || 1}${m.notes ? ` — ${m.notes}` : ''}`,
+          badge: String(m.status || 'pendiente').toUpperCase(),
+          badgeCls: m.status === 'aprobado' || m.status === 'entregado'
+            ? 'bg-emerald-100 dark:bg-emerald-500/20 text-emerald-800 dark:text-emerald-300'
+            : 'bg-amber-100 dark:bg-amber-500/20 text-amber-800 dark:text-amber-300',
+        });
+      });
+
+      return items.sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')));
+    }
+
+    function renderTechProfileHistoryList() {
+      const box = document.getElementById('tech-profile-history-list');
+      if (!box) return;
+      document.querySelectorAll('.js-prof-hist-pill').forEach(btn => {
+        const active = btn.getAttribute('data-filter') === techProfileHistoryFilter;
+        btn.className = `js-prof-hist-pill px-3 py-1.5 rounded-full text-[11px] font-semibold shrink-0 transition ${
+          active
+            ? 'bg-slate-900 text-white dark:bg-white dark:text-slate-950'
+            : 'tn-soft-card text-slate-600 dark:text-zinc-300'
+        }`;
+      });
+      const all = buildTechProfileHistoryItems();
+      const list = techProfileHistoryFilter === 'all' ? all : all.filter(i => i.type === techProfileHistoryFilter);
+
+      if (!list.length) {
+        box.innerHTML = `<div class="tn-soft-card p-6 text-center text-xs text-slate-500 dark:text-zinc-400">Sin registros en esta categoría todavía.</div>`;
+        return;
+      }
+
+      box.innerHTML = list.map(it => {
+        const dStr = it.date && it.date.length >= 10
+          ? (it.date.includes('T') ? new Date(it.date).toLocaleDateString('es-PE', { day: '2-digit', month: 'short', year: 'numeric' }) : it.date)
+          : '';
+        return `
+          <div class="tn-soft-card p-3.5 space-y-1.5">
+            <div class="flex items-start justify-between gap-2">
+              <div class="text-xs font-bold text-slate-900 dark:text-white leading-snug">${escTechHtml(it.title)}</div>
+              <span class="px-2 py-0.5 rounded-full text-[9.5px] font-bold shrink-0 ${it.badgeCls}">${escTechHtml(it.badge)}</span>
+            </div>
+            <div class="text-[11px] text-slate-600 dark:text-zinc-400 leading-snug">${escTechHtml(it.subtitle)}</div>
+            ${dStr ? `<div class="text-[10px] font-mono text-slate-400 dark:text-zinc-500">${escTechHtml(dStr)}</div>` : ''}
+          </div>
+        `;
+      }).join('');
+    }
+
+    function renderAppTechProfile() {
+      const body = document.getElementById('techModalBody');
+      if (!body) return;
+
+      const name = techUser?.name || 'Técnico FTTH';
+      const role = techUser?.roleName || techUser?.position || 'Soporte Técnico en Campo';
+      const email = techUser?.email || '';
+      const dni = techUser?.dni || '';
+      const avatar = techUser?.avatar || `https://api.dicebear.com/7.x/bottts/svg?seed=${encodeURIComponent(name)}`;
+      const accessCode = getTechAccessCode();
+      const tenantLabel = String(getActiveTechTenantId() || 'TURBONETWORK').toUpperCase();
+      const pendingOrders = (cachedInstallations || []).filter(i => i && i.status !== 'completada').length;
+      const openTickets = (cachedSupportTickets || []).filter(t => t && !['resolved', 'closed', 'completed'].includes(String(t.status || '').toLowerCase())).length;
+
+      body.innerHTML = `
+        <div class="space-y-4">
+          <div class="tn-seg-bar">
+            <button type="button" onclick="setTechProfileTab('credencial')" class="tn-seg-btn ${techProfileTab === 'credencial' ? 'is-active' : ''}">Mi Credencial & QR</button>
+            <button type="button" onclick="setTechProfileTab('historial')" class="tn-seg-btn ${techProfileTab === 'historial' ? 'is-active' : ''}">Historial</button>
+          </div>
+
+          ${techProfileTab === 'credencial' ? `
+            <!-- TARJETA MODERNA DIGITAL DE CREDENCIAL & QR PARA ALMACÉN -->
+            <div class="tn-hero-card p-5 space-y-4 relative overflow-hidden">
+              <div class="flex items-center justify-between gap-2">
+                <span class="px-2.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider bg-white/10 text-white/90">${escTechHtml(tenantLabel)} • ID TÉCNICO</span>
+                <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-semibold bg-emerald-500/20 text-emerald-300">
+                  <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span> Activo
+                </span>
+              </div>
+
+              <div class="flex items-center gap-3.5">
+                <img src="${escTechHtml(avatar)}" alt="Foto de perfil" class="w-16 h-16 rounded-2xl object-cover ring-2 ring-white/20 bg-white/10 shrink-0">
+                <div class="min-w-0 flex-1">
+                  <div class="text-base font-extrabold text-white leading-tight truncate">${escTechHtml(name)}</div>
+                  <div class="text-xs text-zinc-300 mt-0.5 truncate">${escTechHtml(role)}</div>
+                  <div class="text-[11px] font-mono text-zinc-400 mt-1 truncate">
+                    ${dni ? `DNI: ${escTechHtml(dni)}` : (email ? escTechHtml(email) : `ID #${escTechHtml(techUser?.id || 0)}`)}
+                  </div>
+                </div>
+              </div>
+
+              <!-- Código de acceso -->
+              <div class="rounded-2xl bg-white/10 border border-white/10 px-4 py-3 flex items-center justify-between gap-2">
+                <div class="min-w-0">
+                  <div class="text-[10px] uppercase tracking-wider text-zinc-400 font-semibold">Código de Acceso</div>
+                  <div class="text-lg font-extrabold font-mono tracking-widest text-white mt-0.5">${escTechHtml(accessCode)}</div>
+                </div>
+                <button type="button" onclick="copyTechAccessCode()" class="px-3 py-1.5 rounded-full bg-white text-slate-950 text-[11px] font-bold shrink-0 active:scale-95 transition">
+                  Copiar
+                </button>
+              </div>
+
+              <!-- QR escaneable para Almacén POS -->
+              <div class="rounded-2xl bg-white p-4 flex flex-col items-center text-center space-y-2.5">
+                <div id="tech-profile-qr-box" class="w-[184px] h-[184px] flex items-center justify-center"></div>
+                <div class="space-y-0.5">
+                  <div class="text-xs font-extrabold text-slate-900">QR de Identificación • Almacén</div>
+                  <div class="text-[10.5px] text-slate-500 leading-snug">El almacenero escanea este código para cargar tus datos y despachar equipos automáticamente.</div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Resumen rápido -->
+            <div class="grid grid-cols-3 gap-2.5">
+              <button type="button" onclick="openTechApp('my_stock')" class="tn-soft-card p-3 text-center active:scale-[0.98] transition">
+                <div class="text-[10px] font-semibold uppercase text-slate-500 dark:text-zinc-400">Mochila</div>
+                <div class="text-lg font-extrabold font-mono text-slate-900 dark:text-white mt-0.5">${cachedStock.length}</div>
+              </button>
+              <button type="button" onclick="openTechApp('active_orders')" class="tn-soft-card p-3 text-center active:scale-[0.98] transition">
+                <div class="text-[10px] font-semibold uppercase text-slate-500 dark:text-zinc-400">Órdenes</div>
+                <div class="text-lg font-extrabold font-mono text-blue-600 dark:text-blue-400 mt-0.5">${pendingOrders}</div>
+              </button>
+              <button type="button" onclick="openTechApp('support_tickets')" class="tn-soft-card p-3 text-center active:scale-[0.98] transition">
+                <div class="text-[10px] font-semibold uppercase text-slate-500 dark:text-zinc-400">Tickets</div>
+                <div class="text-lg font-extrabold font-mono text-rose-600 dark:text-rose-400 mt-0.5">${openTickets}</div>
+              </button>
+            </div>
+          ` : `
+            <div class="space-y-3">
+              <div class="flex gap-1.5 overflow-x-auto pb-1">
+                <button type="button" data-filter="all" onclick="setTechProfileHistoryFilter('all')" class="js-prof-hist-pill">Todo</button>
+                <button type="button" data-filter="attendance" onclick="setTechProfileHistoryFilter('attendance')" class="js-prof-hist-pill">Asistencias</button>
+                <button type="button" data-filter="orders" onclick="setTechProfileHistoryFilter('orders')" class="js-prof-hist-pill">Órdenes</button>
+                <button type="button" data-filter="tickets" onclick="setTechProfileHistoryFilter('tickets')" class="js-prof-hist-pill">Tickets</button>
+                <button type="button" data-filter="materials" onclick="setTechProfileHistoryFilter('materials')" class="js-prof-hist-pill">Almacén</button>
+              </div>
+              <div id="tech-profile-history-list" class="space-y-2.5"></div>
+            </div>
+          `}
+        </div>
+      `;
+
+      if (techProfileTab === 'credencial') {
+        const qrContainer = document.getElementById('tech-profile-qr-box');
+        if (qrContainer) {
+          qrContainer.innerHTML = '';
+          const qrPayload = getTechWarehouseQrPayload();
+          if (typeof QRCode !== 'undefined') {
+            try {
+              new QRCode(qrContainer, {
+                text: qrPayload,
+                width: 176,
+                height: 176,
+                colorDark: '#0a0a0c',
+                colorLight: '#ffffff',
+                correctLevel: QRCode.CorrectLevel ? QRCode.CorrectLevel.M : undefined,
+              });
+            } catch (_) {
+              qrContainer.innerHTML = `<div class="text-[11px] font-mono text-slate-700 break-all p-2">${escTechHtml(accessCode)}</div>`;
+            }
+          } else {
+            qrContainer.innerHTML = `<div class="text-[11px] font-mono text-slate-700 break-all p-2">${escTechHtml(accessCode)}</div>`;
+          }
+        }
+      } else {
+        renderTechProfileHistoryList();
+      }
+    }
+
+    // =========================================================================
     // 11. MINI-APP: MENSAJES ASIGNADOS AL TÉCNICO (API OCTUVIA)
     // =========================================================================
     let techAssignedChats = [];
@@ -5348,6 +5772,7 @@
     function closeTechChatConversation() {
       techActiveChatId = null;
       techActiveChatMessages = [];
+      setTechChatFullscreenMode(false);
       renderAppTechMessages(null);
     }
 
@@ -5363,6 +5788,55 @@
       } catch (_) {}
     }
 
+    function extractTechChatLocation(m) {
+      if (!m) return null;
+      let meta = m.metadata_json;
+      if (typeof meta === 'string') {
+        try { meta = JSON.parse(meta); } catch (_) { meta = null; }
+      }
+      const locObj = m.location || meta?.location || null;
+      if (locObj && Number.isFinite(Number(locObj.latitude)) && Number.isFinite(Number(locObj.longitude))) {
+        return {
+          lat: Number(locObj.latitude),
+          lng: Number(locObj.longitude),
+          name: locObj.name || 'Ubicación compartida',
+          address: locObj.address || '',
+        };
+      }
+      const bodyStr = String(m.body || '');
+      const urlMatch = bodyStr.match(/(?:maps\.google\.com\/\?q=|google\.com\/maps\?q=|maps\/search\/\?api=1&query=|q=)(-?\d+\.\d+)\s*,\s*(-?\d+\.\d+)/i);
+      if (urlMatch) {
+        return {
+          lat: Number(urlMatch[1]),
+          lng: Number(urlMatch[2]),
+          name: 'Ubicación GPS',
+          address: `${Number(urlMatch[1]).toFixed(5)}, ${Number(urlMatch[2]).toFixed(5)}`,
+        };
+      }
+      if (m.media_type === 'location') {
+        const coordMatch = bodyStr.match(/(-?\d+\.\d+)\s*,\s*(-?\d+\.\d+)/);
+        if (coordMatch) {
+          return {
+            lat: Number(coordMatch[1]),
+            lng: Number(coordMatch[2]),
+            name: 'Ubicación compartida',
+            address: bodyStr.replace(/^📍\s*/, ''),
+          };
+        }
+      }
+      return null;
+    }
+
+    function toggleTechChatAttachMenu(forceState) {
+      const menu = document.getElementById('tech-chat-attach-menu');
+      if (!menu) return;
+      if (typeof forceState === 'boolean') {
+        menu.classList.toggle('hidden', !forceState);
+      } else {
+        menu.classList.toggle('hidden');
+      }
+    }
+
     function renderTechChatMessagesFeed() {
       const feed = document.getElementById('tech-chat-messages-feed');
       if (!feed) return;
@@ -5376,22 +5850,71 @@
           ? (m.delivery_status === 'read' ? '✓✓' : m.delivery_status === 'delivered' ? '✓✓' : m.delivery_status === 'failed' ? '!' : '✓')
           : '';
         const tickCls = m.delivery_status === 'read' ? 'text-sky-400' : m.delivery_status === 'failed' ? 'text-rose-400' : 'opacity-70';
-        const mediaHtml = m.media_url && m.media_type === 'image'
-          ? `<img src="${escTechHtml(m.media_url)}" alt="Imagen" class="rounded-xl max-h-52 w-auto object-cover mb-1.5 border border-black/10 dark:border-white/10">`
-          : m.media_url && m.media_type === 'audio'
-          ? `<audio controls src="${escTechHtml(m.media_url)}" class="w-48 h-8 mb-1"></audio>`
-          : m.media_url && m.media_type === 'document'
-          ? `<a href="${escTechHtml(m.media_url)}" target="_blank" class="block underline text-xs mb-1">${escTechHtml(m.media_filename || 'Ver documento')}</a>`
-          : '';
+        const mType = String(m.media_type || 'none').toLowerCase();
+        const loc = extractTechChatLocation(m);
+
+        let mediaHtml = '';
+        if (m.media_url && (mType === 'image' || mType === 'sticker')) {
+          mediaHtml = `
+            <a href="${escTechHtml(m.media_url)}" target="_blank" rel="noopener" class="block mb-1.5">
+              <img src="${escTechHtml(m.media_url)}" alt="Imagen" class="rounded-xl max-h-56 w-auto max-w-full object-cover border border-black/10 dark:border-white/10">
+            </a>
+          `;
+        } else if (m.media_url && mType === 'video') {
+          mediaHtml = `
+            <video controls playsinline preload="metadata" src="${escTechHtml(m.media_url)}" class="rounded-xl max-h-56 w-full max-w-[260px] mb-1.5 bg-black border border-black/10 dark:border-white/10"></video>
+          `;
+        } else if (m.media_url && mType === 'audio') {
+          mediaHtml = `<audio controls src="${escTechHtml(m.media_url)}" class="w-52 max-w-full h-9 mb-1.5"></audio>`;
+        } else if (m.media_url && mType === 'document') {
+          const fname = m.media_filename || 'Documento adjunto';
+          const ext = fname.includes('.') ? fname.split('.').pop().toUpperCase().slice(0, 5) : 'DOC';
+          mediaHtml = `
+            <a href="${escTechHtml(m.media_url)}" target="_blank" download="${escTechHtml(fname)}" class="flex items-center gap-2.5 p-2.5 rounded-xl mb-1.5 ${isOut ? 'bg-white/10 dark:bg-black/10' : 'bg-black/5 dark:bg-white/10'}">
+              <div class="w-9 h-9 rounded-lg flex items-center justify-center font-mono text-[10px] font-extrabold shrink-0 ${isOut ? 'bg-white/20 text-white dark:bg-black/15 dark:text-slate-900' : 'bg-slate-900 text-white dark:bg-white dark:text-slate-950'}">${escTechHtml(ext)}</div>
+              <div class="min-w-0 flex-1">
+                <div class="text-xs font-bold truncate">${escTechHtml(fname)}</div>
+                <div class="text-[10px] opacity-75">Toca para abrir / descargar</div>
+              </div>
+              <svg class="w-4 h-4 shrink-0 opacity-80" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
+            </a>
+          `;
+        }
+
+        let locationHtml = '';
+        if (loc) {
+          const safeLabel = String(loc.name || 'Ubicación').replace(/'/g, "\\'");
+          locationHtml = `
+            <div class="rounded-xl p-2.5 mb-1.5 space-y-2 ${isOut ? 'bg-white/10 dark:bg-black/10' : 'bg-black/5 dark:bg-white/10'}">
+              <div class="flex items-center gap-2">
+                <div class="w-8 h-8 rounded-lg bg-emerald-500/20 text-emerald-500 flex items-center justify-center shrink-0">
+                  <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z"/><path stroke-linecap="round" stroke-linejoin="round" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+                </div>
+                <div class="min-w-0 flex-1">
+                  <div class="text-xs font-bold truncate">${escTechHtml(loc.name)}</div>
+                  <div class="text-[10px] font-mono opacity-80 truncate">${loc.lat.toFixed(5)}, ${loc.lng.toFixed(5)}</div>
+                </div>
+              </div>
+              <div class="flex items-center gap-1.5">
+                <button type="button" onclick="openTechCoordsInMapbox(${loc.lat}, ${loc.lng}, '${safeLabel}')" class="flex-1 py-1.5 px-2.5 rounded-lg text-[10.5px] font-bold ${isOut ? 'bg-white text-slate-900 dark:bg-slate-900 dark:text-white' : 'bg-slate-900 text-white dark:bg-white dark:text-slate-950'}">Ver en Mapa</button>
+                <a href="https://maps.google.com/?q=${loc.lat},${loc.lng}" target="_blank" rel="noopener" class="py-1.5 px-2.5 rounded-lg text-[10.5px] font-semibold ${isOut ? 'bg-white/15 dark:bg-black/15' : 'bg-black/10 dark:bg-white/15'}">Google Maps</a>
+              </div>
+            </div>
+          `;
+        }
+
+        const showBodyText = m.body && !(loc && /^Mi ubicación actual: https:\/\/maps\.google\.com/i.test(String(m.body).trim()));
+
         return `
           <div class="flex ${isOut ? 'justify-end' : 'justify-start'}">
-            <div class="max-w-[82%] px-3.5 py-2.5 rounded-2xl text-xs leading-relaxed ${
+            <div class="max-w-[84%] px-3.5 py-2.5 rounded-2xl text-xs leading-relaxed ${
               isOut
                 ? 'bg-slate-900 text-white dark:bg-white dark:text-slate-950 rounded-br-md'
                 : 'tn-soft-card text-slate-900 dark:text-white rounded-bl-md'
             }">
               ${mediaHtml}
-              ${m.body ? `<div class="whitespace-pre-wrap break-words">${escTechHtml(m.body)}</div>` : ''}
+              ${locationHtml}
+              ${showBodyText ? `<div class="whitespace-pre-wrap break-words">${escTechHtml(m.body)}</div>` : ''}
               <div class="flex items-center justify-end gap-1 mt-1 text-[9.5px] opacity-70 font-mono">
                 <span>${escTechHtml(m.time_label || '')}</span>
                 ${ticks ? `<span class="${tickCls}">${ticks}</span>` : ''}
@@ -5432,12 +5955,23 @@
       }
     }
 
+    function readFileAsDataUrl(file) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(String(reader.result || ''));
+        reader.onerror = () => reject(new Error('No se pudo leer el archivo'));
+        reader.readAsDataURL(file);
+      });
+    }
+
     async function sendTechChatImageFile(inputEl) {
       const file = inputEl?.files?.[0];
       if (!file || !techActiveChatId) return;
       inputEl.value = '';
+      toggleTechChatAttachMenu(false);
       try {
-        const dataUrl = await compressImageFileToDataUrl(file, 1024, 0.75);
+        showTechToast('Enviando imagen...', 'info');
+        const dataUrl = await compressImageFileToDataUrl(file, 1024, 0.78);
         const res = await fetch(`/api/inbox/conversations/${encodeURIComponent(techActiveChatId)}/messages`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
@@ -5454,14 +5988,89 @@
           showTechToast('No se pudo enviar la imagen', 'error');
           return;
         }
+        showTechToast('Imagen enviada');
         await loadTechChatConversationMessages(techActiveChatId, true);
+        loadTechAssignedChats(false);
       } catch (_) {
         showTechToast('Error enviando imagen', 'error');
       }
     }
 
+    async function sendTechChatVideoFile(inputEl) {
+      const file = inputEl?.files?.[0];
+      if (!file || !techActiveChatId) return;
+      inputEl.value = '';
+      toggleTechChatAttachMenu(false);
+      if (file.size > 25 * 1024 * 1024) {
+        showTechToast('El video supera el límite de 25 MB.', 'warn');
+        return;
+      }
+      try {
+        showTechToast('Subiendo video...', 'info');
+        const dataUrl = await readFileAsDataUrl(file);
+        const res = await fetch(`/api/inbox/conversations/${encodeURIComponent(techActiveChatId)}/messages`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            body: '',
+            message_type: 'video',
+            media_type: 'video',
+            media_url: dataUrl,
+            media_filename: file.name || 'video.mp4',
+            media_mimetype: file.type || 'video/mp4',
+          }),
+        });
+        if (!res.ok) {
+          showTechToast('No se pudo enviar el video', 'error');
+          return;
+        }
+        showTechToast('Video enviado');
+        await loadTechChatConversationMessages(techActiveChatId, true);
+        loadTechAssignedChats(false);
+      } catch (_) {
+        showTechToast('Error enviando video', 'error');
+      }
+    }
+
+    async function sendTechChatDocumentFile(inputEl) {
+      const file = inputEl?.files?.[0];
+      if (!file || !techActiveChatId) return;
+      inputEl.value = '';
+      toggleTechChatAttachMenu(false);
+      if (file.size > 20 * 1024 * 1024) {
+        showTechToast('El documento supera el límite de 20 MB.', 'warn');
+        return;
+      }
+      try {
+        showTechToast('Enviando documento...', 'info');
+        const dataUrl = await readFileAsDataUrl(file);
+        const res = await fetch(`/api/inbox/conversations/${encodeURIComponent(techActiveChatId)}/messages`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            body: file.name || 'Documento',
+            message_type: 'document',
+            media_type: 'document',
+            media_url: dataUrl,
+            media_filename: file.name || 'documento.pdf',
+            media_mimetype: file.type || 'application/octet-stream',
+          }),
+        });
+        if (!res.ok) {
+          showTechToast('No se pudo enviar el documento', 'error');
+          return;
+        }
+        showTechToast('Documento enviado');
+        await loadTechChatConversationMessages(techActiveChatId, true);
+        loadTechAssignedChats(false);
+      } catch (_) {
+        showTechToast('Error enviando documento', 'error');
+      }
+    }
+
     async function sendTechChatCurrentLocation() {
       if (!techActiveChatId) return;
+      toggleTechChatAttachMenu(false);
       try {
         const res = await fetch(`/api/inbox/conversations/${encodeURIComponent(techActiveChatId)}/messages`, {
           method: 'POST',
@@ -5479,20 +6088,40 @@
         if (res.ok) {
           showTechToast('Ubicación enviada al cliente');
           await loadTechChatConversationMessages(techActiveChatId, true);
+          loadTechAssignedChats(false);
         }
       } catch (_) {
         showTechToast('No se pudo enviar ubicación', 'error');
       }
     }
 
+    function clearTechChatSearch() {
+      techChatSearchQuery = '';
+      const inp = document.getElementById('tech-chat-search-input');
+      if (inp) {
+        inp.value = '';
+        inp.focus();
+      }
+      renderTechAssignedChatsList();
+    }
+
     function renderTechAssignedChatsList() {
       const listEl = document.getElementById('tech-assigned-chats-list');
+      const clearBtn = document.getElementById('tech-chat-search-clear');
+      if (clearBtn) clearBtn.classList.toggle('hidden', !String(techChatSearchQuery || '').trim());
       if (!listEl) return;
-      const q = String(techChatSearchQuery || '').trim().toLowerCase();
+
+      const qNorm = normalizeTechText(techChatSearchQuery);
+      const qDigits = String(techChatSearchQuery || '').replace(/\D/g, '');
       const filtered = (techAssignedChats || []).filter(c => {
-        if (!q) return true;
-        return [c.contact_name, c.contact_handle, c.last_message_text, c.channel]
-          .filter(Boolean).join(' ').toLowerCase().includes(q);
+        if (!qNorm && !qDigits) return true;
+        const haystack = normalizeTechText([c.contact_name, c.contact_handle, c.last_message_text, c.channel].filter(Boolean).join(' '));
+        if (qNorm && haystack.includes(qNorm)) return true;
+        if (qDigits.length >= 3) {
+          const handleDigits = String(c.contact_handle || '').replace(/\D/g, '');
+          if (handleDigits.includes(qDigits)) return true;
+        }
+        return false;
       });
 
       if (filtered.length === 0) {
@@ -5543,13 +6172,14 @@
       }
 
       if (techActiveChatId) {
+        setTechChatFullscreenMode(true);
         if (!techAssignedChats.length) await loadTechAssignedChats(false);
         const conv = techAssignedChats.find(c => Number(c.id) === Number(techActiveChatId));
         if (!techActiveChatMessages.length) await loadTechChatConversationMessages(techActiveChatId, false);
 
         body.innerHTML = `
-          <div class="flex flex-col h-[calc(100dvh-10.5rem)] space-y-2.5">
-            <div class="tn-soft-card p-3 flex items-center justify-between gap-2">
+          <div class="flex flex-col flex-1 min-h-0 h-full bg-[var(--tn-bg)]">
+            <div class="px-4 py-2.5 border-b border-[var(--tn-border)] flex items-center justify-between gap-2 shrink-0 bg-[var(--tn-bg)]">
               <button type="button" onclick="closeTechChatConversation()" class="tn-pill-secondary px-3 py-1.5 text-xs font-semibold flex items-center gap-1 shrink-0">
                 <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"/></svg>
                 Chats
@@ -5561,22 +6191,54 @@
               <button type="button" onclick="sendTechChatCurrentLocation()" title="Enviar mi ubicación GPS" class="tn-pill-secondary px-2.5 py-1.5 text-[11px] font-semibold shrink-0">GPS</button>
             </div>
 
-            <div id="tech-chat-messages-feed" class="flex-1 overflow-y-auto space-y-2 px-1 py-1"></div>
+            <div id="tech-chat-messages-feed" class="flex-1 min-h-0 overflow-y-auto space-y-2.5 px-4 py-3"></div>
 
-            <form onsubmit="sendTechOctuviaChatMessage(event)" class="tn-soft-card p-2 flex items-center gap-1.5">
-              <label class="tn-icon-btn w-9 h-9 cursor-pointer shrink-0" title="Enviar foto">
-                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z"/><path stroke-linecap="round" stroke-linejoin="round" d="M15 13a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
-                <input type="file" accept="image/*" capture="environment" onchange="sendTechChatImageFile(this)" class="hidden">
-              </label>
-              <input id="tech-chat-input" type="text" enterkeyhint="send" autocomplete="off" placeholder="Escribe al cliente..." class="tn-input flex-1 py-2 text-xs">
-              <button id="tech-chat-send-btn" type="submit" class="tn-pill-primary px-4 py-2 text-xs font-bold shrink-0">Enviar</button>
-            </form>
+            <div class="relative shrink-0 border-t border-[var(--tn-border)] bg-[var(--tn-bg)] px-3 pt-2.5" style="padding-bottom: max(0.75rem, env(safe-area-inset-bottom, 0px));">
+              <div id="tech-chat-attach-menu" class="hidden absolute left-3 right-3 bottom-full mb-2 tn-soft-card p-2.5 shadow-xl border border-black/10 dark:border-white/15 grid grid-cols-4 gap-2 z-20">
+                <label class="cursor-pointer flex flex-col items-center gap-1.5 p-2 rounded-2xl hover:bg-black/5 dark:hover:bg-white/10 transition">
+                  <span class="w-10 h-10 rounded-full bg-blue-500/15 text-blue-600 dark:text-blue-400 flex items-center justify-center">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
+                  </span>
+                  <span class="text-[10px] font-semibold text-slate-700 dark:text-zinc-200">Imagen</span>
+                  <input type="file" accept="image/*" onchange="sendTechChatImageFile(this)" class="hidden">
+                </label>
+                <label class="cursor-pointer flex flex-col items-center gap-1.5 p-2 rounded-2xl hover:bg-black/5 dark:hover:bg-white/10 transition">
+                  <span class="w-10 h-10 rounded-full bg-purple-500/15 text-purple-600 dark:text-purple-400 flex items-center justify-center">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z"/></svg>
+                  </span>
+                  <span class="text-[10px] font-semibold text-slate-700 dark:text-zinc-200">Video</span>
+                  <input type="file" accept="video/*" onchange="sendTechChatVideoFile(this)" class="hidden">
+                </label>
+                <label class="cursor-pointer flex flex-col items-center gap-1.5 p-2 rounded-2xl hover:bg-black/5 dark:hover:bg-white/10 transition">
+                  <span class="w-10 h-10 rounded-full bg-amber-500/15 text-amber-600 dark:text-amber-400 flex items-center justify-center">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+                  </span>
+                  <span class="text-[10px] font-semibold text-slate-700 dark:text-zinc-200">Documento</span>
+                  <input type="file" accept=".pdf,.doc,.docx,.xls,.xlsx,.csv,.txt,.zip,.rar,application/*" onchange="sendTechChatDocumentFile(this)" class="hidden">
+                </label>
+                <button type="button" onclick="sendTechChatCurrentLocation()" class="flex flex-col items-center gap-1.5 p-2 rounded-2xl hover:bg-black/5 dark:hover:bg-white/10 transition">
+                  <span class="w-10 h-10 rounded-full bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 flex items-center justify-center">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z"/><path stroke-linecap="round" stroke-linejoin="round" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+                  </span>
+                  <span class="text-[10px] font-semibold text-slate-700 dark:text-zinc-200">Mapa GPS</span>
+                </button>
+              </div>
+
+              <form onsubmit="sendTechOctuviaChatMessage(event)" class="flex items-center gap-2">
+                <button type="button" onclick="toggleTechChatAttachMenu()" class="tn-icon-btn w-10 h-10 shrink-0" title="Adjuntar imagen, video, documento o mapa">
+                  <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/></svg>
+                </button>
+                <input id="tech-chat-input" type="text" enterkeyhint="send" autocomplete="off" placeholder="Escribe un mensaje..." class="tn-input flex-1 py-2.5 px-4 rounded-full text-xs">
+                <button id="tech-chat-send-btn" type="submit" class="tn-pill-primary px-4 py-2.5 text-xs font-bold shrink-0">Enviar</button>
+              </form>
+            </div>
           </div>
         `;
         renderTechChatMessagesFeed();
         return;
       }
 
+      setTechChatFullscreenMode(false);
       body.innerHTML = `<div class="p-6 text-center text-xs text-slate-500 dark:text-zinc-400">Cargando tus chats asignados...</div>`;
       await loadTechAssignedChats(false);
 
@@ -5591,7 +6253,8 @@
           </div>
           <div class="tn-picker-wrap">
             <svg class="w-4 h-4 text-slate-400 flex-shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
-            <input type="text" value="${escTechHtml(techChatSearchQuery)}" placeholder="Buscar cliente o teléfono..." oninput="techChatSearchQuery=this.value; renderTechAssignedChatsList();" class="tn-picker-input">
+            <input id="tech-chat-search-input" type="search" autocomplete="off" value="${escTechHtml(techChatSearchQuery)}" placeholder="Buscar por nombre, número o mensaje..." oninput="techChatSearchQuery=this.value; renderTechAssignedChatsList();" class="tn-picker-input">
+            <button id="tech-chat-search-clear" type="button" onclick="clearTechChatSearch()" class="tn-picker-clear ${techChatSearchQuery ? '' : 'hidden'}" aria-label="Limpiar búsqueda">&times;</button>
           </div>
           <div id="tech-assigned-chats-list" class="space-y-2.5"></div>
         </div>
@@ -5802,6 +6465,8 @@
           openTechApp('active_orders');
         } else if (openApp === 'support_tickets') {
           openTechApp('support_tickets');
+        } else if (openApp === 'tech_profile') {
+          openTechApp('tech_profile');
         }
       } catch (_) {}
     }
