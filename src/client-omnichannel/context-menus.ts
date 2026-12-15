@@ -218,6 +218,8 @@ export function openChatContextMenu(
     const subEl = menu.querySelector(`#ctx-sub-${targetKey}`) as HTMLElement | null;
     if (!subEl) return;
     triggerBtn.classList.add('is-sub-open');
+    subEl.classList.remove('is-flip-left');
+    subEl.style.top = '-6px';
     subEl.style.visibility = 'hidden';
     subEl.style.display = 'flex';
 
@@ -228,17 +230,16 @@ export function openChatContextMenu(
     const vh = window.innerHeight;
 
     // Priorizar siempre a la derecha; si no cabe en pantalla, voltear a la izquierda
-    let left = menuRect.right + 6;
-    if (left + subRect.width > vw - 10) {
-      left = Math.max(10, menuRect.left - subRect.width - 6);
-    }
-    let top = btnRect.top - 6;
-    if (top + subRect.height > vh - 10) {
-      top = Math.max(10, vh - subRect.height - 10);
+    if (menuRect.right + 8 + subRect.width > vw - 10 && menuRect.left - 8 - subRect.width >= 10) {
+      subEl.classList.add('is-flip-left');
     }
 
-    subEl.style.left = `${left}px`;
-    subEl.style.top = `${top}px`;
+    // Ajustar verticalmente si se sale por abajo
+    const overflowBottom = btnRect.top - 6 + subRect.height - (vh - 10);
+    if (overflowBottom > 0) {
+      subEl.style.top = `${-6 - overflowBottom}px`;
+    }
+
     subEl.style.visibility = 'visible';
 
     if (focusSearch && targetKey === 'assign') {

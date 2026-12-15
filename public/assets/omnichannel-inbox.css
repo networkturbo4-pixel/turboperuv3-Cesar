@@ -6980,7 +6980,9 @@ html.dark .omni-ctx-sep {
 }
 
 .omni-ctx-submenu {
-  position: fixed;
+  position: absolute;
+  left: calc(100% + 8px);
+  top: -6px;
   z-index: 10060;
   min-width: 228px;
   max-width: 276px;
@@ -6994,8 +6996,26 @@ html.dark .omni-ctx-sep {
   border: 1px solid var(--border-light, #e2e8f0);
   box-shadow: 0 18px 46px rgba(15, 23, 42, 0.18), 0 4px 12px rgba(15, 23, 42, 0.08);
   max-height: 300px;
-  overflow: hidden;
-  animation: fluidModalIn 110ms ease-out both;
+  overflow: visible;
+}
+
+.omni-ctx-submenu::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: -12px;
+  width: 12px;
+}
+
+.omni-ctx-submenu.is-flip-left {
+  left: auto;
+  right: calc(100% + 8px);
+}
+
+.omni-ctx-submenu.is-flip-left::before {
+  left: auto;
+  right: -12px;
 }
 
 html.dark .omni-ctx-submenu {
