@@ -5,6 +5,7 @@ import { MobilePushService } from "./push.service";
 import {
   acknowledgeAllGt06Alerts,
   acknowledgeGt06Alert,
+  clearQueuedGt06Commands,
   createGt06Geofence,
   deleteGt06Geofence,
   getFleetRules,
@@ -409,6 +410,33 @@ export async function mobileRoutes(fastify: FastifyInstance) {
     return {
       success: true,
       data: listGt06Commands(tenantId, query.imei, Number.isFinite(limit) ? limit : 100),
+    };
+  });
+
+  // 5f-bis. Limpiar comandos pendientes en cola (queued_offline) de una unidad VL103M
+  fastify.delete<{ Params: { imei: string } }>("/trackers/:imei/commands/queued", async (request, reply) => {
+    const user = request.authUser;
+    if (!user) {
+      return reply.status(401).send({ success: false, message: "Sesión requerida" });
+    }
+    const perms = new Set(user.permissions || []);
+    const canControl =
+      user.isSuperAdmin ||
+      user.roleId === 1 ||
+      perms.has("ops:crews_manage") ||
+      perms.has("ops:dispatch") ||
+      perms.has("system:config");
+    if (!canControl) {
+      return reply.status(403).send({
+        success: false,
+        message: "No tienes permiso para limpiar la cola de comandos GPS.",
+      });
+    }
+    const tenantId = resolveTenantId(request);
+    const result = clearQueuedGt06Commands(tenantId, request.params.imei);
+    return {
+      success: true,
+      data: result,
     };
   });
 

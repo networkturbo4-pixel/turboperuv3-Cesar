@@ -808,6 +808,27 @@ export function listGt06Commands(
   return list.slice(0, Math.max(1, Math.min(300, limit)));
 }
 
+export function clearQueuedGt06Commands(
+  tenantId: string,
+  imei?: string
+): { removed: number } {
+  const cleanImei = imei ? imei.replace(/\D/g, "") : "";
+  const logs = loadJsonArray<Gt06CommandRecord>(tenantId, COMMANDS_FILE);
+  let removed = 0;
+  const remaining = logs.filter((c) => {
+    const matchImei = !cleanImei || c.imei === cleanImei;
+    if (matchImei && c.status === "queued_offline") {
+      removed += 1;
+      return false;
+    }
+    return true;
+  });
+  if (removed > 0) {
+    saveJsonArray(tenantId, COMMANDS_FILE, remaining);
+  }
+  return { removed };
+}
+
 // ============================================================
 // CONSTRUCTOR DE COMANDOS PRESET VL103M / GT06
 // ============================================================
@@ -978,16 +999,6 @@ export function sendGt06Command(
       console.log(
         `📤 [GPS-VL103M] Comando 0x80 enviado IMEI=${cleanImei} cmd="${command}" hex=${packet.toString("hex")}`
       );
-
-      // Actualizar bandera optimista si es corte/restablecimiento de motor
-      if (presetInput.action === "relay_cut" || presetInput.action === "relay_restore") {
-        const cut = presetInput.action === "relay_cut";
-        updateVehicleMetrics(tenantId, cleanImei, { relayCut: cut });
-        const prevSession = trackerSessions.get(cleanImei);
-        if (prevSession) {
-          trackerSessions.set(cleanImei, { ...prevSession, relayCut: cut });
-        }
-      }
     } catch (err: any) {
       entry.status = "error";
       entry.errorMessage = err?.message || "Error al escribir en socket TCP";
@@ -1030,6 +1041,7 @@ function flushQueuedCommandsForImei(tenantId: string, imei: string): void {
 
   if (changed) {
     saveJsonArray(tenantId, COMMANDS_FILE, logs);
+    broadcastTelemetryEvent(tenantId, "tracker_command", { imei, flushed: true });
   }
 }
 
@@ -1585,7 +1597,7 @@ export function startGt06TrackerServer(): void {
 
   const server = net.createServer((socket) => {
     socket.setKeepAlive(true, 60000);
-    socket.setTimeout(5 * 60 * 1000);
+    socket.setTimeout(15 * 60 * 1000);
 
     let buffer = Buffer.alloc(0);
     let currentImei: string | null = null;

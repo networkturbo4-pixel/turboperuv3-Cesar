@@ -1079,7 +1079,12 @@
           <input id="gps-custom-cmd" type="text" placeholder="Ej: PARAM#, VERSION#, WHERE#, GPRSSET#, RELAY,0#" class="ops-input flex-1 px-3 py-1.5 text-xs font-mono uppercase outline-none">
           <button onclick="submitGpsConfig('custom')" class="px-4 py-1.5 rounded-xl ops-btn-primary text-xs font-extrabold">Enviar</button>
         </div>
-        <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400 pt-1">Historial de Comandos y Respuestas (0x21)</div>
+        <div class="flex items-center justify-between pt-1">
+          <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Historial de Comandos y Respuestas (0x21)</div>
+          <button id="btn-gps-clear-queue" type="button" onclick="clearGpsQueuedCommands()" class="hidden px-2 py-0.5 rounded-lg bg-amber-500/15 hover:bg-amber-600 hover:text-white text-amber-400 text-[10px] font-bold transition">
+            Limpiar cola
+          </button>
+        </div>
         <div id="gps-console-history" class="space-y-1.5 max-h-48 overflow-y-auto"></div>
       </div>
     </div>
@@ -3803,6 +3808,12 @@
         if (!res.ok) return;
         const json = await res.json();
         const logs = Array.isArray(json.data) ? json.data : [];
+        const queuedCount = logs.filter((c) => c.status === 'queued_offline').length;
+        const clearBtn = document.getElementById('btn-gps-clear-queue');
+        if (clearBtn) {
+          clearBtn.classList.toggle('hidden', queuedCount === 0);
+          clearBtn.textContent = queuedCount > 0 ? `Limpiar cola (${queuedCount})` : 'Limpiar cola';
+        }
         if (logs.length === 0) {
           box.innerHTML = '<div class="text-[11px] text-slate-400 text-center py-3">Sin comandos enviados aún a esta unidad.</div>';
           return;
@@ -3832,6 +3843,25 @@
             </div>`;
         }).join('');
       } catch {}
+    }
+
+    async function clearGpsQueuedCommands() {
+      if (!gpsConsoleActiveImei) return;
+      try {
+        const res = await fetch(`/api/mobile/trackers/${encodeURIComponent(gpsConsoleActiveImei)}/commands/queued`, {
+          method: 'DELETE',
+        });
+        const json = await res.json();
+        if (!res.ok || !json.success) {
+          showToast(json.message || 'No se pudo limpiar la cola');
+          return;
+        }
+        const removed = Number(json.data?.removed || 0);
+        showToast(removed > 0 ? `Cola limpiada (${removed} comando${removed === 1 ? '' : 's'} eliminado${removed === 1 ? '' : 's'})` : 'Sin comandos en cola');
+        loadGpsConsoleHistory(gpsConsoleActiveImei);
+      } catch {
+        showToast('Error al limpiar la cola de comandos');
+      }
     }
 
     async function loadGpsAlerts() {
